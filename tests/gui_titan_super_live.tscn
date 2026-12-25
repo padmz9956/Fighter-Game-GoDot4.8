@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/gui_titan_super_live.gd" id="1_tslive"]
+
+[node name="TitanSuperLive" type="Node"]
+script = ExtResource("1_tslive")

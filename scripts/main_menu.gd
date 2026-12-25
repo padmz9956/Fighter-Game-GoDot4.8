@@ -1,0 +1,296 @@
+extends Control
+## Neon Rivals title screen: key art, animated logo, main menu, controls overlay.
+
+const OPTIONS := [
+	{"id": "arcade", "label": "ARCADE", "desc": "Climb a 3-bout ladder vs CPU"},
+	{"id": "versus", "label": "VERSUS", "desc": "Local 2-player showdown"},
+	{"id": "training", "label": "TRAINING", "desc": "Practice specials and combos on a dummy"},
+	{"id": "howto", "label": "HOW TO PLAY", "desc": "Controls, moves and rules"},
+	{"id": "quit", "label": "QUIT", "desc": "Leave the arena"},
+]
+const OPT_X := 66.0
+const OPT_Y := 410.0
+const OPT_W := 360.0
+const OPT_H := 48.0
+const OPT_STEP := 56.0
+
+var t: float = 0.0
+var index: int = 0
+var showing_help: bool = false
+var help_delay: float = 0.0
+var leaving: bool = false
+var bg: Texture2D = null
+var motes: Array = []
+var p1_pad: int = -1
+var stick_dir: int = 0
+var frame: int = 0
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var path := "res://assets/ui/title_keyart.jpg"
+	if ResourceLoader.exists(path):
+		bg = load(path)
+	_init_motes()
+	AudioDirector.play_music("menu", true, 0.4)
+	_refresh_pad()
+
+
+func _init_motes() -> void:
+	motes.clear()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261225
+	for i in 30:
+		motes.append({
+			"x": rng.randf_range(0.0, 1280.0),
+			"y": rng.randf_range(0.0, 720.0),
+			"vx": rng.randf_range(-7.0, 7.0),
+			"vy": rng.randf_range(-24.0, -6.0),
+			"ph": rng.randf_range(0.0, TAU),
+			"sz": rng.randf_range(1.3, 3.2),
+			"kind": 1 if i % 4 == 0 else 0,
+		})
+
+
+func _refresh_pad() -> void:
+	var pads: Array = Input.get_connected_joypads()
+	pads.sort()
+	p1_pad = int(pads[0]) if pads.size() >= 1 else -1
+
+
+func _process(delta: float) -> void:
+	var dt: float = minf(delta, 0.05)
+	t += dt
+	frame += 1
+	if frame % 30 == 0:
+		_refresh_pad()
+	_poll_stick()
+	if showing_help:
+		help_delay = maxf(0.0, help_delay - dt)
+	for m in motes:
+		m["x"] = float(m.x) + (float(m.vx) + sin(t * 1.1 + float(m.ph)) * 9.0) * dt
+		m["y"] = float(m.y) + float(m.vy) * dt
+		if float(m.y) < -12.0:
+			m["y"] = 730.0
+			m["x"] = fposmod(float(m.x) + 331.0, 1260.0) + 10.0
+		if float(m.x) < -20.0:
+			m["x"] = 1300.0
+		elif float(m.x) > 1300.0:
+			m["x"] = -20.0
+	queue_redraw()
+
+
+func _poll_stick() -> void:
+	if p1_pad == -1:
+		stick_dir = 0
+		return
+	var ay := Input.get_joy_axis(p1_pad, JOY_AXIS_LEFT_Y)
+	var d := 0
+	if ay < -0.55:
+		d = -1
+	elif ay > 0.55:
+		d = 1
+	if d != 0 and d != stick_dir and not showing_help:
+		_move(d)
+	stick_dir = d
+
+
+func _option_rect(i: int) -> Rect2:
+	return Rect2(OPT_X, OPT_Y + float(i) * OPT_STEP, OPT_W, OPT_H)
+
+
+func _option_at(pos: Vector2) -> int:
+	for i in OPTIONS.size():
+		if _option_rect(i).has_point(pos):
+			return i
+	return -1
+
+
+func _move(dir: int) -> void:
+	index = posmod(index + dir, OPTIONS.size())
+	AudioDirector.sfx("ui_move", 1.0, -6.0)
+
+
+func _key_is(event: InputEventKey, kc: int) -> bool:
+	return event.keycode == kc or event.physical_keycode == kc
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if leaving:
+		return
+	if event is InputEventKey and not event.pressed:
+		return
+	if showing_help:
+		if help_delay > 0.0:
+			return
+		var close := false
+		if event is InputEventKey and event.pressed and not event.echo:
+			if _key_is(event, KEY_ESCAPE) or _key_is(event, KEY_BACKSPACE) or _key_is(event, KEY_ENTER) or _key_is(event, KEY_SPACE) or _key_is(event, KEY_F):
+				close = true
+		elif event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_START]:
+			close = true
+		elif event is InputEventMouseButton and event.pressed:
+			close = true
+		if close:
+			showing_help = false
+			AudioDirector.sfx("ui_back", 1.0, -4.0)
+		return
+	if event is InputEventKey and event.pressed:
+		if event.echo:
+			return
+		if _key_is(event, KEY_UP) or _key_is(event, KEY_W):
+			_move(-1)
+		elif _key_is(event, KEY_DOWN) or _key_is(event, KEY_S):
+			_move(1)
+		elif _key_is(event, KEY_ENTER) or _key_is(event, KEY_KP_ENTER) or _key_is(event, KEY_SPACE) or _key_is(event, KEY_F) or _key_is(event, KEY_J):
+			_confirm()
+		elif _key_is(event, KEY_ESCAPE) or _key_is(event, KEY_BACKSPACE):
+			_back()
+	elif event is InputEventJoypadButton and event.pressed:
+		match event.button_index:
+			JOY_BUTTON_DPAD_UP:
+				_move(-1)
+			JOY_BUTTON_DPAD_DOWN:
+				_move(1)
+			JOY_BUTTON_A, JOY_BUTTON_START:
+				_confirm()
+			JOY_BUTTON_B:
+				_back()
+	elif event is InputEventMouseMotion:
+		var mi := _option_at(event.position)
+		if mi >= 0 and mi != index:
+			index = mi
+			AudioDirector.sfx("ui_move", 1.0, -8.0)
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			var mi2 := _option_at(event.position)
+			if mi2 >= 0:
+				index = mi2
+				_confirm()
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			_back()
+
+
+func _confirm() -> void:
+	AudioDirector.sfx("ui_confirm", 1.0, -2.0)
+	match str(OPTIONS[index]["id"]):
+		"arcade":
+			_start_mode("arcade")
+		"versus":
+			_start_mode("versus")
+		"training":
+			_start_mode("training")
+		"howto":
+			showing_help = true
+			help_delay = 0.14
+		"quit":
+			get_tree().quit()
+
+
+func _start_mode(m: String) -> void:
+	if leaving:
+		return
+	leaving = true
+	GameState.mode = m
+	GameState.goto_scene("res://scenes/character_select.tscn")
+
+
+func _back() -> void:
+	if index != OPTIONS.size() - 1:
+		index = OPTIONS.size() - 1
+		AudioDirector.sfx("ui_move", 1.0, -6.0)
+	else:
+		get_tree().quit()
+
+
+# ----------------------------------------------------------------------------
+# Drawing
+# ----------------------------------------------------------------------------
+func _draw() -> void:
+	# Background key art with a slow drift.
+	if bg != null:
+		var dx := -22.0 - 9.0 * sin(t * 0.13)
+		var dy := -16.0 + 6.0 * sin(t * 0.09)
+		draw_texture_rect(bg, Rect2(dx, dy, GameData.VIEW_W + 52.0, GameData.VIEW_H + 40.0), false)
+	else:
+		draw_rect(Rect2(0, 0, GameData.VIEW_W, GameData.VIEW_H), GameData.COL_BG_DARK)
+	# Legibility gradients.
+	UIKit.gradient_h(self, Rect2(0, 0, 800, 720), Color(0.03, 0.035, 0.085, 0.94), Color(0.03, 0.035, 0.085, 0.0))
+	UIKit.gradient_v(self, Rect2(0, 0, 1280, 110), Color(0.02, 0.02, 0.06, 0.62), Color(0.02, 0.02, 0.06, 0.0))
+	UIKit.gradient_v(self, Rect2(0, 560, 1280, 160), Color(0.02, 0.02, 0.06, 0.0), Color(0.02, 0.02, 0.06, 0.6))
+	UIKit.vignette(self, Rect2(0, 0, GameData.VIEW_W, GameData.VIEW_H), 0.5)
+	# Decorative speed stripes behind the logo.
+	for i in 3:
+		UIKit.slanted_rect(self, Rect2(40.0 - float(i) * 22.0, 346.0 + float(i) * 9.0, 520.0 + float(i) * 60.0, 3.0), Color(0xff8a1f, 0.16), 4.0)
+	# Floating embers.
+	for m in motes:
+		var col := Color(0.5, 0.95, 1.0) if int(m.kind) == 1 else Color(1.0, 0.68, 0.28)
+		var a: float = 0.25 + 0.35 * sin(t * 2.2 + float(m.ph))
+		var pos := Vector2(float(m.x), float(m.y))
+		var sz := float(m.sz)
+		draw_circle(pos, sz * 2.8, Color(col, 0.1 * a), true, -1.0, true)
+		draw_circle(pos, sz, Color(col, 0.9 * a), true, -1.0, true)
+
+	# Kicker.
+	UIKit.slanted_rect(self, Rect2(66.0, 70.0, 34.0, 7.0), Color("ff8a1f"), 3.0)
+	UIKit.text(self, GameData.FONT_UI, Vector2(112.0, 81.0), "NIGHT CIRCUIT ARCADE PRESENTS", 14, Color(GameData.COL_GOLD, 0.95), 4, GameData.COL_INK)
+	# Logo.
+	_logo("NEON", 58.0, 216.0, 146, Color("fff3d6"), Color("ff8a1f"))
+	_logo("RIVALS", 58.0, 338.0, 146, Color("ffd23f"), Color("ff5a2a"))
+	# Subtitle row.
+	UIKit.slanted_rect(self, Rect2(68.0, 356.0, 92.0, 8.0), Color("ff8a1f"), 5.0)
+	UIKit.text(self, GameData.FONT_UI, Vector2(178.0, 371.0), "ARCADE FIGHTING", 26, GameData.COL_CREAM, 6, GameData.COL_INK, 2)
+	UIKit.text(self, GameData.FONT_UI, Vector2(68.0, 400.0), "BEST OF THREE  ·  FOUR FIGHTERS  ·  TWO ARENAS", 14, Color("c4cdf0"), 4, GameData.COL_INK)
+
+	# Menu options.
+	for i in OPTIONS.size():
+		_draw_option(i)
+	var sel: Dictionary = OPTIONS[index]
+	var desc: String = str(sel["desc"])
+	UIKit.diamond(self, Vector2(440.0, OPT_Y + float(index) * OPT_STEP + OPT_H * 0.5), 5.0, 5.0, Color("ffd23f"))
+	UIKit.text(self, GameData.FONT_UI, Vector2(454.0, OPT_Y + float(index) * OPT_STEP + OPT_H * 0.5 + 6.0), desc, 15, Color(GameData.COL_CREAM, 0.88), 4, Color(0.04, 0.04, 0.09, 0.95))
+
+	# Corner badges.
+	UIKit.text_r(self, GameData.FONT_UI, 1238.0, 36.0, "GODOT 4.8  ·  v1.0", 13, Color(GameData.COL_CREAM, 0.7), 4, GameData.COL_INK)
+	UIKit.slanted_rect(self, Rect2(930.0, 666.0, 312.0, 34.0), Color(0.04, 0.05, 0.12, 0.78), 8.0)
+	UIKit.text_r(self, GameData.FONT_UI, 1228.0, 689.0, "4 FIGHTERS  ·  2 STAGES  ·  BEST OF 3", 13, Color(GameData.COL_GOLD, 0.95), 3, GameData.COL_INK)
+
+	# Footer.
+	UIKit.text(self, GameData.FONT_UI, Vector2(68.0, 702.0), "W / S or ARROWS — SELECT    ENTER / F — CONFIRM    ESC — BACK    ·    MOUSE + GAMEPAD READY", 13, Color(GameData.COL_CREAM, 0.72), 4, GameData.COL_INK)
+	UIKit.scanlines(self, Rect2(0, 0, GameData.VIEW_W, GameData.VIEW_H), 4.0, 0.035)
+
+	if showing_help:
+		UIKit.draw_controls_overlay(self, [], "ESC / B / CLICK  —  BACK TO MENU")
+
+
+func _logo(text: String, x: float, baseline: float, fsize: int, fill: Color, accent: Color) -> void:
+	var font := GameData.FONT_DISPLAY
+	var a: float = 0.94 + 0.06 * sin(t * 7.3)
+	draw_string_outline(font, Vector2(x + 11.0, baseline + 12.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, 24, Color(0.02, 0.02, 0.05, 0.88))
+	draw_string_outline(font, Vector2(x + 6.0, baseline + 7.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, 18, Color(accent, a))
+	draw_string_outline(font, Vector2(x, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, 18, GameData.COL_INK)
+	draw_string(font, Vector2(x, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, Color(fill, 1.0))
+	# Thin highlight sweep on top of the letters.
+	draw_string(font, Vector2(x - 2.0, baseline - 3.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, Color(1, 1, 1, 0.16))
+
+
+func _draw_option(i: int) -> void:
+	var rect := _option_rect(i)
+	var cy := rect.position.y + OPT_H * 0.5
+	var opt: Dictionary = OPTIONS[i]
+	var label := str(opt["label"])
+	var num := "0%d" % (i + 1)
+	if i == index:
+		var pulse: float = 0.5 + 0.5 * sin(t * 6.0)
+		var fill := Color("ffb52e").lerp(Color("ffd23f"), 0.3 + 0.25 * pulse)
+		UIKit.round_rect(self, Rect2(rect.position.x + 4.0, rect.position.y + 6.0, OPT_W, OPT_H), Color(0, 0, 0, 0.35), 8)
+		UIKit.slanted_frame(self, rect.grow(2.0), fill, Color("fff3d6"), 12.0, 3.0)
+		UIKit.slanted_rect(self, Rect2(rect.position.x + 5.0, rect.position.y + 5.0, OPT_W - 12.0, 13.0), Color(1, 1, 1, 0.22), 9.0)
+		UIKit.text(self, GameData.FONT_UI, Vector2(rect.position.x + 27.0, cy + 9.0), num, 21, Color(0.16, 0.09, 0.05, 0.75))
+		UIKit.text(self, GameData.FONT_UI, Vector2(rect.position.x + 74.0, cy + 9.0), label, 26, Color("140f20"))
+		UIKit.diamond(self, Vector2(rect.position.x + OPT_W - 30.0, cy), 8.5, 8.5, Color("140f20"))
+	else:
+		UIKit.slanted_frame(self, rect, Color(0.04, 0.05, 0.12, 0.82), Color(GameData.COL_CREAM, 0.26), 12.0, 2.0)
+		UIKit.text(self, GameData.FONT_UI, Vector2(rect.position.x + 27.0, cy + 8.0), num, 19, Color(GameData.COL_GOLD, 0.78), 3, GameData.COL_INK)
+		UIKit.text(self, GameData.FONT_UI, Vector2(rect.position.x + 74.0, cy + 8.0), label, 24, GameData.COL_CREAM, 4, GameData.COL_INK)
+		UIKit.diamond(self, Vector2(rect.position.x + OPT_W - 30.0, cy), 5.5, 5.5, Color(GameData.COL_CREAM, 0.32))

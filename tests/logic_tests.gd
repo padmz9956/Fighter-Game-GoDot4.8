@@ -1,0 +1,841 @@
+extends Node
+## Headless logic verification for Fighter and Battle. Drives updates manually for speed.
+
+class FoeStub:
+	extends RefCounted
+	var x: float = 800.0
+
+var passed: int = 0
+var failed: int = 0
+
+
+func _ready() -> void:
+	call_deferred("_run")
+
+
+func check(cond: bool, msg: String) -> void:
+	if cond:
+		passed += 1
+	else:
+		failed += 1
+		print("FAIL: ", msg)
+
+
+func _sim(f: Fighter, seconds: float, inp: Dictionary = {}) -> void:
+	var steps := int(round(seconds * 60.0))
+	for i in steps:
+		f.update(1.0 / 60.0, inp.duplicate())
+
+
+func _frame(f: Fighter, inp: Dictionary = {}) -> void:
+	f.update(1.0 / 60.0, inp.duplicate())
+
+
+func _make_fighter(idx: int, id: String, x: float, facing: int, foe_x: float = 800.0) -> Fighter:
+	var f := Fighter.new()
+	f.setup(idx, id, false, null)
+	add_child(f)
+	var stub := FoeStub.new()
+	stub.x = foe_x
+	f.opponent = stub
+	f.reset_match(x, facing)
+	return f
+
+
+func _step_battle(b, seconds: float) -> void:
+	var steps := int(round(seconds * 60.0))
+	for i in steps:
+		b._process(1.0 / 60.0)
+
+
+func _step_until(b, cond: Callable, max_seconds: float = 3.0) -> float:
+	var steps := int(round(max_seconds * 60.0))
+	for i in steps:
+		b._process(1.0 / 60.0)
+		if cond.call():
+			return float(i + 1) / 60.0
+	return -1.0
+
+
+func _battle(mode: String, p1c: String, p2c: String, stage: int) -> Node:
+	GameState.mode = mode
+	if mode == "arcade":
+		GameState.start_arcade(p1c)
+	elif mode == "training":
+		GameState.start_training(p1c)
+	else:
+		GameState.start_versus(p1c, p2c, stage)
+	var b: Node = load("res://scenes/battle.tscn").instantiate()
+	add_child(b)
+	b.set_process(false)
+	return b
+
+
+func _disable_cpu(b) -> void:
+	# Keep p2_is_cpu for mode-specific menus; removing the AI leaves P2 idle.
+	b.ai = null
+	b.p2.input = {}
+
+
+func _free_battle(b) -> void:
+	if b != null and is_instance_valid(b):
+		b.queue_free()
+
+
+func _run() -> void:
+	_test_fighter_basics()
+	_test_fighter_motion()
+	_test_fighter_hits()
+	_test_battle_arcade_win()
+	_test_battle_arcade_loss_time_and_versus()
+	_test_special_scaling_and_ai()
+	_test_titan_super_alignment()
+	_test_training_mode()
+	_test_press_buffer_chain()
+	_test_game_state_ladder()
+	print("LOGIC TESTS: passed=%d failed=%d" % [passed, failed])
+	get_tree().quit(0 if failed == 0 else 1)
+
+
+# ----------------------------------------------------------------------------
+# Fighter unit checks
+# ----------------------------------------------------------------------------
+func _test_fighter_basics() -> void:
+	print("-- fighter basics")
+	var f := _make_fighter(0, "kaito", 500.0, 1, 800.0)
+	check(is_equal_approx(float(f.data.health), 100.0), "kaito max health 100")
+	check(f.visual != null, "fighter has visual child")
+	# Walk forward.
+	_sim(f, 0.5, {"right": true})
+	check(f.x > 600.0, "walk forward moves to the right")
+	check(f.state == "walk_f" or f.state == "idle", "walk forward state")
+	# Auto-facing.
+	f.reset_match(500.0, 1)
+	f.opponent.x = 200.0
+	_frame(f, {})
+	check(f.facing == -1, "auto-face opponent on the left")
+	check(f.visual.scale.x < 0.0, "visual mirrored when facing left")
+	f.opponent.x = 800.0
+	# Walk backward.
+	f.reset_match(500.0, 1)
+	_sim(f, 0.5, {"left": true})
+	check(f.x < 420.0, "walk back moves away from the opponent")
+	check(f._back_held(), "holding away from opponent counts as back")
+	# Crouch hurtbox.
+	f.reset_match(500.0, 1)
+	_frame(f, {"down": true})
+	check(f.state == "crouch", "holding down crouches")
+	check(absf(f.get_hurtbox().size.y - 262.0) < 0.1, "crouch hurtbox is shorter (262)")
+	_frame(f, {})
+	check(absf(f.get_hurtbox().size.y - 322.0) < 0.1, "standing hurtbox restored (322)")
+	# Jump.
+	f.reset_match(500.0, 1)
+	_frame(f, {"jump": true, "right": true})
+	check(f.state == "jump" and not f.grounded, "jump starts airborne state")
+	var peak := 0.0
+	for i in 90:
+		_frame(f, {"right": true})
+		peak = maxf(peak, f.air_height)
+	check(peak > 120.0, "jump reaches a real height (%.1f)" % peak)
+	check(f.grounded and f.state in ["idle", "land", "walk_f", "walk_b"], "jump returns to the ground")
+	# Attack timeline + hitbox.
+	f.reset_match(500.0, 1)
+	check(f.start_attack("hp"), "heavy punch starts")
+	check(f.state == "attack" and f.attack_key == "hp", "attack state and key")
+	check(absf(float(f.attack.dmg) - 11.0) < 0.01, "kaito hp damage 11")
+	_sim(f, 0.05)
+	check(f.get_active_hitbox().size.x <= 0.0, "no hitbox during startup")
+	_sim(f, 0.13)
+	var hb: Rect2 = f.get_active_hitbox()
+	check(hb.size.x > 100.0 and hb.size.y > 40.0, "hitbox active during active frames")
+	check(hb.position.x > f.x, "hitbox projects forward with facing right")
+	f.mark_attack_connected()
+	check(f.get_active_hitbox().size.x <= 0.0, "connected attack stops hitting")
+	_sim(f, 0.4)
+	check(f.state == "idle", "attack recovers to idle")
+	# Crouching attack variant from down + button.
+	f.reset_match(500.0, 1)
+	_frame(f, {"down": true, "lk": true})
+	check(f.attack_key == "clk", "down + light kick selects crouch light kick")
+	# Titan stats.
+	var t := _make_fighter(1, "titan", 500.0, 1, 800.0)
+	check(absf(t.max_health - 112.0) < 0.01, "titan max health 112")
+	t.start_attack("hp")
+	check(absf(float(t.attack.dmg) - 11.0 * 1.16) < 0.01, "titan power scales damage")
+	# Air attack.
+	t.reset_match(500.0, 1)
+	_frame(t, {"jump": true})
+	_sim(t, 0.2, {})
+	_frame(t, {"lk": true})
+	check(t.attack_key == "alk", "air light kick starts in jump state")
+	_sim(t, 1.0, {})
+	check(t.grounded, "air attack lands")
+	f.queue_free()
+	t.queue_free()
+
+
+func _test_fighter_motion() -> void:
+	print("-- fighter motion inputs")
+	var f := _make_fighter(0, "kaito", 500.0, 1, 800.0)
+	# QCF + LP -> projectile special.
+	for i in 5:
+		_frame(f, {"down": true})
+	for i in 5:
+		_frame(f, {"down": true, "right": true})
+	for i in 6:
+		_frame(f, {"right": true})
+	_frame(f, {"right": true, "lp": true})
+	check(f.attack_key == "special" and f.state == "attack", "QCF + attack starts special projectile (got %s)" % f.attack_key)
+	check(f.attack.has("style") and str(f.attack.style) == "sunfire", "kaito special has sunfire style")
+	check(not f.attack.get("spawned", false), "projectile not spawned during startup")
+	_sim(f, 0.3, {})
+	check(bool(f.attack.get("spawned", false)), "projectile marks spawned without battle")
+	_sim(f, 0.6, {})
+	check(f.state == "idle", "special recovers to idle")
+	# DP motion: forward -> down -> down-forward + attack.
+	f.reset_match(500.0, 1)
+	for i in 5:
+		_frame(f, {"right": true})
+	for i in 5:
+		_frame(f, {"down": true})
+	for i in 3:
+		_frame(f, {"right": true, "down": true})
+	_frame(f, {"right": true, "down": true, "hp": true})
+	check(f.attack_key == "dp" and f.state == "dp", "DP motion starts rising attack (got %s/%s)" % [f.attack_key, f.state])
+	check(not f.grounded, "DP leaves the ground")
+	check(f.invuln > 0.05 and not f.can_be_hit(), "DP has startup invulnerability")
+	_sim(f, 0.2, {})
+	var dpbox: Rect2 = f.get_active_hitbox()
+	check(dpbox.size.y > 180.0 and dpbox.position.y < GameData.GROUND_Y - 250.0, "DP hitbox reaches upward")
+	_sim(f, 1.2, {})
+	check(f.grounded and f.state == "idle", "DP lands and recovers")
+	# Super.
+	f.reset_match(500.0, 1)
+	f.meter = GameData.METER_MAX
+	_frame(f, {"super": true})
+	check(f.state == "super" and f.attack_key == "super", "super starts with full meter")
+	check(f.meter <= 0.01, "super consumes the full meter")
+	_sim(f, 0.5, {})
+	check(bool(f.attack.get("spawned", false)), "super projectile spawns during the move")
+	check(int(f.attack.hits) == 6, "kaito super has six hits")
+	_sim(f, 0.5, {})
+	check(f.state == "idle", "super recovers to idle")
+	# Super with an empty meter does nothing.
+	f.reset_match(500.0, 1)
+	_frame(f, {"super": true})
+	check(f.state != "super", "super does not start without meter")
+	# Motion false-positive guards: walking forward then crouching forward must stay a normal.
+	f.reset_match(500.0, 1)
+	for i in 5:
+		_frame(f, {"right": true})
+	for i in 4:
+		_frame(f, {"right": true, "down": true})
+	_frame(f, {"right": true, "down": true, "lk": true})
+	check(f.attack_key == "clk" and f.state == "attack", "walk forward + down-forward kick stays a crouch normal (got %s/%s)" % [f.attack_key, f.state])
+	_sim(f, 0.6, {})
+	# Crouch-block, then roll forward+down and attack: must not become a projectile.
+	f.reset_match(500.0, 1)
+	for i in 5:
+		_frame(f, {"left": true, "down": true})
+	for i in 4:
+		_frame(f, {"right": true, "down": true})
+	_frame(f, {"right": true, "down": true, "lp": true})
+	check(f.attack_key == "clp" and f.state == "attack", "crouch-block roll into down-forward stays a crouch normal (got %s/%s)" % [f.attack_key, f.state])
+	_sim(f, 0.6, {})
+	# Walk forward, pause in neutral, then down-forward + punch: no DP, no special.
+	f.reset_match(500.0, 1)
+	for i in 5:
+		_frame(f, {"right": true})
+	_frame(f, {})
+	for i in 4:
+		_frame(f, {"right": true, "down": true})
+	_frame(f, {"right": true, "down": true, "hp": true})
+	check(f.attack_key == "chp" and f.state == "attack", "walk, pause, down-forward punch stays a crouch normal (got %s/%s)" % [f.attack_key, f.state])
+	_sim(f, 0.6, {})
+	# A plain down -> down-forward (no forward) is not a quarter circle.
+	f.reset_match(500.0, 1)
+	for i in 5:
+		_frame(f, {"down": true})
+	for i in 4:
+		_frame(f, {"right": true, "down": true})
+	_frame(f, {"right": true, "down": true, "lp": true})
+	check(f.attack_key == "clp" and f.state == "attack", "down then down-forward stays a crouch normal (got %s/%s)" % [f.attack_key, f.state])
+	f.queue_free()
+
+
+func _test_fighter_hits() -> void:
+	print("-- fighter hits, blocks, knockdowns")
+	var f := _make_fighter(0, "kaito", 500.0, 1, 800.0)
+	var hp_atk: Dictionary = GameData.get_attack("hp").duplicate(true)
+	var low_atk: Dictionary = GameData.get_attack("clk").duplicate(true)
+	var high_atk: Dictionary = GameData.get_attack("hk").duplicate(true)
+	var air_atk: Dictionary = GameData.get_attack("alp").duplicate(true)
+	# Standing block vs mid.
+	f.reset_match(600.0, 1)
+	_frame(f, {"left": true})
+	var res: Dictionary = f.take_hit(hp_atk.duplicate(true), null, f.x + 300.0)
+	check(str(res.result) == "block", "holding back blocks a mid attack")
+	check(absf(f.health - f.max_health) < 0.01, "blocked normal deals no damage")
+	check(f.state == "block", "block state after guarding")
+	check(f.blockstun > 0.0, "blockstun applied")
+	# Standing block vs low fails.
+	f.reset_match(600.0, 1)
+	_frame(f, {"left": true})
+	res = f.take_hit(low_atk.duplicate(true), null, f.x + 300.0)
+	check(str(res.result) == "hit", "standing block fails against low attack")
+	check(f.health < f.max_health, "low hit deals damage")
+	# Crouch block vs low and vs high.
+	f.reset_match(600.0, 1)
+	_frame(f, {"left": true, "down": true})
+	res = f.take_hit(low_atk.duplicate(true), null, f.x + 300.0)
+	check(str(res.result) == "block", "crouch-back blocks low attack")
+	f.reset_match(600.0, 1)
+	_frame(f, {"left": true, "down": true})
+	res = f.take_hit(high_atk.duplicate(true), null, f.x + 300.0)
+	check(str(res.result) == "block", "crouch-back blocks high attack")
+	# No block without back.
+	f.reset_match(600.0, 1)
+	res = f.take_hit(hp_atk.duplicate(true), null, f.x + 300.0)
+	check(str(res.result) == "hit", "neutral gets hit")
+	# Overhead vs standing and crouch block.
+	f.reset_match(600.0, 1)
+	_frame(f, {"left": true})
+	res = f.take_hit(air_atk.duplicate(true), null, f.x + 300.0)
+	check(str(res.result) == "block", "standing back blocks air overhead")
+	f.reset_match(600.0, 1)
+	_frame(f, {"left": true, "down": true})
+	res = f.take_hit(air_atk.duplicate(true), null, f.x + 300.0)
+	check(str(res.result) == "hit", "crouch-back fails against air overhead")
+	# Hitstun timing.
+	f.reset_match(600.0, 1)
+	res = f.take_hit(hp_atk.duplicate(true), null, f.x + 300.0)
+	check(str(res.result) == "hit" and f.state == "hit", "clean hit enters hitstun")
+	_sim(f, 0.15, {})
+	check(f.state == "hit" and not f.is_free_state(), "still in hitstun mid-way")
+	_sim(f, 0.5, {})
+	check(f.is_free_state(), "hitstun ends back in a free state")
+	# Knockdown and getup.
+	f.reset_match(600.0, 1)
+	res = f.take_hit(high_atk.duplicate(true), null, f.x + 300.0)
+	check(str(res.result) == "hit" and bool(res.knockdown), "heavy kick knocks down")
+	check(f.state == "knockdown" and not f.can_be_hit(), "knocked down fighter is invulnerable")
+	_sim(f, 2.0, {})
+	check(f.state == "idle" and f.grounded and f.can_be_hit(), "fighter gets up and can be hit again")
+	# KO.
+	f.reset_match(600.0, 1)
+	f.health = 5.0
+	res = f.take_hit(hp_atk.duplicate(true), null, f.x + 300.0)
+	check(str(res.result) == "ko" and f.ko and f.health <= 0.0, "low health hit causes KO")
+	_sim(f, 1.2, {})
+	check(f.grounded and f.state == "ko" and not f.can_be_hit(), "KO fighter stays down")
+	# Mirror match alt palette setup does not error.
+	var f2 := Fighter.new()
+	f2.setup(1, "kaito", true, null)
+	add_child(f2)
+	f2.opponent = f
+	f2.reset_match(500.0, -1)
+	check(f2.facing == -1 and f2.visual.scale.x < 0.0, "alt-palette fighter faces left")
+	f.queue_free()
+	f2.queue_free()
+
+
+# ----------------------------------------------------------------------------
+# Battle integration checks
+# ----------------------------------------------------------------------------
+func _test_battle_arcade_win() -> void:
+	print("-- battle: arcade win flow, melee, projectile, super, pause")
+	var b = _battle("arcade", "kaito", "volt", 0)
+	check(b.phase == "intro", "battle starts in intro")
+	check(b.p1.char_id == "kaito" and b.p2.char_id == "reina", "arcade ladder starts with kaito vs reina")
+	check(b.stage.stage_index == 0, "arcade bout 1 is on harbor")
+	check(b.p2_is_cpu and b.ai != null, "arcade bout 2 is CPU controlled")
+	check(b.timer_left >= 98.9, "timer starts at 99")
+	_step_battle(b, 0.6)
+	check(b.phase == "intro", "still in intro before 0.95s")
+	_step_battle(b, 0.45)
+	check(b.phase == "fight", "fight starts after intro")
+	check(b.timer_left < 99.0, "timer counts down in fight")
+	check(b.intro_step == 1, "fight callout shown")
+	_disable_cpu(b)
+
+	# Pause menu freezes the battle.
+	_step_battle(b, 0.2)
+	var timer_before: float = b.timer_left
+	b._open_pause()
+	check(b.overlay_mode == "pause" and b.menu_options_ids == ["resume", "controls", "quit"], "pause opens with three options")
+	_step_battle(b, 0.6)
+	check(absf(b.timer_left - timer_before) < 0.001, "battle timer is frozen while paused")
+	b._do_menu_action("controls")
+	check(b.overlay_mode == "controls", "controls overlay opens from pause")
+	_step_battle(b, 0.2)
+	b._controls_back()
+	check(b.overlay_mode == "pause", "back from controls returns to pause")
+	_step_battle(b, 0.2)
+	b._do_menu_action("resume")
+	check(b.overlay_mode == "", "resume closes the pause overlay")
+	_step_battle(b, 0.1)
+	check(b.timer_left < timer_before, "timer resumes after pause")
+
+	# Melee hit: P1 heavy punch on idle P2.
+	b.p1.reset_round(560.0, 1)
+	b.p2.reset_round(630.0, -1)
+	b._clear_all_press()
+	_step_battle(b, 0.05)
+	var p2_hp0: float = b.p2.health
+	b._press(0, "hp")
+	_step_battle(b, 0.45)
+	check(absf((p2_hp0 - b.p2.health) - 11.0) < 0.01, "P1 heavy punch deals 11 damage (dealt %.2f)" % (p2_hp0 - b.p2.health))
+	check(int(b.combo_hits[0]) >= 1, "hit registers a combo count")
+	check(b.p1.total_damage_dealt >= 11.0, "attacker damage stat updated")
+	check(b.p1.meter > 0.0 and b.p2.meter > 0.0, "both fighters gain meter")
+	check(b.phase == "fight", "round still running after one hit")
+	# Real input event path: press buffer for hp gets consumed on the next step.
+	b.p1.reset_round(560.0, 1)
+	b.p2.reset_round(630.0, -1)
+	b.p1.meter = 0.0
+	b.p2.meter = 0.0
+	_step_battle(b, 0.05)
+	# Two light punches in a row should chain as a 2-hit combo.
+	var p2_hp1: float = b.p2.health
+	b._press(0, "lp")
+	var t1 := _step_until(b, func() -> bool: return b.p1.state == "idle", 1.0)
+	check(t1 > 0.0, "light punch recovers quickly")
+	b._press(0, "lp")
+	var t2 := _step_until(b, func() -> bool: return b.p1.state == "idle", 1.0)
+	check(t2 > 0.0, "second light punch recovers quickly")
+	check(absf((p2_hp1 - b.p2.health) - 10.0) < 0.01, "two light punches deal 10 total (dealt %.2f)" % (p2_hp1 - b.p2.health))
+	check(int(b.combo_hits[0]) == 2, "double jab counts as a 2-hit combo (hits=%d)" % int(b.combo_hits[0]))
+	check(float(b.combo_dmg[0]) >= 9.9, "combo damage accumulates")
+	_step_battle(b, 0.9)
+	check(int(b.combo_hits[0]) == 0, "combo resets after the defender recovers")
+
+	# Projectile: P1 sunfire vs idle P2.
+	b.p1.reset_round(500.0, 1)
+	b.p2.reset_round(830.0, -1)
+	b._clear_all_press()
+	_step_battle(b, 0.05)
+	var p2_hp2: float = b.p2.health
+	check(b.p1._start_projectile(false), "special projectile starts")
+	_step_battle(b, 0.25)
+	check(b.projectiles.size() == 1, "one projectile is on screen")
+	var proj = b.projectiles[0]
+	check(proj.style == "sunfire" and proj.owner_fighter == b.p1, "projectile belongs to P1 with sunfire style")
+	_step_battle(b, 0.9)
+	check(absf((p2_hp2 - b.p2.health) - 9.0) < 0.01, "sunfire deals 9 damage (dealt %.2f)" % (p2_hp2 - b.p2.health))
+	check(b.projectiles.is_empty(), "single-hit projectile disappears after hitting")
+
+	# Super: cinematic freeze then six hits.
+	b.p1.reset_round(520.0, 1)
+	b.p2.reset_round(800.0, -1)
+	b.p1.meter = 100.0
+	b._clear_all_press()
+	_step_battle(b, 0.05)
+	var p2_hp3: float = b.p2.health
+	check(b.p1.start_super(), "super starts")
+	check(absf(b.p1.meter) < 0.01, "super consumed meter")
+	check(b.super_freeze > 0.5 and b.hud.super_cine_active, "super freeze and cinematic start")
+	check(b.hud.super_cine_name == "SOLAR FLARE" and b.hud.super_cine_owner == 0, "super cinematic shows the right move")
+	var super_ok := false
+	var max_combo_seen := 0
+	var cine_frames := 0
+	for i in 420:
+		b._process(1.0 / 60.0)
+		if b.hud.super_cine_active:
+			cine_frames += 1
+		if b.projectiles.size() == 1 and bool(b.projectiles[0].is_super):
+			super_ok = true
+		max_combo_seen = maxi(max_combo_seen, int(b.combo_hits[0]))
+	check(super_ok, "super projectile spawned after cinematic")
+	check(cine_frames >= 30, "super cinematic holds a real freeze (%d frames)" % cine_frames)
+	check(b.hud.super_cine_active == false, "super cinematic ends after freeze")
+	var dmg3: float = p2_hp3 - b.p2.health
+	check(absf(dmg3 - 33.0) < 0.05, "six-hit super deals 33 damage (dealt %.2f)" % dmg3)
+	check(max_combo_seen == 6, "super counts as a six-hit combo (max=%d)" % max_combo_seen)
+	check(b.p2.state in ["knockdown", "getup", "idle", "land"], "super leaves defender knocked down/recovering")
+	check(b.p1.state == "idle", "P1 recovers after the super")
+
+	# Round 1 KO via a single heavy kick.
+	b.p1.reset_round(560.0, 1)
+	b.p2.reset_round(630.0, -1)
+	b.p1.meter = 0.0
+	b.p2.health = 5.0
+	b.p2.meter = 0.0
+	b._clear_all_press()
+	_step_battle(b, 0.05)
+	b._press(0, "hk")
+	_step_battle(b, 0.3)
+	check(b.p2.health <= 0.0 and b.p2.ko, "heavy kick KOs low-health P2")
+	check(b.phase == "round_end" and b.round_winner == 0 and b.round_end_reason == "ko", "KO ends the round for P1")
+	check(b.hud.announce.get("text", "") == "K.O.", "K.O. announcement shown")
+	_step_battle(b, 1.15)
+	check(b.p1.state == "win", "winner strikes a win pose")
+	check(b.round_wins[0] == 0, "round point not awarded before the KO sequence ends")
+	_step_battle(b, 1.8)
+	check(b.round_wins[0] == 1, "P1 gets round 1 (wins=%s)" % str(b.round_wins))
+	check(b.round_number == 2 and b.phase == "intro", "round 2 intro begins")
+	check(absf(b.p2.health - b.p2.max_health) < 0.01 and absf(b.p1.health - b.p1.max_health) < 0.01, "both fighters are healed for round 2")
+	_step_battle(b, 1.0)
+	check(b.phase == "fight", "round 2 fight starts")
+	_disable_cpu(b)
+	# Round 2 KO -> match end overlay.
+	b.p1.reset_round(560.0, 1)
+	b.p2.reset_round(630.0, -1)
+	b.p2.health = 5.0
+	b._clear_all_press()
+	_step_battle(b, 0.05)
+	b._press(0, "hp")
+	_step_battle(b, 0.3)
+	check(b.phase == "round_end" and b.round_winner == 0, "round 2 KO registered")
+	_step_battle(b, 3.6)
+	check(b.round_wins[0] == 2, "P1 reaches two round wins")
+	check(b.phase == "match_end", "match end phase after final KO")
+	check(b.match_overlay_opened and b.overlay_mode == "match_over", "match over overlay opens")
+	check(b.match_winner_idx == 0 and GameState.last_match_winner == 1, "match winner recorded")
+	check(b.menu_options_ids == ["next", "main_menu"], "arcade win offers NEXT FIGHT / MAIN MENU (got %s)" % str(b.menu_options_ids))
+	check(str(b.hud.overlay_title).begins_with("KAITO WINS"), "title names the winner (%s)" % str(b.hud.overlay_title))
+	check(b.hud.overlay_options == ["NEXT FIGHT", "MAIN MENU"], "overlay labels match")
+	check(str(b.hud.overlay_score).contains("2") and str(b.hud.overlay_score).contains("0"), "overlay score shows 2 - 0")
+	check(GameState.next_bout(), "next_bout advances the arcade ladder")
+	check(GameState.p2_char == "titan" and GameState.stage_index == 1 and GameState.arcade_index == 1, "bout 2 uses titan at temple")
+	_free_battle(b)
+
+
+func _test_battle_arcade_loss_time_and_versus() -> void:
+	print("-- battle: arcade loss, time-up, draw replay, versus result")
+	# --- Arcade loss ---
+	var b = _battle("arcade", "kaito", "volt", 0)
+	_step_battle(b, 1.05)
+	_disable_cpu(b)
+	for round_i in 2:
+		if round_i == 1:
+			_step_battle(b, 1.0)
+			_disable_cpu(b)
+		check(b.phase == "fight", "arcade loss: round %d fight running" % (round_i + 1))
+		b.p1.reset_round(630.0, 1)
+		b.p2.reset_round(560.0, -1)
+		b.p1.health = 5.0
+		b._clear_all_press()
+		_step_battle(b, 0.05)
+		check(b.p2.start_attack("hp"), "P2 starts heavy punch")
+		_step_battle(b, 0.35)
+		check(b.p1.health <= 0.0 and b.phase == "round_end" and b.round_winner == 1, "P2 KOs P1 in round %d" % (round_i + 1))
+		_step_battle(b, 3.4)
+	check(b.round_wins == [0, 2], "CPU wins two rounds (wins=%s)" % str(b.round_wins))
+	check(b.overlay_mode == "match_over" and b.match_winner_idx == 1, "arcade loss overlay opens")
+	check(b.menu_options_ids == ["retry", "main_menu"], "arcade loss offers RETRY FIGHT / MAIN MENU (got %s)" % str(b.menu_options_ids))
+	check(str(b.hud.overlay_title).contains("WINS"), "loss title names CPU winner (%s)" % str(b.hud.overlay_title))
+	check(GameState.last_match_winner == 2, "last_match_winner marks P2")
+	_free_battle(b)
+
+	# --- Versus: time-up, draw replay, match win ---
+	var v = _battle("versus", "reina", "volt", 1)
+	check(not v.p2_is_cpu and v.ai == null, "versus is not CPU controlled")
+	check(v.stage.stage_index == 1, "versus uses chosen temple stage")
+	check(v.p1.char_id == "reina" and v.p2.char_id == "volt", "versus uses chosen fighters")
+	check(v.mode == "versus", "versus mode stored in battle")
+	_step_battle(v, 1.05)
+	check(v.phase == "fight", "versus fight begins")
+	# Time-up: P1 has higher health percent.
+	v.p1.health = 60.0
+	v.p2.health = 40.0
+	v.timer_left = 0.01
+	_step_battle(v, 0.1)
+	check(v.phase == "round_end" and v.round_end_reason == "time" and v.round_winner == 0, "time-up awards the round to the healthier fighter")
+	check(v.hud.announce.get("text", "") == "TIME UP", "TIME UP announcement shown")
+	_step_battle(v, 1.9)
+	check(v.round_wins == [1, 0] and v.round_number == 2 and v.phase == "intro", "time-up win advances to round 2 (wins=%s)" % str(v.round_wins))
+	_step_battle(v, 1.05)
+	check(v.phase == "fight", "round 2 fight begins")
+	# Time-up draw: equal health percentage (max health differs by fighter).
+	v.p1.health = v.p1.max_health * 0.5
+	v.p2.health = v.p2.max_health * 0.5
+	v.timer_left = 0.01
+	_step_battle(v, 0.1)
+	check(v.phase == "round_end" and v.round_winner == -1 and v.round_end_reason == "time", "equal health at time-up is a draw")
+	_step_battle(v, 1.3)
+	check(v.hud.announce.get("text", "") == "DRAW", "DRAW announcement shown")
+	_step_battle(v, 1.2)
+	check(v.round_number == 2 and v.phase == "intro" and v.round_wins == [1, 0], "draw replays the same round with no point")
+	check(absf(v.p1.health - v.p1.max_health) < 0.01 and absf(v.p2.health - v.p2.max_health) < 0.01, "replayed round heals both fighters")
+	_step_battle(v, 1.05)
+	check(v.phase == "fight", "replayed round is fighting")
+	# P2 wins a round by KO.
+	v.p1.reset_round(630.0, 1)
+	v.p2.reset_round(560.0, -1)
+	v.p1.health = 4.0
+	v._clear_all_press()
+	_step_battle(v, 0.05)
+	v.p2.start_attack("hp")
+	_step_battle(v, 0.35)
+	check(v.round_winner == 1 and v.round_end_reason == "ko", "P2 wins round 2 by KO")
+	_step_battle(v, 2.5)
+	check(v.round_wins == [1, 1], "P2 ties the round score (wins=%s)" % str(v.round_wins))
+	check(v.round_number == 3 and v.phase == "intro", "tied score goes to round 3")
+	_step_battle(v, 1.05)
+	check(v.phase == "fight", "round 3 fight begins")
+	# Round 3: P1 KOs P2 -> versus match overlay.
+	v.p1.reset_round(560.0, 1)
+	v.p2.reset_round(630.0, -1)
+	v.p2.health = 4.0
+	v._clear_all_press()
+	_step_battle(v, 0.05)
+	v._press(0, "hp")
+	_step_battle(v, 0.3)
+	check(v.round_winner == 0, "P1 wins round 3")
+	_step_battle(v, 3.6)
+	check(v.phase == "match_end" and v.overlay_mode == "match_over", "versus match over overlay opens")
+	check(v.menu_options_ids == ["rematch", "character_select", "main_menu"], "versus offers REMATCH / CHARACTER SELECT / MAIN MENU (got %s)" % str(v.menu_options_ids))
+	check(str(v.hud.overlay_title).begins_with("REINA WINS"), "versus title names the winner (%s)" % str(v.hud.overlay_title))
+	check(v.round_wins == [2, 1], "versus final score 2 - 1")
+	_free_battle(v)
+
+	# --- Double KO draw ---
+	var d = _battle("versus", "kaito", "volt", 0)
+	_step_battle(d, 1.05)
+	check(d.phase == "fight", "double KO test: fight begins")
+	d.p1.reset_round(560.0, 1)
+	d.p2.reset_round(630.0, -1)
+	d.p1.health = 3.0
+	d.p2.health = 3.0
+	d._clear_all_press()
+	_step_battle(d, 0.05)
+	# Both throw heavy punches on the same frame; both hitboxes start at the same time.
+	d._press(0, "hp")
+	d._press(1, "hp")
+	_step_battle(d, 0.25)
+	check(d.p1.health <= 0.0 and d.p2.health <= 0.0, "both fighters can be KO'd in a trade")
+	check(d.phase == "round_end" and d.round_end_reason == "double_ko" and d.round_winner == -1, "double KO is a draw")
+	_step_battle(d, 2.6)
+	check(d.round_number == 1 and d.round_wins == [0, 0] and d.phase == "intro", "double KO replays round 1 with no points")
+	_free_battle(d)
+
+
+func _test_special_scaling_and_ai() -> void:
+	print("-- special/super scaling + arcade AI")
+	for cid in ["titan", "reina", "volt"]:
+		var b = _battle("arcade", cid, "volt", 0)
+		_step_battle(b, 1.05)
+		_disable_cpu(b)
+		var cdata: Dictionary = GameData.get_char(cid)
+		var pw: float = float(cdata.get("power", 1.0))
+		# Heavy projectile special: damage scaled by power exactly once.
+		b.p1.reset_round(460.0, 1)
+		b.p2.reset_round(820.0, -1)
+		b._clear_all_press()
+		_step_battle(b, 0.05)
+		var hp0: float = b.p2.health
+		check(b.p1._start_projectile(true), "%s heavy special starts" % cid)
+		_step_battle(b, 1.6)
+		var exp_special: float = float(GameData.SPECIALS[cid]["dmg_h"]) * pw
+		var got_special: float = hp0 - b.p2.health
+		check(absf(got_special - exp_special) < 0.02, "%s heavy special deals %.2f once-scaled damage (got %.2f)" % [cid, exp_special, got_special])
+		# Super: total damage scaled by power exactly once, full hit count.
+		b.p1.reset_round(460.0, 1)
+		b.p2.reset_round(820.0, -1)
+		b.p1.meter = 100.0
+		b._clear_all_press()
+		_step_battle(b, 0.05)
+		var hs0: float = b.p2.health
+		check(b.p1.start_super(), "%s super starts" % cid)
+		var max_c := 0
+		for i in 480:
+			b._process(1.0 / 60.0)
+			max_c = maxi(max_c, int(b.combo_hits[0]))
+		var sup: Dictionary = GameData.SUPERS[cid]
+		var hits_n: int = int(sup["hits"])
+		var exp_super: float = float(sup["dmg"]) * pw * float(hits_n)
+		var got_super: float = hs0 - b.p2.health
+		check(absf(got_super - exp_super) < 0.05, "%s super deals %.2f once-scaled damage (got %.2f)" % [cid, exp_super, got_super])
+		check(max_c == hits_n, "%s super counts %d hits (max=%d)" % [cid, hits_n, max_c])
+		_free_battle(b)
+
+	# AI smoke test: real CPU controller against an idle player.
+	var ai_b = _battle("arcade", "kaito", "volt", 0)
+	_step_battle(ai_b, 1.05)
+	check(ai_b.phase == "fight" and ai_b.ai != null and ai_b.p2_is_cpu, "CPU battle starts with the AI controller")
+	var cpu_attacked := false
+	var cpu_damaged := false
+	var frames := 0
+	while frames < 2400 and not (cpu_attacked and cpu_damaged):
+		ai_b._process(1.0 / 60.0)
+		frames += 1
+		if ai_b.p2.state in ["attack", "dp", "super"]:
+			cpu_attacked = true
+		if ai_b.p1.health < ai_b.p1.max_health - 0.01 or ai_b.p1.ko:
+			cpu_damaged = true
+	check(cpu_attacked, "arcade CPU starts attacks on its own (after %.1fs)" % (float(frames) / 60.0))
+	check(cpu_damaged, "arcade CPU damages an idle player (after %.1fs)" % (float(frames) / 60.0))
+	_free_battle(ai_b)
+
+
+func _test_titan_super_alignment() -> void:
+	print("-- titan super startup aligns with blast pose")
+	var b = _battle("versus", "titan", "volt", 0)
+	_disable_cpu(b)
+	_step_battle(b, 1.05)
+	b.p1.reset_round(430.0, 1)
+	b.p2.reset_round(850.0, -1)
+	b._clear_all_press()
+	b.p1.meter = 100.0
+	_step_battle(b, 0.05)
+	check(b.p1.start_super(), "titan super starts")
+	var atk: Dictionary = b.p1.attack
+	var total: float = float(atk.total)
+	var startup: float = float(atk.startup)
+	check(absf(startup - total * 0.75) < 0.01, "titan super startup matches blast-frame start (startup %.3f, 75%% %.3f)" % [startup, total * 0.75])
+	var sprite: AnimatedSprite2D = b.p1.visual._sprite
+	var frame_at_spawn := -1
+	var t_spawn := -1.0
+	var armor_before_spawn := false
+	var armor_checked := false
+	var saw_idle := false
+	for i in 240:
+		b._process(1.0 / 60.0)
+		if b.p1.state == "super" and b.projectiles.is_empty() and b.super_freeze <= 0.0 and float(b.p1.state_time) > 0.50 and float(b.p1.state_time) < startup:
+			armor_before_spawn = not b.p1.can_be_hit()
+			armor_checked = true
+		if b.projectiles.size() == 1 and frame_at_spawn < 0:
+			frame_at_spawn = sprite.frame
+			t_spawn = float(b.p1.state_time)
+		if b.p1.state == "idle":
+			saw_idle = true
+			break
+	check(frame_at_spawn == 3, "titan quake spawns on blast frame super#3 (got %d)" % frame_at_spawn)
+	check(absf(t_spawn - total * 0.75) < 0.02, "titan quake spawns at blast-frame start (%.3f vs %.3f)" % [t_spawn, total * 0.75])
+	check(armor_checked and armor_before_spawn, "titan super armor holds just before the quake spawns")
+	check(saw_idle, "titan recovers to idle after the super")
+	_free_battle(b)
+
+
+func _test_training_mode() -> void:
+	print("-- training mode")
+	check(GameState.training_dummy_for("kaito") == "titan" and GameState.training_dummy_for("volt") == "kaito" and GameState.training_dummy_for("titan") == "reina", "training dummy is the next fighter in the roster")
+	var b = _battle("training", "kaito", "volt", 0)
+	check(str(GameState.mode) == "training" and str(GameState.p1_char) == "kaito" and str(GameState.p2_char) == "titan" and int(GameState.stage_index) == 0, "start_training sets player, dummy and stage")
+	check(b.mode == "training" and not b.p2_is_cpu and b.ai == null and str(b.bout_label) == "TRAINING  ·  PASSIVE DUMMY", "training battle has no CPU or AI")
+	_step_battle(b, 1.05)
+	check(b.phase == "fight", "training reaches the fight phase")
+	check(b.hud.mode == "training" and str(b.hud.bout_label) == "TRAINING  ·  PASSIVE DUMMY", "HUD is in training mode")
+	check(absf(b.p1.meter - 100.0) < 0.01, "training starts with a full super meter (%.1f)" % b.p1.meter)
+	# Timer stays frozen and can never end the round.
+	b.timer_left = 0.02
+	_step_battle(b, 1.5)
+	check(absf(b.timer_left - 99.0) < 0.01 and b.phase == "fight", "training timer never counts down (%.2f)" % b.timer_left)
+	# P2 inputs are ignored: no attacks, no damage to P1.
+	b._clear_all_press()
+	b._press(1, "hp")
+	b._press(1, "hk")
+	_step_battle(b, 0.45)
+	check(b.p2.state == "idle" and absf(b.p1.health - b.p1.max_health) < 0.01, "dummy ignores P2 attack inputs and stays idle (state=%s)" % b.p2.state)
+	b._clear_all_press()
+	# Meter refills for the player.
+	b.p1.meter = 0.0
+	_step_battle(b, 1.0)
+	check(b.p1.meter > 20.0, "training refills the player's super meter (%.1f)" % b.p1.meter)
+	# Dummy cannot be KO'd and the round never ends.
+	b.p1.reset_round(560.0, 1)
+	b.p2.reset_round(630.0, -1)
+	b.p1.facing = 1
+	b.p2.facing = -1
+	b.p2.health = 1.0
+	b._clear_all_press()
+	_step_battle(b, 0.05)
+	var wins_before: Array = b.round_wins.duplicate()
+	b._press(0, "hk")
+	_step_battle(b, 0.35)
+	check(absf(b.p2.health - 1.0) < 0.01, "dummy health stops at 1 HP instead of a K.O. (hp=%.2f)" % b.p2.health)
+	check(not b.p2.ko and b.phase == "fight" and b.round_end_reason == "" and b.round_wins == wins_before, "training KO attempt does not end the round or award points")
+	_step_battle(b, 5.0)
+	check(b.phase == "fight" and not b.p2.ko and b.p2.health > 20.0, "dummy gets up and heals between combos (hp=%.1f state=%s)" % [b.p2.health, b.p2.state])
+	_step_battle(b, 4.0)
+	check(absf(b.p2.health - b.p2.max_health) < 0.2, "dummy heals back to full health (hp=%.1f)" % b.p2.health)
+	# Super can be practiced and still cannot K.O. the dummy.
+	b.p1.reset_round(520.0, 1)
+	b.p2.reset_round(800.0, -1)
+	b.p1.meter = 100.0
+	b._clear_all_press()
+	_step_battle(b, 0.05)
+	check(b.p1.start_super(), "super starts in training")
+	var cine := 0
+	for i in 360:
+		b._process(1.0 / 60.0)
+		if b.hud.super_cine_active:
+			cine += 1
+		if b.phase != "fight":
+			break
+	check(cine >= 30, "super cinematic plays in training (%d frames)" % cine)
+	check(b.phase == "fight" and not b.p2.ko and b.p2.health >= 1.0, "super leaves the dummy alive in training (hp=%.2f)" % b.p2.health)
+	check(b.round_wins == wins_before, "training score stays 0 - 0 after a super")
+	_free_battle(b)
+
+
+func _test_press_buffer_chain() -> void:
+	print("-- press buffer chain")
+	var b = _battle("versus", "kaito", "reina", 0)
+	_disable_cpu(b)
+	_step_until(b, func() -> bool: return b.phase == "fight", 5.0)
+	check(b.phase == "fight", "versus reaches fight for the buffer test")
+	# Fast real-key rhythm: LP, LP, HP pressed within a few frames while the first LP is
+	# still playing. The heavy press must survive the two light punches and land as hit 3.
+	b.p1.reset_round(560.0, 1)
+	b.p2.reset_round(620.0, -1)
+	b._clear_all_press()
+	_step_battle(b, 0.05)
+	var hp0: float = b.p2.health
+	b._press(0, "lp")
+	_step_battle(b, 2.0 / 60.0)
+	b._press(0, "lp")
+	_step_battle(b, 2.0 / 60.0)
+	b._press(0, "hp")
+	var max_hits := 0
+	var max_dmg := 0.0
+	var saw_hp := false
+	for i in 180:
+		b._process(1.0 / 60.0)
+		max_hits = maxi(max_hits, int(b.combo_hits[0]))
+		max_dmg = maxf(max_dmg, float(b.combo_dmg[0]))
+		if b.p1.state == "attack" and b.p1.attack_key == "hp":
+			saw_hp = true
+		if saw_hp and b.p1.state == "idle":
+			break
+	check(saw_hp, "LP, LP, HP pressed quickly still starts the heavy punch")
+	check(max_hits >= 3, "fast LP, LP, HP chain lands all three hits (hits=%d)" % max_hits)
+	check(absf((hp0 - b.p2.health) - 21.0) < 0.01, "fast LP, LP, HP chain deals 21 damage (dealt %.2f dmg=%.1f)" % [hp0 - b.p2.health, max_dmg])
+	# An attack pressed during the projectile special keeps the plain short window and expires
+	# before the special recovers (a special is not a chainable normal attack).
+	b.p1.reset_round(520.0, 1)
+	b.p2.reset_round(760.0, -1)
+	b._clear_all_press()
+	_step_battle(b, 0.05)
+	check(b.p1._start_projectile(false), "projectile special starts for the buffer test")
+	b._process(1.0 / 60.0)
+	b._press(0, "hp")
+	var followed := false
+	for i in 90:
+		b._process(1.0 / 60.0)
+		if b.p1.state == "attack" and b.p1.attack_key == "hp":
+			followed = true
+	check(not followed, "an attack pressed during a projectile special expires instead of auto-firing")
+	_free_battle(b)
+
+
+func _test_game_state_ladder() -> void:
+	print("-- game state ladder")
+	GameState.mode = "arcade"
+	GameState.start_arcade("kaito")
+	check(GameState.arcade_ladder == ["reina", "titan", "volt"], "kaito ladder order")
+	check(GameState.p2_char == "reina" and GameState.stage_index == 0, "first bout pairing and stage")
+	check(GameState.current_bout_number() == 1 and GameState.has_next_bout(), "bout numbering")
+	check(absf(GameState.current_difficulty() - 0.46) < 0.001, "first bout difficulty")
+	check(GameState.next_bout() and GameState.p2_char == "titan" and GameState.stage_index == 1, "second bout pairing and stage")
+	check(absf(GameState.current_difficulty() - 0.6) < 0.001, "second bout difficulty")
+	check(GameState.next_bout() and GameState.p2_char == "volt" and GameState.stage_index == 0, "third bout pairing and stage")
+	check(not GameState.has_next_bout() and not GameState.next_bout(), "ladder ends after three bouts")
+	check(absf(GameState.current_difficulty() - 0.74) < 0.001, "final bout difficulty")
+	GameState.retry_bout()
+	check(GameState.p2_char == "volt" and GameState.arcade_index == 2, "retry keeps the current bout")
+	GameState.start_arcade("reina")
+	check(GameState.arcade_ladder == ["kaito", "volt", "titan"], "reina ladder never repeats herself")
+	check(not GameState.arcade_ladder.has("reina"), "ladder excludes the player character")
+	GameState.start_versus("titan", "titan", 3)
+	check(GameState.mode == "versus" and GameState.stage_index == 1 and GameState.p1_char == "titan" and GameState.p2_char == "titan", "versus state and stage wrap")

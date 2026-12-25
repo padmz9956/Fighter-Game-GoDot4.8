@@ -1,0 +1,1349 @@
+class_name FighterVisual
+extends Node2D
+## Fighter renderer. Kaito and Titan are drawn with texture sprites (AnimatedSprite2D
+## + SpriteFrames built from assets/fighters/<id>/<id>_sheet.png); Reina and Volt
+## still use the hand-drawn articulated vector rig.
+
+const SPRITE_SHEETS := {
+	"kaito": "res://assets/fighters/kaito/kaito_frames.tres",
+	"titan": "res://assets/fighters/titan/titan_frames.tres",
+}
+const SPRITE_ANCHOR := Vector2(170.0, 386.0)
+
+const OUTLINE := Color("140f20")
+const TORSO_LEN := 88.0
+const NECK_LEN := 12.0
+const HEAD_R := 31.0
+const UPPER_ARM := 60.0
+const FOREARM := 58.0
+const THIGH := 86.0
+const SHIN := 88.0
+
+const POSE_DEFAULT := {
+	"hip_y": -156.0, "dx": 0.0, "lean": 8.0, "head": -3.0,
+	"af_u": 32.0, "af_e": 128.0, "ab_u": 16.0, "ab_e": 108.0,
+	"lf_t": 28.0, "lf_k": 26.0, "lb_t": -24.0, "lb_k": 10.0
+}
+const CROUCH_O := {
+	"hip_y": -112.0, "dx": -2.0, "lean": 24.0, "head": -8.0,
+	"af_u": 40.0, "af_e": 116.0, "ab_u": 26.0, "ab_e": 100.0,
+	"lf_t": 60.0, "lf_k": 95.0, "lb_t": 40.0, "lb_k": 98.0
+}
+const JUMP_O := {
+	"hip_y": -150.0, "dx": 0.0, "lean": 12.0, "head": 2.0,
+	"af_u": 46.0, "af_e": 122.0, "ab_u": 22.0, "ab_e": 112.0,
+	"lf_t": 56.0, "lf_k": 84.0, "lb_t": 6.0, "lb_k": 92.0
+}
+
+var char_id: String = "kaito"
+var alt_palette: bool = false
+var pal: Dictionary = {}
+var build: Dictionary = {}
+var anim: String = "idle"
+var anim_time: float = 0.0
+var anim_total: float = 0.3
+var clock: float = 0.0
+var knock_angle: float = 0.0
+var auto_advance: bool = true
+var sprite_mode: bool = false
+var _sprite: AnimatedSprite2D = null
+var _sprite_frames: SpriteFrames = null
+var _sprite_anim: String = "idle"
+var _sprite_fps: float = 12.0
+var _sprite_count: int = 1
+var _sprite_loop: bool = true
+var _clip_pos: float = 0.0
+var _clip_done: bool = false
+var _glow: Dictionary = {}
+
+
+func _ready() -> void:
+	if pal.is_empty():
+		setup(char_id, alt_palette)
+
+
+func setup(id: String, alt: bool = false) -> void:
+	char_id = id
+	alt_palette = alt
+	_build_palette()
+	_build_dims()
+	_setup_sprite()
+	queue_redraw()
+
+
+# Texture sprite path. Falls back to the vector rig when the character has no
+# sheet or the SpriteFrames resource is not available.
+func _clear_sprite_node() -> void:
+	if _sprite != null:
+		if _sprite.get_parent() == self:
+			remove_child(_sprite)
+		_sprite.queue_free()
+		_sprite = null
+
+
+func _setup_sprite() -> void:
+	var frames_path: String = str(SPRITE_SHEETS.get(char_id, ""))
+	if frames_path == "" or not ResourceLoader.exists(frames_path):
+		_clear_sprite_node()
+		sprite_mode = false
+		return
+	var frames: SpriteFrames = load(frames_path) as SpriteFrames
+	if frames == null:
+		_clear_sprite_node()
+		sprite_mode = false
+		return
+	if _sprite == null:
+		_sprite = AnimatedSprite2D.new()
+		_sprite.name = "Sprite"
+		_sprite.centered = false
+		_sprite.position = -SPRITE_ANCHOR
+		# Frame time is driven by advance() (fighter time), never by wall clock.
+		_sprite.process_mode = Node.PROCESS_MODE_DISABLED
+		add_child(_sprite)
+	_sprite.sprite_frames = frames
+	_sprite_frames = frames
+	_sprite.visible = true
+	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	# Alt palette keeps the same art with a cooler tint.
+	_sprite.modulate = Color(0.84, 0.93, 1.12) if alt_palette else Color.WHITE
+	sprite_mode = true
+	_sync_sprite_anim()
+
+
+func _sync_sprite_anim() -> void:
+	if not sprite_mode or _sprite == null or _sprite_frames == null:
+		return
+	var sprite_anim: String = anim if _sprite_frames.has_animation(anim) else "idle"
+	_sprite_anim = sprite_anim
+	_sprite_fps = maxf(1.0, _sprite_frames.get_animation_speed(sprite_anim))
+	_sprite_count = maxi(1, _sprite_frames.get_frame_count(sprite_anim))
+	_sprite_loop = _sprite_frames.get_animation_loop(sprite_anim)
+	_sprite.play(sprite_anim)
+	var natural_len: float = float(_sprite_count) / _sprite_fps
+	if _sprite_loop or anim_total >= 50.0:
+		# Looping states and open-ended states (knockdown / KO) use the
+		# animation's own frame rate.
+		_sprite.speed_scale = 1.0
+	else:
+		# Timed states (attacks, hit stun, get-up, landing) stretch the clip
+		# to fill the state's duration exactly.
+		_sprite.speed_scale = clampf(natural_len / anim_total, 0.15, 8.0)
+	_clip_pos = 0.0
+	_clip_done = false
+	_sprite.set_frame_and_progress(0, 0.0)
+
+
+func _drive_sprite(delta: float) -> void:
+	if _sprite == null or _sprite_frames == null or _clip_done:
+		return
+	_clip_pos += delta * _sprite.speed_scale * _sprite_fps
+	var total := float(_sprite_count)
+	if _sprite_loop:
+		_clip_pos = fposmod(_clip_pos, total)
+	elif _clip_pos >= total:
+		_clip_pos = total - 0.001
+		_clip_done = true
+		_sprite.pause()
+	var idx: int = clampi(int(_clip_pos), 0, _sprite_count - 1)
+	_sprite.frame = idx
+	_sprite.frame_progress = clampf(_clip_pos - float(idx), 0.0, 1.0)
+
+
+func _process(delta: float) -> void:
+	if auto_advance:
+		advance(delta)
+
+
+func advance(delta: float) -> void:
+	clock += delta
+	anim_time += delta
+	if sprite_mode:
+		_drive_sprite(delta)
+	else:
+		queue_redraw()
+
+
+func play(new_anim: String, total: float = 0.3) -> void:
+	anim = new_anim
+	anim_time = 0.0
+	anim_total = maxf(0.02, total)
+	if sprite_mode:
+		_sync_sprite_anim()
+	queue_redraw()
+
+
+# ----------------------------------------------------------------------------
+# Palettes and body dimensions
+# ----------------------------------------------------------------------------
+func _c(key: String) -> Color:
+	return pal.get(key, Color.MAGENTA)
+
+
+func _build_palette() -> void:
+	match char_id:
+		"kaito":
+			pal = {
+				"skin": Color("f0aa74"), "skin_sh": Color("b9714f"), "skin_hi": Color("ffd0a3"),
+				"cloth": Color("ed6c1c"), "cloth_sh": Color("a63a12"), "cloth_hi": Color("ff9c42"),
+				"cloth2": Color("191420"), "cloth2_sh": Color("0c0912"), "cloth2_hi": Color("3b334c"),
+				"accent": Color("e32e2e"), "accent_sh": Color("95161b"), "accent_hi": Color("ff6b5b"),
+				"hair": Color("17121f"), "hair_sh": Color("09060f"), "hair_hi": Color("40365a"),
+				"hair2": Color("e32e2e"), "hair2_sh": Color("95161b"),
+				"trim": Color("f6ecd6"), "trim_sh": Color("b8a98b"),
+				"eye": Color("2a1a12"), "lip": Color("9c4a36"),
+				"aura": Color("ff8a1f"), "aura2": Color("ffe45c"), "head_scale": 1.06
+			}
+			if alt_palette:
+				pal["cloth"] = Color("2f6edb")
+				pal["cloth_sh"] = Color("163b8f")
+				pal["cloth_hi"] = Color("73a9ff")
+				pal["accent"] = Color("ffd23f")
+				pal["accent_sh"] = Color("a6780d")
+				pal["accent_hi"] = Color("fff2a8")
+				pal["hair2"] = Color("ffd23f")
+				pal["hair2_sh"] = Color("a6780d")
+		"titan":
+			pal = {
+				"skin": Color("9a5b3c"), "skin_sh": Color("663624"), "skin_hi": Color("c98761"),
+				"cloth": Color("0c7f82"), "cloth_sh": Color("05454d"), "cloth_hi": Color("39c9c2"),
+				"cloth2": Color("18273c"), "cloth2_sh": Color("0b1322"), "cloth2_hi": Color("31486b"),
+				"accent": Color("f2b632"), "accent_sh": Color("9d6a10"), "accent_hi": Color("ffe58a"),
+				"glow": Color("4de8f0"), "glow_sh": Color("168fa8"), "glow_hi": Color("d8ffff"),
+				"hair": Color("18121c"), "hair_hi": Color("3a3145"),
+				"eye": Color("27150f"), "lip": Color("6b3324"),
+				"aura": Color("2fe6d8"), "aura2": Color("ffd23f"), "head_scale": 1.08
+			}
+			if alt_palette:
+				pal["cloth"] = Color("6d3eb5")
+				pal["cloth_sh"] = Color("3b2074")
+				pal["cloth_hi"] = Color("b18bf0")
+				pal["accent"] = Color("d6dfed")
+				pal["accent_sh"] = Color("7a859c")
+				pal["accent_hi"] = Color("ffffff")
+				pal["cloth2"] = Color("221a36")
+				pal["cloth2_sh"] = Color("100c1c")
+				pal["cloth2_hi"] = Color("45386a")
+		"reina":
+			pal = {
+				"skin": Color("f3bd99"), "skin_sh": Color("c58367"), "skin_hi": Color("ffe0c4"),
+				"cloth": Color("c21d6b"), "cloth_sh": Color("760e43"), "cloth_hi": Color("ff6db0"),
+				"cloth2": Color("1d1f4a"), "cloth2_sh": Color("10112e"), "cloth2_hi": Color("3d4186"),
+				"accent": Color("27e0e6"), "accent_sh": Color("0d919e"), "accent_hi": Color("b8ffff"),
+				"hair": Color("3c155e"), "hair_sh": Color("1f0a38"), "hair_hi": Color("7b3cb3"),
+				"hair2": Color("ff3d9a"), "hair2_sh": Color("b01660"),
+				"trim": Color("f5e7da"), "trim_sh": Color("b9a698"),
+				"eye": Color("7a2fd0"), "lip": Color("c43a70"),
+				"aura": Color("ff3d9a"), "aura2": Color("5ff4ff"), "head_scale": 1.0
+			}
+			if alt_palette:
+				pal["cloth"] = Color("246fd6")
+				pal["cloth_sh"] = Color("103e86")
+				pal["cloth_hi"] = Color("72b1ff")
+				pal["accent"] = Color("ffd23f")
+				pal["accent_sh"] = Color("a87a10")
+				pal["accent_hi"] = Color("fff2a8")
+				pal["hair"] = Color("4a1555")
+				pal["hair_sh"] = Color("260a30")
+				pal["hair_hi"] = Color("8736a8")
+				pal["hair2"] = Color("ffd23f")
+				pal["hair2_sh"] = Color("b88913")
+				pal["cloth2"] = Color("1e2342")
+				pal["cloth2_sh"] = Color("0f1228")
+				pal["cloth2_hi"] = Color("3f4780")
+		"volt":
+			pal = {
+				"skin": Color("8d5235"), "skin_sh": Color("56301f"), "skin_hi": Color("c07c57"),
+				"cloth": Color("f7c81e"), "cloth_sh": Color("ad7906"), "cloth_hi": Color("ffed80"),
+				"cloth2": Color("262636"), "cloth2_sh": Color("12121c"), "cloth2_hi": Color("4b4b6a"),
+				"accent": Color("42d9ff"), "accent_sh": Color("1684a8"), "accent_hi": Color("c2f5ff"),
+				"hair": Color("ecf0f5"), "hair_sh": Color("9da8ba"), "hair_hi": Color("ffffff"),
+				"hair2": Color("f7c81e"), "hair2_sh": Color("ad7906"),
+				"trim": Color("f2ede1"), "trim_sh": Color("a7a08e"),
+				"eye": Color("2685a4"), "lip": Color("4f281d"),
+				"aura": Color("ffe14a"), "aura2": Color("65e8ff"), "head_scale": 1.04
+			}
+			if alt_palette:
+				pal["cloth"] = Color("e43b48")
+				pal["cloth_sh"] = Color("8c1622")
+				pal["cloth_hi"] = Color("ff7d86")
+				pal["cloth2"] = Color("17171f")
+				pal["cloth2_sh"] = Color("08080e")
+				pal["cloth2_hi"] = Color("353548")
+				pal["accent"] = Color("ffd21f")
+				pal["accent_sh"] = Color("a87a10")
+				pal["accent_hi"] = Color("fff2a8")
+		_:
+			setup("kaito", false)
+
+
+func _build_dims() -> void:
+	match char_id:
+		"titan":
+			build = {"arm_w": [43.0, 34.0, 28.0], "leg_w": [38.0, 30.0, 25.0], "sw_f": 41.0, "sw_b": 37.0, "ww": 32.0, "hw": 35.0, "neck_w": 28.0}
+		"reina":
+			build = {"arm_w": [23.0, 19.0, 15.0], "leg_w": [27.0, 23.0, 21.0], "sw_f": 23.0, "sw_b": 21.0, "ww": 14.0, "hw": 23.0, "neck_w": 15.0}
+		"volt":
+			build = {"arm_w": [33.0, 26.0, 21.0], "leg_w": [31.0, 24.0, 20.0], "sw_f": 30.0, "sw_b": 27.0, "ww": 20.0, "hw": 26.0, "neck_w": 19.0}
+		_:
+			build = {"arm_w": [31.0, 25.0, 20.0], "leg_w": [32.0, 25.0, 21.0], "sw_f": 28.0, "sw_b": 25.0, "ww": 19.0, "hw": 25.0, "neck_w": 21.0}
+
+
+# ----------------------------------------------------------------------------
+# Pose selection and animation
+# ----------------------------------------------------------------------------
+func _mk(overrides: Dictionary = {}) -> Dictionary:
+	var p := POSE_DEFAULT.duplicate()
+	for k in overrides:
+		p[k] = overrides[k]
+	return p
+
+
+func _merge(base: Dictionary, overrides: Dictionary) -> Dictionary:
+	var p := base.duplicate()
+	for k in overrides:
+		p[k] = overrides[k]
+	return p
+
+
+func _interp(a: Dictionary, b: Dictionary, u: float) -> Dictionary:
+	var out := {}
+	for k in a:
+		out[k] = lerpf(float(a[k]), float(b.get(k, a[k])), u)
+	return out
+
+
+func _keys(keys: Array, t: float, base: Dictionary = {}) -> Dictionary:
+	var b := POSE_DEFAULT if base.is_empty() else base
+	var prev := _merge(b, keys[0][1])
+	if t <= float(keys[0][0]):
+		return prev
+	for i in range(1, keys.size()):
+		var kt: float = keys[i][0]
+		var cur := _merge(b, keys[i][1])
+		if t <= kt:
+			var t0: float = keys[i - 1][0]
+			var u := 0.0 if kt <= t0 else clampf((t - t0) / (kt - t0), 0.0, 1.0)
+			u = u * u * (3.0 - 2.0 * u)
+			return _interp(prev, cur, u)
+		prev = cur
+	return prev
+
+
+func _crouch_base() -> Dictionary:
+	return _mk(CROUCH_O)
+
+
+func _jump_base() -> Dictionary:
+	return _mk(JUMP_O)
+
+
+func _get_pose() -> Dictionary:
+	var t := clampf(anim_time / maxf(0.02, anim_total), 0.0, 1.0)
+	var bump := sin(clock * 3.0)
+	match anim:
+		"idle", "intro":
+			return _mk({
+				"hip_y": -156.0 + bump * 2.2, "lean": 8.0 + sin(clock * 3.0 + 0.4) * 0.8,
+				"af_e": 128.0 + bump * 2.2, "ab_e": 108.0 + sin(clock * 3.0 + 0.6) * 2.0,
+				"head": -3.0 + sin(clock * 1.5) * 1.2
+			})
+		"walk_f", "walk_b":
+			var dir := 1.0 if anim == "walk_f" else -1.0
+			var ph := anim_time * 11.5 * dir
+			var s := sin(ph)
+			var c := cos(ph)
+			return _mk({
+				"hip_y": -155.0 + absf(c) * 3.0, "lean": 9.0 + dir * 2.0,
+				"lf_t": 28.0 + s * 19.0, "lf_k": 26.0 + maxf(0.0, -s) * 26.0,
+				"lb_t": -24.0 + s * 19.0, "lb_k": 10.0 + maxf(0.0, s) * 22.0,
+				"af_e": 128.0 + s * 4.0, "ab_u": 16.0 - s * 5.0,
+				"head": -3.0 + sin(clock * 1.5) * 1.0
+			})
+		"crouch":
+			var p := _crouch_base()
+			p["hip_y"] = float(p["hip_y"]) + bump * 1.0
+			return p
+		"jump", "fall":
+			return _jump_base()
+		"land":
+			return _keys([[0.0, {"hip_y": -138.0, "lean": 18.0, "af_u": 30.0, "af_e": 110.0, "ab_u": 16.0, "ab_e": 100.0}],
+				[0.45, {"hip_y": -146.0, "lean": 12.0}], [1.0, {}]], t)
+		"block":
+			return _mk({
+				"hip_y": -152.0 + bump * 1.5, "dx": -2.0, "lean": -3.0, "head": 2.0,
+				"af_u": 72.0, "af_e": 108.0, "ab_u": 58.0, "ab_e": 112.0,
+				"lf_t": 22.0, "lf_k": 26.0, "lb_t": -26.0, "lb_k": 8.0
+			})
+		"block_crouch":
+			var bp := _merge(_crouch_base(), {"lean": 10.0, "af_u": 68.0, "af_e": 110.0, "ab_u": 54.0, "ab_e": 114.0})
+			return bp
+		"hit":
+			return _keys([[0.0, {"hip_y": -150.0, "dx": -16.0, "lean": -22.0, "head": 13.0, "af_u": 12.0, "af_e": 55.0, "ab_u": -18.0, "ab_e": 48.0, "lf_t": 18.0, "lf_k": 36.0, "lb_t": -28.0, "lb_k": 16.0}],
+				[0.55, {"hip_y": -152.0, "dx": -10.0, "lean": -14.0, "head": 8.0, "af_u": 18.0, "af_e": 75.0, "ab_u": -4.0, "ab_e": 78.0}],
+				[1.0, {}]], t)
+		"hit_crouch":
+			return _merge(_crouch_base(), {"dx": -8.0, "lean": -2.0, "head": 10.0, "af_u": 18.0, "af_e": 70.0, "ab_u": 2.0, "ab_e": 76.0})
+		"knockdown":
+			return _mk({"hip_y": -150.0, "lean": -28.0, "head": 16.0, "af_u": -34.0, "af_e": 52.0, "ab_u": -52.0, "ab_e": 42.0, "lf_t": 38.0, "lf_k": 44.0, "lb_t": -14.0, "lb_k": 62.0})
+		"getup":
+			return _merge(_crouch_base(), {"lean": 32.0, "head": 4.0, "af_u": 48.0, "af_e": 70.0, "ab_u": 35.0, "ab_e": 88.0, "hip_y": -104.0})
+		"jab":
+			return _keys([
+				[0.0, {}],
+				[0.24, {"dx": -3.0, "lean": 3.0, "af_u": 26.0, "af_e": 138.0, "ab_u": 12.0, "ab_e": 110.0}],
+				[0.44, {"dx": 11.0, "lean": 15.0, "head": -2.0, "af_u": 86.0, "af_e": 4.0, "ab_u": 8.0, "ab_e": 116.0, "lf_t": 32.0, "lf_k": 30.0, "lb_t": -30.0, "lb_k": 8.0}],
+				[0.62, {"dx": 10.0, "lean": 14.0, "head": -2.0, "af_u": 84.0, "af_e": 8.0, "ab_u": 8.0, "ab_e": 116.0, "lf_t": 32.0, "lf_k": 30.0, "lb_t": -30.0, "lb_k": 8.0}],
+				[1.0, {}]
+			], t)
+		"straight":
+			return _keys([
+				[0.0, {}],
+				[0.28, {"dx": -8.0, "lean": -6.0, "hip_y": -152.0, "af_u": 18.0, "af_e": 138.0, "ab_u": 8.0, "ab_e": 112.0, "lf_t": 24.0, "lf_k": 28.0, "lb_t": -27.0, "lb_k": 10.0}],
+				[0.48, {"dx": 19.0, "lean": 21.0, "head": -4.0, "hip_y": -150.0, "af_u": 88.0, "af_e": 3.0, "ab_u": 16.0, "ab_e": 128.0, "lf_t": 38.0, "lf_k": 32.0, "lb_t": -36.0, "lb_k": 12.0}],
+				[0.65, {"dx": 17.0, "lean": 20.0, "head": -4.0, "hip_y": -150.0, "af_u": 86.0, "af_e": 6.0, "ab_u": 14.0, "ab_e": 126.0, "lf_t": 38.0, "lf_k": 32.0, "lb_t": -36.0, "lb_k": 12.0}],
+				[1.0, {}]
+			], t)
+		"lk":
+			return _keys([
+				[0.0, {}],
+				[0.24, {"hip_y": -152.0, "dx": -2.0, "lean": 0.0, "af_u": 26.0, "af_e": 122.0, "ab_u": 6.0, "ab_e": 96.0, "lf_t": 74.0, "lf_k": 112.0, "lb_t": -12.0, "lb_k": 8.0}],
+				[0.42, {"hip_y": -153.0, "dx": -4.0, "lean": -9.0, "head": 2.0, "af_u": 16.0, "af_e": 92.0, "ab_u": -14.0, "ab_e": 62.0, "lf_t": 96.0, "lf_k": 5.0, "lb_t": -12.0, "lb_k": 6.0}],
+				[0.62, {"hip_y": -153.0, "dx": -4.0, "lean": -8.0, "head": 2.0, "af_u": 16.0, "af_e": 94.0, "ab_u": -12.0, "ab_e": 64.0, "lf_t": 96.0, "lf_k": 5.0, "lb_t": -12.0, "lb_k": 6.0}],
+				[1.0, {}]
+			], t)
+		"hk":
+			return _keys([
+				[0.0, {}],
+				[0.26, {"hip_y": -152.0, "dx": -6.0, "lean": -8.0, "head": 2.0, "af_u": 35.0, "af_e": 105.0, "ab_u": 10.0, "ab_e": 95.0, "lf_t": 80.0, "lf_k": 116.0, "lb_t": -14.0, "lb_k": 10.0}],
+				[0.48, {"hip_y": -150.0, "dx": -14.0, "lean": -24.0, "head": 6.0, "af_u": 22.0, "af_e": 100.0, "ab_u": -34.0, "ab_e": 46.0, "lf_t": 122.0, "lf_k": 6.0, "lb_t": -14.0, "lb_k": 8.0}],
+				[0.66, {"hip_y": -150.0, "dx": -13.0, "lean": -22.0, "head": 6.0, "af_u": 22.0, "af_e": 100.0, "ab_u": -32.0, "ab_e": 48.0, "lf_t": 121.0, "lf_k": 6.0, "lb_t": -14.0, "lb_k": 8.0}],
+				[1.0, {}]
+			], t)
+		"clp":
+			return _keys([
+				[0.0, {}],
+				[0.28, {"af_u": 26.0, "af_e": 132.0, "ab_u": 20.0, "ab_e": 104.0}],
+				[0.46, {"dx": 6.0, "lean": 27.0, "af_u": 84.0, "af_e": 4.0, "ab_u": 22.0, "ab_e": 104.0}],
+				[0.64, {"dx": 6.0, "lean": 26.0, "af_u": 82.0, "af_e": 8.0, "ab_u": 22.0, "ab_e": 104.0}],
+				[1.0, {}]
+			], t, _crouch_base())
+		"chp":
+			return _keys([
+				[0.0, {}],
+				[0.24, {"hip_y": -116.0, "lean": 28.0, "af_u": 22.0, "af_e": 112.0, "ab_u": 18.0, "ab_e": 104.0, "lf_t": 62.0, "lf_k": 98.0, "lb_t": 42.0, "lb_k": 100.0}],
+				[0.46, {"hip_y": -152.0, "dx": 6.0, "lean": 6.0, "head": -8.0, "af_u": 162.0, "af_e": 12.0, "ab_u": 28.0, "ab_e": 96.0, "lf_t": 26.0, "lf_k": 28.0, "lb_t": -24.0, "lb_k": 12.0}],
+				[0.66, {"hip_y": -152.0, "dx": 6.0, "lean": 4.0, "head": -8.0, "af_u": 160.0, "af_e": 16.0, "ab_u": 28.0, "ab_e": 96.0, "lf_t": 26.0, "lf_k": 28.0, "lb_t": -24.0, "lb_k": 12.0}],
+				[1.0, {}]
+			], t, _crouch_base())
+		"clk":
+			return _keys([
+				[0.0, {}],
+				[0.26, {"lean": 22.0, "af_u": 38.0, "af_e": 112.0, "ab_u": 26.0, "ab_e": 100.0, "lf_t": 66.0, "lf_k": 104.0, "lb_t": 42.0, "lb_k": 98.0, "hip_y": -114.0}],
+				[0.44, {"lean": 20.0, "dx": 2.0, "af_u": 34.0, "af_e": 104.0, "ab_u": 22.0, "ab_e": 92.0, "lf_t": 85.0, "lf_k": 72.0, "lb_t": 40.0, "lb_k": 98.0, "hip_y": -112.0}],
+				[0.64, {"lean": 20.0, "dx": 2.0, "af_u": 34.0, "af_e": 104.0, "ab_u": 22.0, "ab_e": 92.0, "lf_t": 85.0, "lf_k": 72.0, "lb_t": 40.0, "lb_k": 98.0, "hip_y": -112.0}],
+				[1.0, {}]
+			], t, _crouch_base())
+		"chk":
+			return _keys([
+				[0.0, {}],
+				[0.28, {"hip_y": -102.0, "dx": -2.0, "lean": 32.0, "af_u": 45.0, "af_e": 95.0, "ab_u": 20.0, "ab_e": 95.0, "lf_t": 62.0, "lf_k": 82.0, "lb_t": 44.0, "lb_k": 104.0}],
+				[0.48, {"hip_y": -90.0, "dx": 4.0, "lean": 38.0, "head": -4.0, "af_u": 58.0, "af_e": 32.0, "ab_u": -34.0, "ab_e": 24.0, "lf_t": 105.0, "lf_k": 95.0, "lb_t": 22.0, "lb_k": 118.0}],
+				[0.66, {"hip_y": -90.0, "dx": 4.0, "lean": 37.0, "head": -4.0, "af_u": 58.0, "af_e": 32.0, "ab_u": -34.0, "ab_e": 24.0, "lf_t": 105.0, "lf_k": 95.0, "lb_t": 22.0, "lb_k": 118.0}],
+				[1.0, {}]
+			], t, _crouch_base())
+		"alp":
+			return _keys([
+				[0.0, {"af_u": 40.0, "af_e": 120.0}],
+				[0.30, {"af_u": 50.0, "af_e": 118.0, "lean": 8.0}],
+				[0.48, {"af_u": 47.0, "af_e": 4.0, "lean": 18.0, "dx": 8.0, "ab_u": -8.0, "ab_e": 95.0, "lf_t": 50.0, "lf_k": 80.0, "lb_t": 10.0, "lb_k": 95.0}],
+				[0.68, {"af_u": 46.0, "af_e": 7.0, "lean": 18.0, "dx": 8.0, "ab_u": -8.0, "ab_e": 95.0, "lf_t": 50.0, "lf_k": 80.0, "lb_t": 10.0, "lb_k": 95.0}],
+				[1.0, {"af_u": 44.0, "af_e": 112.0, "lean": 14.0}]
+			], t, _jump_base())
+		"ahp":
+			return _keys([
+				[0.0, {"af_u": 38.0, "af_e": 120.0}],
+				[0.32, {"af_u": 44.0, "af_e": 124.0, "lean": 4.0, "dx": -3.0}],
+				[0.50, {"af_u": 54.0, "af_e": 3.0, "lean": 27.0, "dx": 12.0, "ab_u": -28.0, "ab_e": 68.0, "lf_t": 54.0, "lf_k": 84.0, "lb_t": 8.0, "lb_k": 95.0}],
+				[0.72, {"af_u": 53.0, "af_e": 6.0, "lean": 26.0, "dx": 12.0, "ab_u": -28.0, "ab_e": 68.0, "lf_t": 54.0, "lf_k": 84.0, "lb_t": 8.0, "lb_k": 95.0}],
+				[1.0, {"af_u": 42.0, "af_e": 112.0, "lean": 14.0}]
+			], t, _jump_base())
+		"alk":
+			return _keys([
+				[0.0, {"lf_t": 58.0, "lf_k": 88.0}],
+				[0.28, {"lf_t": 70.0, "lf_k": 95.0, "lean": 4.0}],
+				[0.46, {"lf_t": 64.0, "lf_k": 6.0, "lean": -4.0, "dx": -2.0, "af_u": 28.0, "af_e": 100.0, "ab_u": -12.0, "ab_e": 72.0, "lb_t": -8.0, "lb_k": 96.0, "hip_y": -150.0}],
+				[0.70, {"lf_t": 63.0, "lf_k": 8.0, "lean": -3.0, "dx": -2.0, "af_u": 28.0, "af_e": 100.0, "ab_u": -12.0, "ab_e": 72.0, "lb_t": -8.0, "lb_k": 96.0, "hip_y": -150.0}],
+				[1.0, {"lf_t": 56.0, "lf_k": 86.0, "lean": 10.0}]
+			], t, _jump_base())
+		"ahk":
+			return _keys([
+				[0.0, {"lf_t": 62.0, "lf_k": 96.0, "lean": 4.0}],
+				[0.30, {"lf_t": 78.0, "lf_k": 108.0, "lean": 2.0, "dx": -2.0}],
+				[0.50, {"lf_t": 76.0, "lf_k": 5.0, "lean": 12.0, "dx": 6.0, "af_u": 38.0, "af_e": 72.0, "ab_u": -32.0, "ab_e": 55.0, "lb_t": -26.0, "lb_k": 92.0, "hip_y": -150.0}],
+				[0.72, {"lf_t": 75.0, "lf_k": 7.0, "lean": 12.0, "dx": 6.0, "af_u": 38.0, "af_e": 72.0, "ab_u": -32.0, "ab_e": 55.0, "lb_t": -26.0, "lb_k": 92.0, "hip_y": -150.0}],
+				[1.0, {"lf_t": 56.0, "lf_k": 86.0, "lean": 12.0}]
+			], t, _jump_base())
+		"fireball":
+			return _keys([
+				[0.0, {}],
+				[0.34, {"hip_y": -148.0, "dx": -10.0, "lean": -10.0, "head": 2.0, "af_u": 24.0, "af_e": 132.0, "ab_u": 14.0, "ab_e": 126.0, "lf_t": 24.0, "lf_k": 30.0, "lb_t": -30.0, "lb_k": 14.0}],
+				[0.50, {"hip_y": -146.0, "dx": 14.0, "lean": 20.0, "af_u": 84.0, "af_e": 10.0, "ab_u": 70.0, "ab_e": 26.0, "lf_t": 36.0, "lf_k": 40.0, "lb_t": -38.0, "lb_k": 10.0}],
+				[0.68, {"hip_y": -146.0, "dx": 14.0, "lean": 19.0, "af_u": 83.0, "af_e": 12.0, "ab_u": 69.0, "ab_e": 28.0, "lf_t": 36.0, "lf_k": 40.0, "lb_t": -38.0, "lb_k": 10.0}],
+				[1.0, {}]
+			], t)
+		"dp":
+			return _keys([
+				[0.0, {"hip_y": -140.0, "lean": 10.0, "af_u": 28.0, "af_e": 112.0, "ab_u": 16.0, "ab_e": 106.0, "lf_t": 28.0, "lf_k": 34.0, "lb_t": -24.0, "lb_k": 14.0}],
+				[0.16, {"hip_y": -156.0, "lean": 0.0, "af_u": 95.0, "af_e": 70.0, "ab_u": 20.0, "ab_e": 100.0, "lf_t": 20.0, "lf_k": 24.0, "lb_t": -18.0, "lb_k": 18.0}],
+				[0.36, {"hip_y": -156.0, "lean": -10.0, "head": -6.0, "af_u": 176.0, "af_e": 6.0, "ab_u": 28.0, "ab_e": 98.0, "lf_t": 24.0, "lf_k": 70.0, "lb_t": -10.0, "lb_k": 74.0}],
+				[0.70, {"hip_y": -156.0, "lean": -6.0, "head": -4.0, "af_u": 172.0, "af_e": 10.0, "ab_u": 24.0, "ab_e": 100.0, "lf_t": 22.0, "lf_k": 64.0, "lb_t": -12.0, "lb_k": 68.0}],
+				[1.0, {}]
+			], t)
+		"super":
+			return _keys([
+				[0.0, {}],
+				[0.34, {"hip_y": -138.0, "dx": -12.0, "lean": -14.0, "head": 3.0, "af_u": 8.0, "af_e": 132.0, "ab_u": -2.0, "ab_e": 128.0, "lf_t": 24.0, "lf_k": 30.0, "lb_t": -30.0, "lb_k": 16.0}],
+				[0.52, {"hip_y": -144.0, "dx": 16.0, "lean": 24.0, "af_u": 88.0, "af_e": 4.0, "ab_u": 76.0, "ab_e": 20.0, "lf_t": 40.0, "lf_k": 44.0, "lb_t": -40.0, "lb_k": 8.0}],
+				[0.80, {"hip_y": -144.0, "dx": 16.0, "lean": 22.0, "af_u": 87.0, "af_e": 6.0, "ab_u": 75.0, "ab_e": 22.0, "lf_t": 40.0, "lf_k": 44.0, "lb_t": -40.0, "lb_k": 8.0}],
+				[1.0, {}]
+			], t)
+		"win":
+			return _win_pose()
+	return _get_idle()
+
+
+func _get_idle() -> Dictionary:
+	return _mk({"hip_y": -156.0 + sin(clock * 3.0) * 2.0})
+
+
+func _win_pose() -> Dictionary:
+	var t := clock
+	match char_id:
+		"titan":
+			return _mk({"hip_y": -156.0 + sin(t * 2.4) * 2.2, "lean": -4.0, "head": -2.0, "af_u": 92.0, "af_e": 112.0 + sin(t * 2.4) * 2.0, "ab_u": 82.0, "ab_e": 115.0, "lf_t": 30.0, "lf_k": 28.0, "lb_t": -30.0, "lb_k": 8.0})
+		"reina":
+			return _mk({"hip_y": -150.0 + sin(t * 3.0) * 2.0, "lean": -2.0, "head": 6.0, "af_u": 150.0 + sin(t * 3.0) * 3.0, "af_e": 22.0, "ab_u": -38.0, "ab_e": 26.0, "lf_t": 34.0, "lf_k": 78.0, "lb_t": -8.0, "lb_k": 14.0})
+		"volt":
+			return _mk({"hip_y": -154.0 + sin(t * 6.0) * 3.0, "lean": -5.0, "head": 4.0, "af_u": 92.0 + sin(t * 6.0) * 4.0, "af_e": 36.0, "ab_u": -64.0 + sin(t * 6.0) * 4.0, "ab_e": 32.0, "lf_t": 30.0, "lf_k": 28.0, "lb_t": -30.0, "lb_k": 8.0})
+		_:
+			return _mk({"hip_y": -158.0 + sin(t * 3.0) * 2.0, "lean": -2.0, "head": -4.0, "af_u": 172.0 + sin(t * 3.0) * 2.0, "af_e": 6.0, "ab_u": 42.0, "ab_e": 105.0, "lf_t": 26.0, "lf_k": 24.0, "lb_t": -26.0, "lb_k": 8.0})
+
+
+# ----------------------------------------------------------------------------
+# Rig
+# ----------------------------------------------------------------------------
+func _dir(deg: float) -> Vector2:
+	var a := deg_to_rad(deg)
+	return Vector2(sin(a), cos(a))
+
+
+func _compute_joints(p: Dictionary) -> Dictionary:
+	var hip := Vector2(float(p["dx"]), float(p["hip_y"]))
+	var lean := deg_to_rad(float(p["lean"]))
+	var u := Vector2(sin(lean), -cos(lean))
+	var r := Vector2(cos(lean), sin(lean))
+	var chest := hip + u * TORSO_LEN
+	var shoulder_f := chest - u * 7.0 + r * 2.0
+	var shoulder_b := chest - u * 6.0 - r * 5.0
+	var af_u := float(p["af_u"])
+	var af_e := float(p["af_e"])
+	var ab_u := float(p["ab_u"])
+	var ab_e := float(p["ab_e"])
+	var elbow_f := shoulder_f + _dir(af_u) * UPPER_ARM
+	var wrist_f := elbow_f + _dir(af_u + af_e) * FOREARM
+	var elbow_b := shoulder_b + _dir(ab_u) * UPPER_ARM
+	var wrist_b := elbow_b + _dir(ab_u + ab_e) * FOREARM
+	var hip_f := hip + Vector2(4.0, 0.0)
+	var hip_b := hip + Vector2(-4.0, 0.0)
+	var lf_t := float(p["lf_t"])
+	var lf_k := float(p["lf_k"])
+	var lb_t := float(p["lb_t"])
+	var lb_k := float(p["lb_k"])
+	var knee_f := hip_f + _dir(lf_t) * THIGH
+	var ankle_f := knee_f + _dir(lf_t - lf_k) * SHIN
+	var knee_b := hip_b + _dir(lb_t) * THIGH
+	var ankle_b := knee_b + _dir(lb_t - lb_k) * SHIN
+	var ha := deg_to_rad(float(p["lean"]) + float(p["head"]))
+	var hu := Vector2(sin(ha), -cos(ha))
+	var hr := Vector2(cos(ha), sin(ha))
+	var neck_base := chest + u * 4.0
+	var head_c := neck_base + hu * (NECK_LEN + HEAD_R * 0.82)
+	return {
+		"hip": hip, "chest": chest, "u": u, "r": r, "lean": lean,
+		"shoulder_f": shoulder_f, "elbow_f": elbow_f, "wrist_f": wrist_f,
+		"shoulder_b": shoulder_b, "elbow_b": elbow_b, "wrist_b": wrist_b,
+		"hip_f": hip_f, "knee_f": knee_f, "ankle_f": ankle_f,
+		"hip_b": hip_b, "knee_b": knee_b, "ankle_b": ankle_b,
+		"neck": neck_base, "head_c": head_c, "head_u": hu, "head_r": hr,
+		"af_u": af_u, "af_e": af_e, "ab_u": ab_u, "ab_e": ab_e,
+		"lf_t": lf_t, "lf_k": lf_k, "lb_t": lb_t, "lb_k": lb_k
+	}
+
+
+# ----------------------------------------------------------------------------
+# Low-level drawing
+# ----------------------------------------------------------------------------
+func _circ(c: Vector2, rad: float, col: Color) -> void:
+	draw_circle(c, rad, col, true, -1.0, true)
+
+
+func _line(a: Vector2, b: Vector2, col: Color, w: float = 4.0) -> void:
+	draw_line(a, b, col, w, true)
+
+
+func _poly(pts: Array, fill: Color, outlined: bool = true, ow: float = 5.0, outline_col: Color = OUTLINE) -> void:
+	var pv := PackedVector2Array(pts)
+	if pv.size() < 3:
+		return
+	draw_colored_polygon(pv, fill)
+	if outlined:
+		var closed := PackedVector2Array(pts)
+		closed.append(pts[0])
+		draw_polyline(closed, outline_col, ow, true)
+		for pt in pts:
+			_circ(pt, ow * 0.42, outline_col)
+
+
+func _chain(points: Array, widths: Array, base: Color, sh: Color, hi: Color, ow: float = 5.0, back: bool = false) -> void:
+	if points.size() < 2:
+		return
+	var b := base
+	var s := sh
+	var h := hi
+	if back:
+		b = base.lerp(sh, 0.55)
+		s = sh.darkened(0.12)
+		h = sh.lerp(hi, 0.35)
+	# Outline pass
+	for i in points.size() - 1:
+		var w: float = (float(widths[i]) + float(widths[i + 1])) * 0.5
+		draw_line(points[i], points[i + 1], OUTLINE, w + ow * 2.0, true)
+	for i in points.size():
+		_circ(points[i], float(widths[i]) * 0.5 + ow, OUTLINE)
+	# Fill pass
+	for i in points.size() - 1:
+		var w: float = (float(widths[i]) + float(widths[i + 1])) * 0.5
+		draw_line(points[i], points[i + 1], b, w, true)
+	for i in points.size():
+		_circ(points[i], float(widths[i]) * 0.5, b)
+	# Shade pass
+	var so := Vector2(-1.6, 3.0) if not back else Vector2(-2.0, 2.6)
+	for i in points.size() - 1:
+		var w: float = (float(widths[i]) + float(widths[i + 1])) * 0.5
+		draw_line(points[i] + so, points[i + 1] + so, Color(s, 0.82), w * 0.28, true)
+	# Highlight pass
+	var ho := Vector2(2.0, -3.0)
+	for i in points.size() - 1:
+		var w: float = (float(widths[i]) + float(widths[i + 1])) * 0.5
+		draw_line(points[i] + ho, points[i + 1] + ho, Color(h, 0.72), w * 0.16, true)
+
+
+# ----------------------------------------------------------------------------
+# Main draw
+# ----------------------------------------------------------------------------
+func _draw() -> void:
+	if pal.is_empty():
+		setup(char_id, alt_palette)
+	if sprite_mode:
+		return
+	var knocked := knock_angle > 0.01
+	if knocked:
+		draw_set_transform(Vector2(0.0, -8.0), -deg_to_rad(knock_angle), Vector2.ONE)
+	var p := _get_pose()
+	var j := _compute_joints(p)
+	_draw_back_layers(j, p)
+	_draw_arm("b", j, p)
+	_draw_leg("b", j, p)
+	_draw_torso(j, p)
+	_draw_leg("f", j, p)
+	_draw_head(j, p)
+	_draw_arm("f", j, p)
+	_draw_front_fx(j, p)
+	if knocked:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+# ----------------------------------------------------------------------------
+# Back layers: headband tails, ponytail, sash tails
+# ----------------------------------------------------------------------------
+func _draw_back_layers(j: Dictionary, p: Dictionary) -> void:
+	var t := clock
+	match char_id:
+		"kaito":
+			var base: Vector2 = j["head_c"] - j["head_r"] * 25.0 + j["head_u"] * 8.0
+			for k in 2:
+				var pos := base + Vector2(0.0, float(k) * 5.0)
+				var pts: Array = [pos]
+				for s in range(1, 5):
+					pos += Vector2(-18.0 - float(k) * 2.0, 6.0 + float(s) * 2.4 + sin(t * 4.4 + float(k) * 1.8 - float(s) * 0.95) * 6.5)
+					pts.append(pos)
+				_chain(pts, [11.0, 10.0, 9.0, 7.0, 4.0], _c("accent"), _c("accent_sh"), _c("accent_hi"), 4.0)
+		"reina":
+			var tie: Vector2 = j["head_c"] - j["head_r"] * 10.0 + j["head_u"] * 29.0
+			var ppos := tie
+			var ppts: Array = [ppos]
+			for s in range(1, 6):
+				ppos += Vector2(-19.0, 3.0 + float(s) * 3.4 + sin(t * 3.4 - float(s) * 1.0 + float(p["lean"]) * 0.02) * 7.5)
+				ppts.append(ppos)
+			_chain(ppts, [25.0, 23.0, 19.0, 14.0, 8.0, 3.5], _c("hair"), _c("hair_sh"), _c("hair_hi"), 4.5)
+			var streak: Array = []
+			for q in ppts:
+				streak.append(q + Vector2(2.0, 1.0))
+			_chain(streak, [8.0, 7.5, 6.5, 5.0, 3.0, 1.5], _c("hair2"), _c("hair2_sh"), _c("accent_hi"), 2.0)
+			# sash tails trailing from the back waist
+			var sbase: Vector2 = j["hip"] + j["u"] * 23.0 - j["r"] * (float(build["ww"]) + 3.0)
+			for k in 2:
+				var spos := sbase + Vector2(0.0, float(k) * 4.0)
+				var spts: Array = [spos]
+				for s in range(1, 5):
+					spos += Vector2(-15.0 - float(k) * 3.0, 7.0 + float(s) * 3.0 + sin(t * 4.0 + float(k) * 1.5 - float(s) * 0.8) * 6.5)
+					spts.append(spos)
+				_chain(spts, [13.0, 12.0, 10.0, 7.0, 3.5], _c("accent"), _c("accent_sh"), _c("accent_hi"), 3.8)
+
+
+# ----------------------------------------------------------------------------
+# Legs
+# ----------------------------------------------------------------------------
+func _draw_foot(ankle: Vector2, toe: Vector2, base: Color, sh: Color, hi: Color, width: float, is_back: bool, sole: Color = Color(0, 0, 0, 0), sole_w: float = 0.0) -> void:
+	_chain([ankle, toe], [width, width * 0.82], base, sh, hi, 4.2, is_back)
+	if sole_w > 0.0:
+		var s0 := ankle + Vector2(2.0, width * 0.34)
+		var s1 := toe + Vector2(-3.0, width * 0.24)
+		_line(s0, s1, OUTLINE, sole_w + 3.0)
+		_line(s0, s1, sole, sole_w)
+
+
+func _draw_leg(side: String, j: Dictionary, p: Dictionary) -> void:
+	var is_back := side == "b"
+	var hip: Vector2 = j["hip_b"] if is_back else j["hip_f"]
+	var knee: Vector2 = j["knee_b"] if is_back else j["knee_f"]
+	var ankle: Vector2 = j["ankle_b"] if is_back else j["ankle_f"]
+	var toe := ankle + Vector2(21.0, 5.0)
+	var lw: Array = build["leg_w"]
+	var w0: float = lw[0]
+	var w1: float = lw[1]
+	var w2: float = lw[2]
+	match char_id:
+		"kaito":
+			_chain([hip, knee, ankle], [w0 + 3.0, w1 + 2.0, w2 + 2.0], _c("cloth"), _c("cloth_sh"), _c("cloth_hi"), 5.0, is_back)
+			# gi cuff highlight just above the ankle
+			var c0 := knee.lerp(ankle, 0.84)
+			var c1 := knee.lerp(ankle, 0.92)
+			_chain([c0, c1], [w2 + 2.0, w2 + 2.5], _c("cloth_hi"), _c("cloth"), _c("cloth_hi"), 3.0, is_back)
+			_draw_foot(ankle, toe, _c("skin"), _c("skin_sh"), _c("skin_hi"), 19.0, is_back)
+			# ankle wrap
+			var a0 := ankle.lerp(knee, 0.08)
+			_chain([a0, ankle], [19.0, 19.0], _c("trim"), _c("trim_sh"), Color.WHITE, 3.0, is_back)
+		"titan":
+			# Dark tactical trousers, then armored greave, knee plate and boot.
+			_chain([hip, knee], [w0, w1], _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 5.0, is_back)
+			var shin_top := knee.lerp(ankle, 0.10)
+			_chain([shin_top, ankle], [w1 + 4.0, w2 + 5.0], _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 5.0, is_back)
+			var gp0 := knee.lerp(ankle, 0.24)
+			var gp1 := knee.lerp(ankle, 0.82)
+			_chain([gp0, gp1], [w1 - 2.0, w2 - 1.0], _c("cloth"), _c("cloth_sh"), _c("cloth_hi"), 3.6, is_back)
+			_chain([knee.lerp(ankle, 0.32), knee.lerp(ankle, 0.76)], [3.8, 3.6], _c("glow"), _c("glow_sh"), _c("glow_hi"), 1.8, is_back)
+			var kp: Array = [
+				knee + Vector2(-w1 * 0.46, -2.0), knee + Vector2(-w1 * 0.18, -w1 * 0.46),
+				knee + Vector2(w1 * 0.30, -w1 * 0.42), knee + Vector2(w1 * 0.48, 0.0),
+				knee + Vector2(w1 * 0.24, w1 * 0.42), knee + Vector2(-w1 * 0.28, w1 * 0.40)
+			]
+			_poly(kp, _c("cloth2"), true, 4.2)
+			_line(knee + Vector2(-w1 * 0.26, -w1 * 0.34), knee + Vector2(w1 * 0.24, -w1 * 0.30), _c("glow"), 3.0)
+			_poly([knee + Vector2(1.0, -6.0), knee + Vector2(6.0, 1.0), knee + Vector2(1.0, 8.0), knee + Vector2(-4.0, 1.0)], _c("cloth"), false)
+			_draw_foot(ankle, toe, _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 30.0, is_back, _c("glow"), 5.0)
+			_chain([toe - Vector2(10.0, 2.0), toe], [21.0, 18.0], _c("cloth"), _c("cloth_sh"), _c("cloth_hi"), 3.5, is_back)
+		"reina":
+			_chain([hip, knee, ankle], [w0 + 3.0, w1 + 3.0, w2 + 4.5], _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 5.0, is_back)
+			var cuff0 := knee.lerp(ankle, 0.83)
+			var cuff1 := knee.lerp(ankle, 0.98)
+			_chain([cuff0, cuff1], [w2 + 5.5, w2 + 6.0], _c("cloth"), _c("cloth_sh"), _c("cloth_hi"), 3.6, is_back)
+			_draw_foot(ankle, toe, _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 20.0, is_back, _c("accent"), 3.5)
+		"volt":
+			_chain([hip, knee, ankle], [w0, w1, w2], _c("skin"), _c("skin_sh"), _c("skin_hi"), 5.0, is_back)
+			# dark shorts with accent cuff band
+			var leg_dir := (knee - hip).normalized()
+			var short_end := hip + leg_dir * (THIGH * 0.8)
+			_chain([hip - leg_dir * 6.0, short_end + leg_dir * 5.0], [w0 + 5.0, w0 + 3.0], _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 5.0, is_back)
+			_chain([short_end + leg_dir * 1.0, short_end + leg_dir * 10.0], [w0 + 1.0, w0 - 0.5], _c("accent"), _c("accent_sh"), _c("accent_hi"), 3.0, is_back)
+			# high-top sneaker
+			var s0 := knee.lerp(ankle, 0.5)
+			_chain([s0, ankle], [w2 + 4.0, w2 + 5.0], _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 4.5, is_back)
+			_draw_foot(ankle, toe, _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 25.0, is_back, _c("cloth"), 5.0)
+			_line(toe + Vector2(-18.0, -8.0), toe + Vector2(-7.0, -5.0), _c("trim"), 3.0)
+			_line(toe + Vector2(-22.0, -2.0), toe + Vector2(-11.0, 1.0), _c("trim"), 3.0)
+
+
+# ----------------------------------------------------------------------------
+# Arms
+# ----------------------------------------------------------------------------
+func _draw_hand(wrist: Vector2, rad: float, base: Color, sh: Color, hi: Color, accent: Color = Color(0, 0, 0, 0)) -> void:
+	_circ(wrist, rad + 5.0, OUTLINE)
+	_circ(wrist, rad, base)
+	_circ(wrist + Vector2(-rad * 0.25, rad * 0.25), rad * 0.55, Color(sh, 0.55))
+	_circ(wrist + Vector2(rad * 0.28, -rad * 0.3), rad * 0.3, Color(hi, 0.85))
+	if accent.a > 0.0:
+		_line(wrist + Vector2(-rad * 0.55, -rad * 0.15), wrist + Vector2(rad * 0.5, -rad * 0.45), accent, 3.2)
+
+
+func _draw_bolt(pt: Vector2, rad: float = 3.0) -> void:
+	_circ(pt, rad + 1.8, OUTLINE)
+	_circ(pt, rad, _c("accent"))
+	_circ(pt + Vector2(-rad * 0.3, -rad * 0.3), rad * 0.36, _c("accent_hi"))
+
+
+func _draw_pauldron(center: Vector2) -> void:
+	# Layered cyberpunk shoulder plate: dark rim, gunmetal mid, teal core, cyan seam, gold bolts.
+	var rim: Array = [
+		center + Vector2(-27.5, 4.5), center + Vector2(-24.0, -8.0), center + Vector2(-12.5, -21.0),
+		center + Vector2(3.5, -26.5), center + Vector2(17.5, -20.0), center + Vector2(26.5, -5.5),
+		center + Vector2(24.5, 10.0), center + Vector2(13.0, 20.5), center + Vector2(-10.5, 20.5)
+	]
+	_poly(rim, _c("cloth2"), true, 5.0)
+	draw_polyline(PackedVector2Array([rim[1], rim[2], rim[3], rim[4]]), Color(_c("cloth2_hi"), 0.9), 4.0, true)
+	var mid: Array = []
+	var shell: Array = []
+	for pt in rim:
+		mid.append(center + (pt - center) * 0.78)
+		shell.append(center + Vector2(0.0, -2.0) + (pt - center) * 0.56)
+	_poly(mid, _c("cloth2_hi"), true, 3.4)
+	_poly(shell, _c("cloth"), true, 3.2)
+	draw_polyline(PackedVector2Array([shell[2], shell[3], shell[4]]), Color(_c("cloth_hi"), 0.9), 3.0, true)
+	draw_polyline(PackedVector2Array([shell[7], shell[8], shell[0], shell[1]]), Color(_c("cloth_sh"), 0.85), 4.0, true)
+	_chain([center + Vector2(-15.0, -2.0), center + Vector2(-4.0, -6.5), center + Vector2(9.5, -8.5), center + Vector2(16.0, -3.0)], [4.2, 4.2, 3.8, 3.2], _c("glow"), _c("glow_sh"), _c("glow_hi"), 2.0)
+	for off in [Vector2(12.0, 7.0), Vector2(-10.5, 10.5), Vector2(2.0, 16.0)]:
+		_draw_bolt(center + off, 3.0)
+
+
+func _draw_arm(side: String, j: Dictionary, p: Dictionary) -> void:
+	var is_back := side == "b"
+	var shoulder: Vector2 = j["shoulder_b"] if is_back else j["shoulder_f"]
+	var elbow: Vector2 = j["elbow_b"] if is_back else j["elbow_f"]
+	var wrist: Vector2 = j["wrist_b"] if is_back else j["wrist_f"]
+	var aw: Array = build["arm_w"]
+	var w0: float = aw[0]
+	var w1: float = aw[1]
+	var w2: float = aw[2]
+	_chain([shoulder, elbow, wrist], [w0, w1, w2], _c("skin"), _c("skin_sh"), _c("skin_hi"), 5.0, is_back)
+	match char_id:
+		"kaito":
+			var mid := shoulder.lerp(elbow, 0.58)
+			_chain([shoulder, mid], [w0 + 8.0, w1 + 8.0], _c("cloth"), _c("cloth_sh"), _c("cloth_hi"), 5.0, is_back)
+			var w0p := elbow.lerp(wrist, 0.66)
+			_chain([w0p, wrist], [w2 - 1.0, w2 + 1.0], _c("trim"), _c("trim_sh"), Color.WHITE, 3.5, is_back)
+			_draw_hand(wrist, 13.5, _c("trim"), _c("trim_sh"), Color.WHITE)
+			_line(wrist + Vector2(-9.0, 2.0), wrist + Vector2(8.0, -3.0), _c("trim_sh"), 2.2)
+			_line(wrist + Vector2(-8.0, 6.0), wrist + Vector2(6.0, 2.0), _c("trim_sh"), 2.0)
+		"titan":
+			# Bare bicep with a dark armor band and a cyan status light.
+			var bi0 := shoulder.lerp(elbow, 0.50)
+			var bi1 := shoulder.lerp(elbow, 0.66)
+			_chain([bi0, bi1], [w0 + 2.0, w0 + 2.0], _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 3.8, is_back)
+			_chain([bi0.lerp(bi1, 0.42), bi0.lerp(bi1, 0.62)], [11.0, 11.0], _c("glow"), _c("glow_sh"), _c("glow_hi"), 2.0, is_back)
+			# Armored forearm gauntlet: gunmetal shell, teal plate, cyan seam, gold bolt.
+			var g0 := elbow.lerp(wrist, 0.24)
+			var g1 := elbow.lerp(wrist, 0.86)
+			_chain([g0, wrist], [w1 + 4.5, w2 + 5.0], _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 4.6, is_back)
+			_chain([g0.lerp(wrist, 0.18), g1], [w1 - 3.0, w2 - 2.0], _c("cloth"), _c("cloth_sh"), _c("cloth_hi"), 3.2, is_back)
+			_chain([g0.lerp(wrist, 0.30), g0.lerp(wrist, 0.82)], [3.8, 3.6], _c("glow"), _c("glow_sh"), _c("glow_hi"), 1.8, is_back)
+			var gb := g0.lerp(wrist, 0.74)
+			_draw_bolt(gb, 3.0)
+			_draw_hand(wrist, 15.5, _c("skin"), _c("skin_sh"), _c("skin_hi"))
+			if not is_back:
+				_draw_pauldron(shoulder + Vector2(0.0, -8.0))
+		"reina":
+			var w0p := elbow.lerp(wrist, 0.6)
+			_chain([w0p, wrist], [w2 + 1.5, w2 + 1.5], _c("accent"), _c("accent_sh"), _c("accent_hi"), 3.5, is_back)
+			_draw_hand(wrist, 11.0, _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), _c("accent"))
+		"volt":
+			var w0p := elbow.lerp(wrist, 0.45)
+			_chain([w0p, wrist], [w2 + 2.5, w2 + 3.5], _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 4.0, is_back)
+			_draw_hand(wrist, 13.0, _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), _c("cloth"))
+
+
+# ----------------------------------------------------------------------------
+# Torso clothing
+# ----------------------------------------------------------------------------
+func _base_torso_points(j: Dictionary) -> Array:
+	var hip: Vector2 = j["hip"]
+	var chest: Vector2 = j["chest"]
+	var u: Vector2 = j["u"]
+	var r: Vector2 = j["r"]
+	var sw_f: float = build["sw_f"]
+	var sw_b: float = build["sw_b"]
+	var ww: float = build["ww"]
+	var hw: float = build["hw"]
+	return [
+		chest + u * 2.0 - r * sw_b,
+		chest + u * 2.0 + r * sw_f,
+		chest - u * 18.0 + r * (sw_f + 3.0),
+		chest - u * 56.0 + r * (ww + 1.0),
+		hip - u * 2.0 + r * (hw + 1.0),
+		hip - u * 9.0 - r * (hw + 1.0),
+		chest - u * 54.0 - r * (ww + 1.0),
+		chest - u * 20.0 - r * (sw_b + 2.0)
+	]
+
+
+func _draw_torso(j: Dictionary, p: Dictionary) -> void:
+	match char_id:
+		"titan":
+			_draw_torso_titan(j, p)
+		"reina":
+			_draw_torso_reina(j, p)
+		"volt":
+			_draw_torso_volt(j, p)
+		_:
+			_draw_torso_kaito(j, p)
+
+
+func _draw_belt(hip: Vector2, u: Vector2, r: Vector2, ww: float, base: Color, sh: Color, hi: Color, gold_buckle: bool = false) -> void:
+	var bc := hip + u * 12.5
+	var b0 := bc - r * (ww + 4.0)
+	var b1 := bc + r * (ww + 5.0)
+	_line(b0, b1, OUTLINE, 31.0)
+	_line(b0, b1, sh, 21.0)
+	_line(b0, b1, base, 16.0)
+	_line(b0 + u * 4.5, b1 + u * 4.5, Color(hi, 0.75), 3.5)
+	if gold_buckle:
+		var kc := bc + r * (ww * 0.2)
+		_poly([kc + u * 17.0, kc + r * 15.5, kc - u * 17.0, kc - r * 15.5], hi, true, 4.5)
+		_poly([kc + u * 8.0, kc + r * 7.5, kc - u * 8.0, kc - r * 7.5], sh, false)
+		_circ(kc + Vector2(-2.0, -3.0), 3.0, Color.WHITE)
+
+
+func _draw_torso_kaito(j: Dictionary, p: Dictionary) -> void:
+	var hip: Vector2 = j["hip"]
+	var chest: Vector2 = j["chest"]
+	var u: Vector2 = j["u"]
+	var r: Vector2 = j["r"]
+	var sw_f: float = build["sw_f"]
+	var sw_b: float = build["sw_b"]
+	var ww: float = build["ww"]
+	var hw: float = build["hw"]
+	_poly(_base_torso_points(j), _c("cloth"), true, 5.0)
+	var A: Vector2 = chest + u * 2.0 - r * sw_b
+	var B: Vector2 = chest + u * 2.0 + r * sw_f
+	var C: Vector2 = chest - u * 18.0 + r * (sw_f + 3.0)
+	var T: Vector2 = hip + u * 32.0
+	# Back shade and chest highlight
+	draw_polyline(PackedVector2Array([chest - u * 22.0 - r * (sw_b + 1.0), T - u * 24.0 - r * ww + r * 5.0, hip - u * 7.0 - r * hw + r * 6.0]), Color(_c("cloth_sh"), 0.8), 10.0, true)
+	draw_polyline(PackedVector2Array([B.lerp(C, 0.25) - r * 5.0, B.lerp(C, 0.85) - r * 6.0, C.lerp(T, 0.18) - r * 8.0]), Color(_c("cloth_hi"), 0.8), 5.0, true)
+	# Open chest skin V
+	var top_c := chest - u * 1.0 + r * (sw_f * 0.2)
+	var front_c := chest - u * 4.0 + r * (sw_f * 0.93)
+	var bot_c := hip + u * 19.0 + r * (ww * 0.36)
+	_poly([top_c, front_c, bot_c], _c("skin"), true, 4.0)
+	_line(chest - u * 31.0 + r * 4.0, chest - u * 33.0 + r * (sw_f * 0.62), Color(_c("skin_sh"), 0.9), 3.4)
+	_line(chest - u * 38.0 + r * (sw_f * 0.25), bot_c, Color(_c("skin_sh"), 0.7), 2.8)
+	# Lapel bands
+	_line(front_c.lerp(bot_c, 0.03), bot_c, OUTLINE, 10.0)
+	_line(front_c.lerp(bot_c, 0.04), bot_c, _c("trim"), 5.0)
+	_line(front_c.lerp(bot_c, 0.05) + r * 3.0, bot_c + r * 3.0, Color(_c("trim_sh"), 0.9), 2.0)
+	_line(top_c, bot_c, Color(_c("cloth_hi"), 0.9), 4.0)
+	# Black belt with knot and tails
+	_draw_belt(hip, u, r, ww, _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"))
+	var bc := hip + u * 12.5
+	var knot := bc + r * (ww + 2.5)
+	_circ(knot, 12.5, OUTLINE)
+	_circ(knot, 8.5, _c("cloth2"))
+	_circ(knot + Vector2(-2.0, -2.5), 3.0, _c("cloth2_hi"))
+	var t := clock
+	var k0 := knot + Vector2(-2.0, 4.0)
+	var tail1: Array = [k0, k0 + Vector2(-6.0 + sin(t * 4.0) * 4.0, 22.0), k0 + Vector2(3.0 + sin(t * 4.0 + 0.7) * 5.5, 43.0)]
+	var tail2: Array = [k0 + Vector2(4.0, 2.0), k0 + Vector2(9.0 + sin(t * 4.0 + 1.0) * 4.0, 18.0), k0 + Vector2(4.0 + sin(t * 4.0 + 1.8) * 5.0, 35.0)]
+	_chain(tail1, [10.0, 9.0, 5.0], _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 3.5)
+	_chain(tail2, [9.0, 8.0, 4.0], _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 3.5)
+
+
+func _draw_torso_titan(j: Dictionary, p: Dictionary) -> void:
+	var hip: Vector2 = j["hip"]
+	var chest: Vector2 = j["chest"]
+	var u: Vector2 = j["u"]
+	var r: Vector2 = j["r"]
+	var sw_f: float = build["sw_f"]
+	var sw_b: float = build["sw_b"]
+	var ww: float = build["ww"]
+	var hw: float = build["hw"]
+	_poly(_base_torso_points(j), _c("skin"), true, 5.0)
+	# Dark gunmetal power-armor shell (inset so the huge shoulders stay bare).
+	var A := chest + u * 2.0 - r * (sw_b - 4.0)
+	var B := chest + u * 2.0 + r * (sw_f - 9.0)
+	var C := chest - u * 20.0 + r * (sw_f - 1.0)
+	var D := chest - u * 56.0 + r * ww
+	var E := hip - u * 2.0 + r * (hw * 0.9)
+	var F := hip - u * 9.0 - r * (hw * 0.9)
+	var G := chest - u * 54.0 - r * ww
+	var H := chest - u * 20.0 - r * (sw_b - 1.0)
+	_poly([A, B, C, D, E, F, G, H], _c("cloth2"), true, 5.0)
+	# Armor shading.
+	draw_polyline(PackedVector2Array([H.lerp(G, 0.2) + r * 5.0, G + r * 5.0, F.lerp(E, 0.1) + r * 5.0]), Color(_c("cloth2_sh"), 0.85), 10.0, true)
+	draw_polyline(PackedVector2Array([B.lerp(C, 0.18) - r * 7.0, C.lerp(D, 0.10) - r * 7.0, D.lerp(E, 0.28) - r * 8.0]), Color(_c("cloth2_hi"), 0.85), 5.0, true)
+	# Teal ceramic chest plates around the glowing core.
+	var core := chest - u * 48.0 + r * 2.0
+	var pec_f: Array = [
+		core + r * 10.0 + u * 23.0, core + r * 26.0 + u * 15.0, core + r * 29.0 - u * 8.0,
+		core + r * 21.0 - u * 20.0, core + r * 9.0 - u * 14.0
+	]
+	var pec_b: Array = [
+		core - r * 10.0 + u * 23.0, core - r * 26.0 + u * 15.0, core - r * 28.0 - u * 8.0,
+		core - r * 20.0 - u * 20.0, core - r * 9.0 - u * 14.0
+	]
+	_poly(pec_f, _c("cloth"), true, 3.8)
+	_poly(pec_b, _c("cloth"), true, 3.8)
+	draw_polyline(PackedVector2Array([pec_f[0], pec_f[1], pec_f[2]]), Color(_c("cloth_hi"), 0.9), 3.2, true)
+	draw_polyline(PackedVector2Array([pec_f[3], pec_f[4], pec_f[0]]), Color(_c("cloth_sh"), 0.8), 4.0, true)
+	draw_polyline(PackedVector2Array([pec_b[4], pec_b[3], pec_b[2]]), Color(_c("cloth_sh"), 0.8), 4.0, true)
+	# Cyan energy trim along the outer plate edges.
+	_chain([core + r * 24.0 + u * 14.0, core + r * 26.0 - u * 5.0, core + r * 19.0 - u * 17.0], [4.2, 4.2, 3.6], _c("glow"), _c("glow_sh"), _c("glow_hi"), 2.0)
+	_chain([core - r * 24.0 + u * 14.0, core - r * 25.0 - u * 5.0, core - r * 18.0 - u * 17.0], [4.2, 4.2, 3.6], _c("glow"), _c("glow_sh"), _c("glow_hi"), 2.0)
+	# Hex power core in a dark socket.
+	var hex_o: Array = []
+	var hex_i: Array = []
+	for k in 6:
+		var ang := TAU * (float(k) + 0.5) / 6.0
+		hex_o.append(core + r * (cos(ang) * 13.0) + u * (sin(ang) * 13.0))
+		hex_i.append(core + r * (cos(ang) * 8.0) + u * (sin(ang) * 8.0))
+	_poly(hex_o, _c("cloth2_sh"), true, 4.0)
+	_poly(hex_i, _c("glow"), false)
+	_circ(core + Vector2(-1.5, -2.0), 3.2, _c("glow_hi"))
+	# Gold rivets on the front plate.
+	for rp in [core + r * 18.0 + u * 11.0, core + r * 18.0 - u * 9.0]:
+		_draw_bolt(rp, 2.8)
+	# High armored collar ring behind the neck.
+	_chain([chest + u * 3.0 - r * (sw_b * 0.62), chest + u * 3.0 + r * (sw_f * 0.55)], [15.0, 15.0], _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 4.5)
+	_chain([chest + u * 6.0 - r * (sw_b * 0.52), chest + u * 6.0 + r * (sw_f * 0.44)], [3.6, 3.6], _c("glow"), _c("glow_sh"), _c("glow_hi"), 1.8)
+	# Dark tech belt with a glowing core buckle.
+	_draw_belt(hip, u, r, ww, _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"))
+	var kc := hip + u * 12.5 + r * (ww * 0.2)
+	_poly([kc + u * 19.0, kc + r * 15.5, kc - u * 19.0, kc - r * 15.5], _c("cloth2_hi"), true, 4.5)
+	_poly([kc + u * 8.0, kc + r * 7.0, kc - u * 8.0, kc - r * 7.0], _c("glow"), false)
+	_circ(kc + Vector2(-1.5, -2.5), 2.8, _c("glow_hi"))
+
+
+func _draw_torso_reina(j: Dictionary, p: Dictionary) -> void:
+	var hip: Vector2 = j["hip"]
+	var chest: Vector2 = j["chest"]
+	var u: Vector2 = j["u"]
+	var r: Vector2 = j["r"]
+	var sw_f: float = build["sw_f"]
+	var sw_b: float = build["sw_b"]
+	var ww: float = build["ww"]
+	var hw: float = build["hw"]
+	_poly(_base_torso_points(j), _c("skin"), true, 5.0)
+	# Midriff definition (between crop top and sash)
+	_line(hip + u * 39.0 + r * 5.5, hip + u * 39.0 - r * 2.5, Color(_c("skin_sh"), 0.85), 3.0)
+	_line(hip + u * 31.0 + r * 4.5, hip + u * 31.0 - r * 2.0, Color(_c("skin_sh"), 0.75), 2.8)
+	# Crop top
+	var tA := chest + u * 2.0 - r * sw_b
+	var tB := chest + u * 2.0 + r * sw_f
+	var tC := chest - u * 14.0 + r * (sw_f + 6.0)
+	var tD := chest - u * 38.0 + r * (sw_f - 1.0)
+	var tE := chest - u * 40.0 - r * (sw_b - 2.0)
+	var tF := chest - u * 18.0 - r * (sw_b + 1.0)
+	_poly([tA, tB, tC, tD, tE, tF], _c("cloth"), true, 5.0)
+	draw_polyline(PackedVector2Array([tB.lerp(tC, 0.25) - r * 2.0, tC.lerp(tD, 0.5) - r * 3.0, tD - r * 4.0 - u * 4.0]), _c("cloth_hi"), 4.5, true)
+	draw_polyline(PackedVector2Array([tE.lerp(tF, 0.5) + r * 2.0, tF + r * 1.0, tA + r * 2.0]), Color(_c("cloth_sh"), 0.85), 6.0, true)
+	# Cyan bottom trim
+	_line(tE, tD, OUTLINE, 11.0)
+	_line(tE, tD, _c("accent"), 5.0)
+	# V collar
+	var n0 := chest + u * 0.0 + r * 3.0
+	var n1 := chest - u * 4.0 + r * (sw_f * 0.55)
+	var n2 := chest - u * 24.0 + r * (sw_f * 0.28)
+	_poly([n0, n1, n2], _c("skin"), true, 3.6)
+	_line(n1.lerp(n2, 0.1), n2, _c("accent"), 3.2)
+	# Cyan sash
+	var sc := hip + u * 23.0
+	var s0 := sc - r * (ww + 6.0)
+	var s1 := sc + r * (ww + 7.0)
+	_line(s0, s1, OUTLINE, 25.0)
+	_line(s0, s1, _c("accent_sh"), 17.0)
+	_line(s0, s1, _c("accent"), 14.0)
+	_line(s0 + u * 3.5, s1 + u * 3.5, Color(_c("accent_hi"), 0.8), 3.0)
+	var knot := sc + r * (ww + 4.0)
+	_circ(knot, 14.0, OUTLINE)
+	_circ(knot, 9.5, _c("accent"))
+	_circ(knot + Vector2(-2.5, -2.5), 3.2, _c("accent_hi"))
+	# little hanging knot end
+	var ke: Array = [knot + Vector2(-2.0, 7.0), knot + Vector2(-5.0 + sin(clock * 4.0) * 3.0, 22.0), knot + Vector2(1.0 + sin(clock * 4.0 + 0.8) * 4.0, 32.0)]
+	_chain(ke, [10.0, 8.0, 4.0], _c("accent"), _c("accent_sh"), _c("accent_hi"), 3.2)
+
+
+func _draw_torso_volt(j: Dictionary, p: Dictionary) -> void:
+	var hip: Vector2 = j["hip"]
+	var chest: Vector2 = j["chest"]
+	var u: Vector2 = j["u"]
+	var r: Vector2 = j["r"]
+	var sw_f: float = build["sw_f"]
+	var sw_b: float = build["sw_b"]
+	var ww: float = build["ww"]
+	var hw: float = build["hw"]
+	_poly(_base_torso_points(j), _c("skin"), true, 5.0)
+	# Bunched hood behind the neck
+	var hc := chest + u * 1.0 - r * (sw_b * 0.58)
+	_circ(hc, 25.0, OUTLINE)
+	_circ(hc, 20.5, _c("cloth_sh"))
+	_circ(hc + r * 8.0 + u * 2.0, 12.0, _c("cloth"))
+	# Sleeveless hoodie
+	var A := chest + u * 2.0 - r * (sw_b - 3.0)
+	var B := chest + u * 2.0 + r * (sw_f - 4.0)
+	var C := chest - u * 20.0 + r * (sw_f + 2.0)
+	var D := hip + u * 32.0 + r * (ww + 3.0)
+	var E := hip - u * 2.0 + r * (hw * 0.98)
+	var F := hip - u * 9.0 - r * (hw * 0.98)
+	var G := hip + u * 30.0 - r * (ww + 2.0)
+	var H := chest - u * 20.0 - r * (sw_b - 1.0)
+	_poly([A, B, C, D, E, F, G, H], _c("cloth"), true, 5.0)
+	draw_polyline(PackedVector2Array([H.lerp(G, 0.15) + r * 5.0, G + r * 5.0, F.lerp(E, 0.1) + r * 5.0]), Color(_c("cloth_sh"), 0.8), 10.0, true)
+	draw_polyline(PackedVector2Array([B.lerp(C, 0.22) - r * 5.0, C.lerp(D, 0.2) - r * 7.0, D.lerp(E, 0.25) - r * 7.0]), Color(_c("cloth_hi"), 0.85), 5.0, true)
+	# dark zip line + hem
+	var zip_top := chest - u * 12.0 - r * 2.0
+	var zip_bot := hip + u * 30.0 - r * 3.0
+	_line(zip_top, zip_bot, OUTLINE, 8.0)
+	_line(zip_top, zip_bot, _c("cloth2"), 4.2)
+	_circ(zip_top, 5.4, OUTLINE)
+	_circ(zip_top, 3.4, _c("accent"))
+	_line(hip + u * 32.0 - r * (ww + 3.0), hip + u * 31.0 + r * (hw * 0.82), OUTLINE, 12.0)
+	_line(hip + u * 32.0 - r * (ww + 3.0), hip + u * 31.0 + r * (hw * 0.82), _c("cloth_sh"), 5.0)
+	# chest lightning emblem
+	var ec := chest - u * 32.0 + r * (sw_f * 0.48)
+	var raw: Array = [Vector2(2.0, 16.0), Vector2(-7.0, 2.0), Vector2(-1.0, 2.0), Vector2(-4.0, -14.0), Vector2(7.0, 0.0), Vector2(1.0, 0.0), Vector2(5.0, 16.0)]
+	var pts: Array = []
+	for lp in raw:
+		pts.append(ec + r * (lp.x * 0.8) + u * (lp.y * 0.8))
+	_poly(pts, _c("accent"), true, 3.8)
+	# Hood drawstrings
+	for k in 2:
+		var st := chest - u * 5.0 + r * (sw_f * 0.2 + float(k) * 7.0)
+		var en := st + Vector2(-3.0 + float(k) * 8.0 + sin(clock * 2.5 + float(k)) * 2.0, 24.0 + float(k) * 7.0)
+		_chain([st, en], [5.0, 5.0], _c("accent"), _c("accent_sh"), _c("accent_hi"), 2.8)
+		_circ(en, 4.5, OUTLINE)
+		_circ(en, 2.6, _c("accent_hi"))
+
+
+# ----------------------------------------------------------------------------
+# Head, hair, face
+# ----------------------------------------------------------------------------
+func _hp(j: Dictionary, x: float, y: float) -> Vector2:
+	var s: float = float(pal.get("head_scale", 1.0))
+	return j["head_c"] + j["head_r"] * (x * s) + j["head_u"] * (y * s)
+
+
+func _head_ellipse(j: Dictionary, x: float, y: float, rx: float, ry: float, col: Color, outline_w: float = 0.0, outline_col: Color = OUTLINE) -> void:
+	var s: float = float(pal.get("head_scale", 1.0))
+	var c: Vector2 = _hp(j, x, y)
+	var pts := PackedVector2Array()
+	for i in 18:
+		var a := TAU * float(i) / 18.0
+		pts.append(c + j["head_r"] * (cos(a) * rx * s) + j["head_u"] * (sin(a) * ry * s))
+	draw_colored_polygon(pts, col)
+	if outline_w > 0.0:
+		var closed := PackedVector2Array(pts)
+		closed.append(pts[0])
+		draw_polyline(closed, outline_col, outline_w, true)
+
+
+func _face_poly(j: Dictionary, local_pts: Array, col: Color, outline_w: float = 0.0, outline_col: Color = OUTLINE) -> void:
+	var pts: Array = []
+	for lp in local_pts:
+		pts.append(_hp(j, lp.x, lp.y))
+	if outline_w > 0.0:
+		_poly(pts, col, true, outline_w, outline_col)
+	else:
+		_poly(pts, col, false)
+
+
+func _face_line(j: Dictionary, x1: float, y1: float, x2: float, y2: float, col: Color, w: float) -> void:
+	draw_line(_hp(j, x1, y1), _hp(j, x2, y2), col, w, true)
+
+
+func _expression() -> String:
+	match anim:
+		"straight", "hk", "chp", "chk", "ahp", "ahk", "fireball", "dp", "super":
+			return "shout"
+		"jab", "lk", "clp", "clk", "alp", "alk", "block", "block_crouch":
+			return "focus"
+		"hit", "hit_crouch", "knockdown", "getup", "land":
+			return "hurt"
+		"win":
+			return "smile"
+	return "normal"
+
+
+func _draw_face(j: Dictionary, expr: String) -> void:
+	var eye_col := _c("eye")
+	var cream := Color("fff7e8")
+	var lip := _c("lip")
+	var brow_col := _c("hair")
+	if char_id == "volt":
+		brow_col = _c("hair_sh").darkened(0.18)
+	if expr == "hurt":
+		_face_line(j, 9.0, 8.4, 16.0, 4.4, OUTLINE, 3.8)
+		_face_line(j, 9.0, 0.8, 16.0, 4.4, OUTLINE, 3.8)
+		_face_line(j, 0.0, 7.2, 6.0, 4.4, OUTLINE, 3.0)
+		_face_line(j, 0.0, 1.4, 6.0, 4.4, OUTLINE, 3.0)
+		_face_line(j, 7.0, 17.0, 22.0, 15.0, brow_col, 3.8)
+		_face_line(j, -1.0, 16.0, 6.0, 16.2, brow_col, 3.0)
+		_head_ellipse(j, 15.0, -13.2, 6.0, 5.4, Color("38131c"), 2.2, OUTLINE)
+		_face_line(j, 10.8, -10.4, 19.2, -10.6, cream, 2.4)
+		_face_line(j, 20.0, 1.0, 24.0, 5.0, Color(_c("skin_sh"), 0.9), 2.6)
+		return
+	var angry := expr == "shout" or expr == "focus"
+	if expr == "smile":
+		# Cocky, closed-eye grin
+		_face_line(j, 11.0, 5.0, 16.0, 7.8, OUTLINE, 3.0)
+		_face_line(j, 16.0, 7.8, 21.5, 5.0, OUTLINE, 3.0)
+		_face_line(j, -0.5, 5.0, 3.0, 6.9, OUTLINE, 2.2)
+		_face_line(j, 3.0, 6.9, 6.3, 5.0, OUTLINE, 2.2)
+	else:
+		_head_ellipse(j, 16.0, 5.2, 4.3, 2.9, cream, 1.3, OUTLINE)
+		_head_ellipse(j, 3.2, 4.8, 2.6, 2.4, cream, 1.0, OUTLINE)
+		_circ(_hp(j, 16.5, 5.1), 1.95, eye_col)
+		_circ(_hp(j, 17.1, 5.8), 0.75, cream)
+		_circ(_hp(j, 3.7, 4.8), 1.3, eye_col)
+		_circ(_hp(j, 4.1, 5.3), 0.5, cream)
+		_face_line(j, 10.4, 7.3, 21.6, 7.1, OUTLINE, 1.6)
+		if char_id == "reina":
+			_face_line(j, 10.8, 8.0, 8.0, 10.0, OUTLINE, 2.2)
+			_face_line(j, 20.8, 8.0, 23.4, 9.2, OUTLINE, 2.0)
+	# Brows
+	var b1y0 := 10.0 if angry else 13.0
+	var b1y1 := 17.2 if angry else 15.6
+	_face_line(j, 8.0, b1y0, 22.2, b1y1, brow_col, 3.8)
+	_face_line(j, -1.0, 13.0, 6.4, 12.0 + (1.8 if angry else 0.0), brow_col, 3.0)
+	# Nose
+	_face_line(j, 24.0, 1.2, 26.2, -4.4, _c("skin_sh").darkened(0.1), 2.5)
+	_face_line(j, 26.2, -4.4, 21.6, -5.8, _c("skin_sh").darkened(0.1), 2.3)
+	# Mouth
+	if expr == "shout":
+		_head_ellipse(j, 15.0, -13.5, 6.2, 5.8, Color("38131c"), 2.2, OUTLINE)
+		_face_line(j, 10.4, -10.5, 19.6, -10.4, cream, 2.6)
+		_head_ellipse(j, 15.0, -16.2, 3.8, 2.0, lip)
+	elif expr == "smile":
+		_face_poly(j, [Vector2(8.0, -10.8), Vector2(14.0, -10.0), Vector2(21.2, -12.0), Vector2(18.2, -17.2), Vector2(11.0, -16.0)], cream, 2.3, OUTLINE)
+		_face_line(j, 10.0, -13.3, 19.2, -13.8, OUTLINE, 1.2)
+	elif expr == "focus":
+		_face_line(j, 9.5, -13.4, 19.0, -12.2, Color(lip, 0.95), 2.8)
+		_face_line(j, 19.0, -12.2, 21.6, -14.0, Color(lip, 0.95), 2.0)
+	else:
+		_face_line(j, 10.0, -13.0, 18.0, -12.2, Color(lip, 0.95), 2.6)
+		_face_line(j, 18.0, -12.2, 21.0, -14.2, Color(lip, 0.95), 2.0)
+		_face_line(j, 12.0, -17.0, 17.5, -16.0, Color(lip, 0.55), 1.8)
+
+
+func _draw_head(j: Dictionary, p: Dictionary) -> void:
+	var skin := _c("skin")
+	var skin_sh := _c("skin_sh")
+	var skin_hi := _c("skin_hi")
+	# Neck
+	var neck_top: Vector2 = j["head_c"] - j["head_u"] * 23.0
+	var nw: float = build["neck_w"]
+	_chain([j["neck"], neck_top], [nw, nw - 2.0], skin, skin_sh, skin_hi, 4.5)
+	# Head silhouette (local x forward, local y up)
+	var raw_head: Array = [
+		Vector2(8, 32), Vector2(20, 28), Vector2(27, 17), Vector2(30, 4), Vector2(28, -8),
+		Vector2(24, -19), Vector2(17, -28), Vector2(7, -32), Vector2(-5, -31), Vector2(-16, -26),
+		Vector2(-23, -16), Vector2(-27, -3), Vector2(-25, 10), Vector2(-18, 22), Vector2(-7, 29), Vector2(2, 32)
+	]
+	var head_pts: Array = []
+	for lp in raw_head:
+		head_pts.append(_hp(j, lp.x, lp.y))
+	_poly(head_pts, skin, true, 5.0)
+	# Ear
+	var ear: Vector2 = _hp(j, -12.0, -1.5)
+	_circ(ear, 7.2 * float(pal.get("head_scale", 1.0)), OUTLINE)
+	_circ(ear, 4.8 * float(pal.get("head_scale", 1.0)), skin)
+	_face_line(j, -13.0, 1.0, -11.5, -3.8, skin_sh, 2.4)
+	# Cheek highlight + jaw shade
+	_face_line(j, 18.5, 1.0, 21.8, -7.0, Color(skin_hi, 0.85), 3.6)
+	_face_poly(j, [Vector2(-22.0, -8.0), Vector2(-16.0, -21.0), Vector2(-4.0, -28.5), Vector2(7.0, -30.5), Vector2(1.0, -31.2), Vector2(-12.0, -26.0), Vector2(-21.0, -16.0), Vector2(-25.0, -6.0)], Color(skin_sh, 0.5))
+	var expr := _expression()
+	match char_id:
+		"titan":
+			_draw_face(j, expr)
+			# Full beard + moustache
+			_face_poly(j, [Vector2(-15.0, -3.0), Vector2(-18.0, -14.0), Vector2(-12.0, -26.0), Vector2(0.0, -35.0), Vector2(13.0, -36.5), Vector2(24.0, -29.5), Vector2(29.5, -19.5), Vector2(23.0, -17.0), Vector2(18.0, -21.0), Vector2(12.0, -23.0), Vector2(6.0, -18.0), Vector2(0.0, -16.0), Vector2(-7.0, -9.0)], _c("hair"), 4.5)
+			_face_line(j, 8.0, -10.2, 15.0, -11.2, _c("hair"), 5.0)
+			_face_line(j, 15.0, -11.2, 25.0, -12.4, _c("hair"), 4.6)
+			_face_line(j, 3.5, -25.0, 10.0, -29.5, Color(_c("hair_hi"), 0.75), 3.0)
+			_face_line(j, 6.5, 11.0, 22.5, 17.0, _c("hair"), 5.0)
+			_face_line(j, -2.0, 11.5, 6.5, 10.5, _c("hair"), 4.2)
+			# Small scar on the cheek
+			_face_line(j, 19.0, -2.0, 22.0, -7.0, skin_sh, 2.0)
+			_face_line(j, 5.0, 27.5, 16.0, 24.5, Color(skin_hi, 0.8), 4.0)
+			# Gold stud
+			_circ(_hp(j, -15.0, -4.0), 4.6, OUTLINE)
+			_circ(_hp(j, -15.0, -4.0), 2.8, _c("accent"))
+		"reina":
+			# Hair cap
+			_face_poly(j, [Vector2(24.0, 8.0), Vector2(22.0, 22.0), Vector2(12.0, 32.0), Vector2(0.0, 35.0), Vector2(-14.0, 32.0), Vector2(-25.0, 22.0), Vector2(-29.0, 8.0), Vector2(-26.0, -3.0), Vector2(-16.0, 0.0), Vector2(-10.0, 12.0), Vector2(-1.0, 18.0), Vector2(9.0, 19.0), Vector2(18.0, 16.0)], _c("hair"), 4.5)
+			_face_poly(j, [Vector2(17.0, 27.0), Vector2(26.0, 18.0), Vector2(30.0, 4.0), Vector2(25.0, 9.0), Vector2(21.0, 17.0), Vector2(13.0, 21.0), Vector2(7.0, 25.0)], _c("hair"), 4.0)
+			draw_polyline(PackedVector2Array([_hp(j, 7.0, 32.0), _hp(j, -3.0, 26.0), _hp(j, -13.0, 17.0)]), _c("hair2"), 4.5, true)
+			draw_polyline(PackedVector2Array([_hp(j, 7.0, 32.0), _hp(j, -3.0, 26.0), _hp(j, -13.0, 17.0)]), Color(_c("accent_hi"), 0.6), 1.5, true)
+			_draw_face(j, expr)
+			draw_polyline(PackedVector2Array([_hp(j, 8.0, 30.0), _hp(j, 14.0, 25.0), _hp(j, 18.0, 19.0)]), Color(_c("hair_hi"), 0.8), 3.0, true)
+			# hair tie
+			_circ(_hp(j, -12.0, 29.0), 9.0, OUTLINE)
+			_circ(_hp(j, -12.0, 29.0), 5.8, _c("accent"))
+			_circ(_hp(j, -13.0, 30.0), 2.0, _c("accent_hi"))
+		"volt":
+			# Shaved side fade lines
+			_face_line(j, -10.0, 14.0, -15.0, 6.0, Color(_c("skin_sh"), 0.9), 2.4)
+			_face_line(j, -6.0, 16.0, -10.0, 9.0, Color(_c("skin_sh"), 0.75), 2.2)
+			draw_polyline(PackedVector2Array([_hp(j, -18.0, 20.0), _hp(j, -12.0, 16.0), _hp(j, -16.0, 11.0), _hp(j, -11.0, 7.0)]), _c("hair_sh"), 2.4, true)
+			# High-top fade
+			_face_poly(j, [Vector2(24.0, 14.0), Vector2(25.0, 26.0), Vector2(21.0, 42.0), Vector2(13.0, 55.0), Vector2(3.0, 52.0), Vector2(-7.0, 56.0), Vector2(-17.0, 48.0), Vector2(-22.0, 34.0), Vector2(-24.0, 22.0), Vector2(-17.0, 16.0), Vector2(-6.0, 24.0), Vector2(6.0, 26.0), Vector2(15.0, 22.0)], _c("hair"), 4.5)
+			draw_polyline(PackedVector2Array([_hp(j, 16.0, 27.0), _hp(j, 11.0, 40.0), _hp(j, 4.0, 50.0)]), _c("hair_sh"), 4.0, true)
+			draw_polyline(PackedVector2Array([_hp(j, -2.0, 31.0), _hp(j, 0.0, 46.0), _hp(j, 4.0, 51.0)]), Color(_c("hair_hi"), 0.95), 3.0, true)
+			_draw_face(j, expr)
+			# Gold ear stud
+			_circ(_hp(j, -15.5, -4.0), 4.8, OUTLINE)
+			_circ(_hp(j, -15.5, -4.0), 3.0, _c("accent"))
+		_:
+			# Kaito: spiky hair
+			_face_poly(j, [Vector2(23.0, 13.0), Vector2(27.0, 23.0), Vector2(17.0, 25.0), Vector2(15.0, 37.0), Vector2(5.0, 28.0), Vector2(-4.0, 39.0), Vector2(-10.0, 26.0), Vector2(-25.0, 32.0), Vector2(-23.0, 17.0), Vector2(-33.0, 14.0), Vector2(-23.0, 7.0), Vector2(-27.0, -1.0), Vector2(-18.0, -4.0), Vector2(-20.0, -12.0), Vector2(-9.0, -1.0), Vector2(-8.0, 17.0), Vector2(-1.0, 23.0), Vector2(7.0, 19.0), Vector2(14.0, 22.0), Vector2(20.0, 17.0)], _c("hair"), 4.5)
+			draw_polyline(PackedVector2Array([_hp(j, 3.0, 30.0), _hp(j, 7.0, 24.0), _hp(j, 13.0, 20.0)]), Color(_c("hair_hi"), 0.85), 3.2, true)
+			_face_line(j, -10.0, 24.0, -19.0, 24.0, Color(_c("hair_hi"), 0.7), 2.8)
+			_draw_face(j, expr)
+			# Red headband over the hair
+			_line(_hp(j, -27.0, 11.0), _hp(j, 27.0, 12.0), OUTLINE, 16.0)
+			_line(_hp(j, -27.0, 11.0), _hp(j, 27.0, 12.0), _c("accent"), 9.0)
+			_line(_hp(j, -25.0, 13.5), _hp(j, 25.0, 14.5), Color(_c("accent_hi"), 0.85), 2.5)
+			_circ(_hp(j, -28.0, 11.0), 10.5, OUTLINE)
+			_circ(_hp(j, -28.0, 11.0), 7.0, _c("accent"))
+			_circ(_hp(j, -29.0, 12.0), 2.6, _c("accent_hi"))
+
+
+# ----------------------------------------------------------------------------
+# On-body aura particles for charges, supers, DP and victory poses
+# ----------------------------------------------------------------------------
+func _draw_front_fx(j: Dictionary, p: Dictionary) -> void:
+	var charging := false
+	match anim:
+		"dp", "win":
+			charging = true
+		"fireball", "super":
+			charging = anim_time < anim_total * 0.46
+	if not charging:
+		return
+	var focus: Vector2 = j["wrist_f"]
+	var aura := _c("aura")
+	var aura2 := _c("aura2")
+	var t := clock
+	_circ(focus, 15.0 + 2.0 * sin(t * 9.0), Color(aura, 0.22))
+	for i in 6:
+		var ang := t * 3.2 + float(i) * TAU / 6.0
+		var rad := 17.0 + 5.0 * sin(t * 7.0 + float(i) * 1.7)
+		var pt := focus + Vector2(cos(ang) * rad, sin(ang) * rad * 0.85 - 3.0)
+		var sz := 4.2 + 1.6 * sin(t * 11.0 + float(i) * 2.1)
+		var pts := PackedVector2Array([pt + Vector2(0, -sz), pt + Vector2(sz, 0), pt + Vector2(0, sz), pt + Vector2(-sz, 0)])
+		draw_colored_polygon(pts, Color(aura2 if i % 2 == 0 else aura, 0.92))
+	if char_id == "volt":
+		var zig := PackedVector2Array([focus + Vector2(8, -27), focus + Vector2(-4, -12), focus + Vector2(5, -10), focus + Vector2(-8, 8)])
+		draw_polyline(zig, Color(aura2, 0.9), 3.0, true)
+	elif char_id == "kaito":
+		var flame := PackedVector2Array([focus + Vector2(0, -30), focus + Vector2(8, -16), focus + Vector2(4, -8), focus + Vector2(-5, -15)])
+		draw_colored_polygon(flame, Color(aura, 0.75))
+	elif char_id == "reina":
+		draw_arc(focus, 25.0, t * 3.0, t * 3.0 + 4.4, 18, Color(aura2, 0.8), 2.6, true)

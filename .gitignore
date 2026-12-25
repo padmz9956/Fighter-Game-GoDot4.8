@@ -1,0 +1,20 @@
+# Godot import cache (regenerated on first open)
+.godot/
+
+# Local engine, raw scratch art and release builds
+.tools/
+dist/
+*.log
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Generated GUI test screenshots and their import files
+tests/*.png
+tests/*.png.import
+
+# OS and editor leftovers
+.DS_Store
+Thumbs.db
+*.tmp

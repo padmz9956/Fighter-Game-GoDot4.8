@@ -1,0 +1,222 @@
+# NEON RIVALS
+
+A classic arcade-style 2D fighting game base for **Godot 4.8** (GL Compatibility renderer, 1280x720).
+Four original fighters, two stages, best-of-three matches, motion specials, super arts, an arcade ladder
+and a Training mode for practicing specials and combos against a passive dummy.
+
+---
+
+## 1. Run the project
+
+1. Install **Godot 4.8** (standard build, no C# needed).
+2. Start Godot, click **Import**, and select `project.godot` from this folder.
+3. Press **F5** (or the Play button) to run. The game starts in `scenes/main_menu.tscn`.
+
+The first open re-imports the textures, fonts and audio. Everything in the game is drawn and
+generated from code plus the files in `assets/`; there are no plugins or extra downloads.
+
+This repository holds the full Godot project plus the developer tools, docs and test scripts.
+Generated files (`.godot/`, GUI test screenshots, `.tools/` local scratch art and `dist/` release zips)
+are not tracked. Build the release zip again with `python3 tools/make_zip.py`.
+
+The main scene, window size and stretch mode, renderer and autoloads are already set in `project.godot`.
+Autoloads: `GameState` (`autoload/game_state.gd`) and `AudioDirector` (`autoload/audio_director.gd`).
+Fight controls are read from key constants in `scripts/battle.gd` (see section 6 for remapping).
+
+---
+
+## 2. Game modes
+
+| Mode | Description |
+| --- | --- |
+| **ARCADE** | Pick a fighter, then beat three CPU rivals (3 bouts, first to 2 rounds each). Stages go Harbor Clash -> Crimson Temple -> Harbor Clash. CPU speed rises each bout. Clear all three to become **ARCADE CHAMPION**; lose and you can retry the same bout. |
+| **VERSUS** | Local 2-player. Both players pick fighters, then choose one of the two arenas. Rematch or return to character select from the result screen. |
+| **TRAINING** | Single player practice on the Harbor stage. Pick a fighter and fight a passive dummy: the next fighter in the roster never attacks or blocks. There is no round timer and no K.O.; the dummy stays at 1 HP at worst and heals when it is not stunned, so you can repeat specials and combos. Your super meter starts full and refills over time. Pause and choose QUIT TO MENU to leave. |
+| **HOW TO PLAY** | In-game controls and rules reference from the main menu. |
+
+In Arcade and Versus, every match is **best of three rounds** (first fighter to win 2 rounds takes the match).
+If the 99-second timer runs out, the fighter with the higher remaining health percentage wins the round.
+A draw (equal percentage or a double KO) replays the round with no point awarded.
+
+---
+
+## 3. Controls
+
+### Player 1 (left)
+
+| Action | Key |
+| --- | --- |
+| Move / jump / crouch | `W` `A` `S` `D` |
+| Light punch | `F` |
+| Heavy punch | `G` |
+| Light kick | `C` |
+| Heavy kick | `V` |
+| Super (needs full meter) | `H` |
+
+### Player 2 (right, local versus)
+
+| Action | Key |
+| --- | --- |
+| Move / jump / crouch | Arrow keys |
+| Light punch | `J` |
+| Heavy punch | `K` |
+| Light kick | `N` |
+| Heavy kick | `M` |
+| Super (needs full meter) | `L` |
+
+### Special moves (both players)
+
+- **QCF + ATTACK**: press Down, Down-Forward, Forward, then any attack button -> signature projectile special.
+- **DP + ATTACK**: press Forward, Down, Down-Forward, then any attack button -> rising anti-air strike.
+- **Super**: press your Super button when the SUPER meter reads MAX (100%). It triggers a freeze-frame
+  cinematic and a multi-hit super projectile.
+
+Hold **back** (away from your opponent) while standing or crouching to block. Crouch-block stops lows;
+stand-block stops overheads and jump attacks. You cannot block while attacking or in hit-stun.
+Light attacks can be chained into each other and into a heavy attack for combos. Attack presses are
+buffered for a short moment (`PRESS_BUFFER_TIME` in `scripts/battle.gd`), so a button pressed during the
+previous move's recovery comes out on the first free frame instead of being dropped. An attack button
+pressed while an attack is still playing stays queued until that attack ends, so fast chains such as
+LP, LP, HP come out in full.
+
+### Gamepad
+
+D-pad or left stick to move, `A` light punch, `B` heavy punch, `X` light kick, `Y` heavy kick,
+`RB` (right shoulder) super. Player 1 is assigned the first connected pad; a second pad controls Player 2 in Versus.
+
+### Menus
+
+- Move: `W`/`S`, arrow keys, gamepad D-pad, or mouse hover.
+- Confirm: `Enter`, `F`, gamepad `A`, or mouse click (`J` also confirms on the main menu, pause and result overlays).
+  On character select, Player 1 locks in with `F`, `Enter` or `Space`; in local Versus, Player 2 locks in with `J`.
+- Back: `Esc`, gamepad `B`/`Start`, or right-click.
+- In a fight, `Esc` (or gamepad `Start`) opens the pause menu: **RESUME / CONTROLS / QUIT TO MENU**.
+
+---
+
+## 4. Fighters
+
+| Fighter | Style | QCF + Attack (special) | DP + Attack (rising) | Super (full meter) |
+| --- | --- | --- | --- | --- |
+| **Kaito** | Balanced | SUNFIRE | RISING FANG | SOLAR FLARE (6 hits) |
+| **Titan** | Power | ATLAS QUAKE | MOUNTAIN BREAKER | TECTONIC BREAKER (5 hits) |
+| **Reina** | Speed | CRESCENT GALE | MOONLIT SPIRAL | TEMPEST BALLET (7 hits) |
+| **Volt** | Rushdown | ARC BOLT | THUNDER UPPERCUT | THUNDER CHAIN (6 hits) |
+
+Stats (power, speed, range, defense), frame data, damage and meter values live in `scripts/game_data.gd`.
+**Kaito and Titan** are rendered with animated texture sprites: an `AnimatedSprite2D` plays `SpriteFrames` built
+from `assets/fighters/kaito/kaito_sheet.png` and `assets/fighters/titan/titan_sheet.png` (hand-inked style
+art matched to their character-select portraits; Titan's sheet was built from his cyberpunk portrait).
+All fighter animation names are covered: idle, walk (forward and back), crouch, jump/fall, land, block,
+block-crouch, hit and crouch-hit, knockdown, get-up, KO, win, every ground and air normal, the fireball,
+the rising uppercut and the super. Timed moves stretch their clip to the move's own duration, so the
+attack timing, hitboxes, hurtboxes, stats and state machine in `scripts/fighter.gd` are unchanged. Sprite
+time is driven by the fighter's own update, so it holds during pause overlays, hitstop and super freeze and
+slows with KO slow motion. The sprite is flipped by `scale.x` for facing; the alternate palette uses the
+same art with a cooler tint.
+**Reina and Volt** still use the articulated vector rig in `scripts/fighter_visual.gd` (drawn in
+code) as the fallback until their own sprite sheets are added. `SPRITE_SHEETS` in that script maps a
+fighter id to its frames resource (`kaito`, `titan`); a missing sheet falls back to the vector rig.
+
+## 5. Stages
+
+| Arena | Name | Mood |
+| --- | --- | --- |
+| Arena 01 | **Neon Harbor** (Harbor Clash) | Midnight harbor, moonlit water, lanterns and glowing signs |
+| Arena 02 | **Crimson Temple** (Crimson Temple) | Sunset shrine with torii gates, pagoda and cherry blossoms |
+
+Each stage has its own painted background, animated foreground details, crowd silhouettes, music track
+and color grading for the fight (`scripts/stage.gd`).
+
+---
+
+## 6. Project structure
+
+```
+project.godot            Engine config (1280x720, gl_compatibility, autoloads, main scene)
+icon.svg                 Project icon
+README.md                This file
+autoload/
+  game_state.gd          Global session state, arcade ladders, training setup, scene switching
+  audio_director.gd      Music crossfades, stings, pooled SFX playback and a Master bus limiter
+scenes/
+  main_menu.tscn         Title screen (ARCADE / VERSUS / TRAINING / HOW TO PLAY / QUIT)
+  character_select.tscn  Fighter select, arcade CPU roulette, versus stage select overlay
+  battle.tscn            Battle scene for Arcade, Versus and Training (built from code by scripts/battle.gd)
+scripts/
+  game_data.gd           Fighters, stages, attack data, specials, supers, constants
+  ui_kit.gd              Shared drawing helpers, fonts and colors
+  main_menu.gd           Main menu logic and overlays
+  character_select.gd    Character select and stage select logic (also starts Training)
+  battle.gd              Match controller: rounds, timer, KO flow, overlays, scene navigation, training rules
+  fighter.gd             Fighter physics, states, input motions, hitboxes, blocking, meter
+  fighter_visual.gd      Fighter renderer: AnimatedSprite2D sprite sheets (Kaito, Titan) + vector rig fallback
+  ai_controller.gd       CPU opponent for Arcade mode (difficulty-scaled)
+  hud.gd                 Health bars, timer, round pips, super meters, combos, announcements, overlays
+  projectile.gd          Special and super projectiles (four styles, multi-hit supers)
+  fx.gd                  Hit sparks, dust, guard sparks and impact bursts
+  stage.gd               Stage backgrounds, animated details and crowd
+assets/
+  backgrounds/           harbor.jpg, temple.jpg
+  ui/                    title_keyart.jpg
+  portraits/             kaito.jpg, titan.jpg, reina.jpg, volt.jpg
+  fighters/kaito/        kaito_sheet.png (atlas), kaito_frames.tres (SpriteFrames), kaito_manifest.json
+  fighters/titan/        titan_sheet.png (atlas), titan_frames.tres (SpriteFrames), titan_manifest.json
+  fonts/                 Bangers, Russo One, Press Start 2P (+ OFL license files)
+  audio/music/           menu, select, harbor, temple, victory, defeat (.ogg)
+  audio/sfx/             22 synthesized effects (.wav)
+```
+
+### Where to change things
+
+- **Fighter stats, new attacks, specials, supers, stage data**: `scripts/game_data.gd`.
+- **Arcade ladder, opponents, stages per bout, AI difficulty**: `GameState.ARCADE_LADDERS`,
+  `ARCADE_STAGES`, `ARCADE_DIFFICULTY`, `ARCADE_BOUT_NAMES` in `autoload/game_state.gd`.
+- **Round count / timer / meter cap**: `ROUNDS_TO_WIN`, `ROUND_TIME`, `METER_MAX` in `scripts/game_data.gd`.
+- **Training dummy and refill rates**: `GameState.training_dummy_for()` in `autoload/game_state.gd` picks the
+  dummy fighter; `_training_upkeep()` in `scripts/battle.gd` sets the dummy heal rate, the player meter refill
+  rate and the frozen timer.
+- **Character look**: for Kaito and Titan, the frames in `assets/fighters/<id>/<id>_sheet.png` (480x400
+  cells, feet anchor at 170,386) described by `<id>_manifest.json` and compiled into `<id>_frames.tres` by
+  `tools/build_kaito_frames.gd` / `tools/build_titan_frames.gd`. `tools/make_sprites.py` is one shared
+  builder for every character: it reads the per-character config (`tools/sprite_configs/kaito.py`,
+  `tools/sprite_configs/titan.py`) and rebuilds the atlas from raw scratch art
+  (`python3 tools/make_sprites.py tools/sprite_configs/<id>.py`). The raw scratch art lives in the local
+  `.tools/` folder and is not tracked in Git, so use the ready-made `kaito_sheet.png` / `titan_sheet.png`
+  and `*_frames.tres` in `assets/fighters/` unless you bring your own raw strips.
+  Those build tools are development helpers and are not part of the release zip; the shipped
+  `kaito_sheet.png` / `titan_sheet.png` and `*_frames.tres` are ready to use. Animation names, frame rate and
+  loop flags live in that manifest. The full step-by-step recipe (raw art rules, cutout, animation scenarios,
+  checks and a checklist for the next character) is in `docs/SPRITE_BUILD_GUIDE.md` (also repository only).
+  `tools/make_proof_sheet.py` and `tools/make_titan_proof_sheet.py` rebuild `tests/kaito_proof_sheet.png` and
+  `tests/titan_proof_sheet.png` from the GUI test screenshots, `tools/make_titan_super_live_sheet.py` rebuilds
+  `tests/titan_super_live_sheet.png` from the live super capture, and `tools/make_zip.py` rebuilds the release zip
+  from the shipped game files only.
+  For the other fighters: color palette,
+  proportions and rig drawing in `scripts/game_data.gd` + `scripts/fighter_visual.gd`.
+- **New stage**: add an entry to `GameData.STAGES` in `scripts/game_data.gd` with explicit fields:
+  `background` (a `res://` path to a 1280x720 image in `assets/backgrounds/`), `music` (the base name of an
+  `.ogg` in `assets/audio/music/`) and `ambient`. `scripts/stage.gd` currently draws harbor overlays when
+  `ambient == "harbor"` and temple overlays for every other value, so add a drawing branch there for a
+  distinct new arena.
+
+Fight controls are read from key constants in `scripts/battle.gd` (`P1_ACTIONS`, `P2_ACTIONS`, `PAD_ACTIONS`).
+Menu, pause and result-screen keys are handled separately in `scripts/main_menu.gd`, `scripts/character_select.gd`
+and `_overlay_input()` in `scripts/battle.gd`; the on-screen hints live in `scripts/hud.gd`, `scripts/ui_kit.gd`
+and the menu scripts, so update those too if you remap menu keys.
+
+---
+
+## 7. Credits and licenses
+
+- **Game design, code and procedural art**: created for this project (original game, not affiliated with any
+  existing fighting-game franchise).
+- **Key art, stage backgrounds, character portraits and Kaito and Titan sprite art**: AI-generated illustrations and
+  sprite sheets made specifically for this project, then cut out, aligned and packed (`assets/backgrounds`,
+  `assets/ui`, `assets/portraits`, `assets/fighters/kaito`, `assets/fighters/titan`).
+- **Fonts**: *Bangers*, *Russo One* and *Press Start 2P*, all under the SIL Open Font License 1.1.
+  License texts are included in `assets/fonts/OFL-*.txt`.
+- **Music and sound effects**: synthesized for this project; free to use with the project.
+- **Engine**: Godot Engine 4.8 (MIT license, not included in this archive; download it from godotengine.org).
+
+You can use, edit and extend this project for your own games.
