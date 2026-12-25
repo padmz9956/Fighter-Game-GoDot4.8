@@ -3,7 +3,7 @@ extends Node
 ## Battle._process keeps running (no manual stepping) and a real H key press
 ## starts the move. Captures each of the four sprite frames on its first
 ## rendered frame. Output: tests/titan_super_live_0..3.png and
-## .tools/titan_super_live.json (frame times and projectile state).
+## .tools/titan_super_live.json (frame times and projectile state; the folder is created if missing).
 
 const OUT_DIR := "res://tests/"
 const LOG_PATH := "res://.tools/titan_super_live.json"
@@ -130,7 +130,9 @@ func _run() -> void:
 
 	var ok: bool = frames.size() == 4 and align_ok and hit_seen and end_state == "idle"
 	print("[LIVE] frames=", frames.size(), " align_ok=", align_ok, " hit_seen=", hit_seen, " end_state=", end_state, " p2_health=", b.p2.health, " p2_max=", p2_max, " combo=", b.combo_hits[0])
-	var f := FileAccess.open(ProjectSettings.globalize_path(LOG_PATH), FileAccess.WRITE)
+	var log_abs := ProjectSettings.globalize_path(LOG_PATH)
+	DirAccess.make_dir_recursive_absolute(log_abs.get_base_dir())
+	var f := FileAccess.open(log_abs, FileAccess.WRITE)
 	if f == null:
 		_fail("cannot write " + LOG_PATH)
 		return

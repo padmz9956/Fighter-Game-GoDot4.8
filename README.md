@@ -180,12 +180,11 @@ assets/
   cells, feet anchor at 170,386) described by `<id>_manifest.json` and compiled into `<id>_frames.tres` by
   `tools/build_kaito_frames.gd` / `tools/build_titan_frames.gd`. `tools/make_sprites.py` is one shared
   builder for every character: it reads the per-character config (`tools/sprite_configs/kaito.py`,
-  `tools/sprite_configs/titan.py`) and rebuilds the atlas from raw scratch art
-  (`python3 tools/make_sprites.py tools/sprite_configs/<id>.py`). The raw scratch art lives in the local
-  `.tools/` folder and is not tracked in Git, so use the ready-made `kaito_sheet.png` / `titan_sheet.png`
-  and `*_frames.tres` in `assets/fighters/` unless you bring your own raw strips.
-  Those build tools are development helpers and are not part of the release zip; the shipped
-  `kaito_sheet.png` / `titan_sheet.png` and `*_frames.tres` are ready to use. Animation names, frame rate and
+  `tools/sprite_configs/titan.py`) and rebuilds the atlas from raw strips
+  (`python3 tools/make_sprites.py tools/sprite_configs/<id>.py`). The raw strips and synthesized audio
+  masters used by the build helpers (`tools/make_audio.py` as well) live in the local `.tools/` folder and
+  are not tracked in Git; the ready-made sheets, `*_frames.tres` and audio in `assets/` work as they are.
+  Those build tools are development helpers and are not part of the release zip. Animation names, frame rate and
   loop flags live in that manifest. The full step-by-step recipe (raw art rules, cutout, animation scenarios,
   checks and a checklist for the next character) is in `docs/SPRITE_BUILD_GUIDE.md` (also repository only).
   `tools/make_proof_sheet.py` and `tools/make_titan_proof_sheet.py` rebuild `tests/kaito_proof_sheet.png` and
