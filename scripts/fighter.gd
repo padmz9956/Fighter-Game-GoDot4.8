@@ -850,6 +850,21 @@ func mark_attack_connected() -> void:
 # ----------------------------------------------------------------------------
 # Boxes
 # ----------------------------------------------------------------------------
+func box_rect_for(atk: Dictionary) -> Rect2:
+	# World-space box of an attack at any time of the move (no startup/active test).
+	if atk.is_empty() or not atk.has("box"):
+		return Rect2()
+	var b: Array = atk["box"]
+	var bx := float(b[0])
+	var by := float(b[1])
+	var bw := float(b[2])
+	var bh := float(b[3])
+	var wy := position.y + by
+	if facing == 1:
+		return Rect2(x + bx, wy, bw, bh)
+	return Rect2(x - bx - bw, wy, bw, bh)
+
+
 func get_active_hitbox() -> Rect2:
 	if attack.is_empty() or attack_connected:
 		return Rect2()
@@ -861,15 +876,7 @@ func get_active_hitbox() -> Rect2:
 	var ac := float(attack.get("active", 0.05))
 	if state_time < st or state_time > st + ac:
 		return Rect2()
-	var b: Array = attack["box"]
-	var bx := float(b[0])
-	var by := float(b[1])
-	var bw := float(b[2])
-	var bh := float(b[3])
-	var wy := position.y + by
-	if facing == 1:
-		return Rect2(x + bx, wy, bw, bh)
-	return Rect2(x - bx - bw, wy, bw, bh)
+	return box_rect_for(attack)
 
 
 func get_hurtbox() -> Rect2:

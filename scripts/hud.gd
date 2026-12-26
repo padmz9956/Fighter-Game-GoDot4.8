@@ -223,9 +223,18 @@ func _match_rects(n: int) -> Array:
 func get_option_rects() -> Array:
 	if overlay_mode == "pause":
 		return _pause_rects(overlay_options.size())
+	if overlay_mode == "training_opts":
+		return _training_rects(overlay_options.size())
 	if overlay_mode == "match_over":
 		return _match_rects(overlay_options.size())
 	return []
+
+
+func _training_rects(n: int) -> Array:
+	var out: Array = []
+	for i in n:
+		out.append(Rect2(388, 252 + i * 58, 504, 48))
+	return out
 
 
 # ----------------------------------------------------------------------------
@@ -271,10 +280,14 @@ func _draw_base_hud() -> void:
 	# Combo counters.
 	_draw_combo(false)
 	_draw_combo(true)
+	if mode == "training":
+		_draw_training_hud()
 	# Control hint strip.
 	if hint_a > 0.01:
 		var hint := ""
-		if mode == "arcade" or mode == "training":
+		if mode == "training":
+			hint = "1-4: DUMMY MODE   ·   5: HITBOXES   ·   6: INPUTS   ·   R: RESET   ·   ESC: PAUSE"
+		elif mode == "arcade":
 			hint = "QCF + ATTACK: SPECIAL   ·   DP + ATTACK: RISING   ·   H: SUPER   ·   ESC: PAUSE"
 		else:
 			hint = "P1  F G C V / H     ·     P2  J K N M / L     ·     HOLD BACK: BLOCK     ·     ESC: PAUSE"
@@ -376,7 +389,7 @@ func _draw_name_row(anchor_right: bool) -> void:
 	var tag := "P1" if not anchor_right else ("CPU" if mode == "arcade" else ("DUMMY" if mode == "training" else "P2"))
 	var nw := UIKit.text_w(GameData.FONT_DISPLAY, name_txt, 28)
 	var tw := UIKit.text_w(GameData.FONT_UI, tag, 14)
-	var wins := int(battle.round_wins[0 if not anchor_right else 1]) if battle != null else 0
+	var wins := int(battle.round_wins[0 if not anchor_right else 1])
 	if not anchor_right:
 		var x := 42.0
 		UIKit.text(self, GameData.FONT_DISPLAY, Vector2(x, 29.0), name_txt, 28, name_col, 5, GameData.COL_INK, 2)
@@ -400,9 +413,7 @@ func _draw_name_row(anchor_right: bool) -> void:
 
 
 func _draw_timer() -> void:
-	var tv := 99
-	if battle != null:
-		tv = clampi(int(ceil(maxf(0.0, float(battle.timer_left)))), 0, 99)
+	var tv := clampi(int(ceil(maxf(0.0, float(battle.timer_left)))), 0, 99)
 	# Badge.
 	var sh := _piece_points(594.0, 20.0 + 5.0, 92.0, 66.0, 10.0, 1.0, false)
 	draw_colored_polygon(sh, Color(0, 0, 0, 0.45))
@@ -410,7 +421,7 @@ func _draw_timer() -> void:
 	var inner := _piece_points(599.0, 25.0, 82.0, 54.0, 8.0, 1.0, false)
 	draw_colored_polygon(inner, Color("1c2247"))
 	var tcol := GameData.COL_CREAM
-	var low := tv <= 10 and battle != null and str(battle.phase) == "fight"
+	var low := tv <= 10 and str(battle.phase) == "fight"
 	if low:
 		var pulse := 0.5 + 0.5 * sin(t * 14.0)
 		tcol = Color("fff3d6").lerp(Color("ff4d4d"), pulse)
@@ -519,6 +530,63 @@ func _draw_combo(anchor_right: bool) -> void:
 	# Keep the compiler from warning about unused locals.
 	if total_w < 0.0:
 		pass
+
+
+# ----------------------------------------------------------------------------
+# Training practice room HUD: status strip, combo damage readout, input history
+# ----------------------------------------------------------------------------
+func _training_status_text() -> String:
+	var hb := "ON" if bool(battle.training_hitboxes) else "OFF"
+	var ih := "ON" if bool(battle.training_input_history) else "OFF"
+	return "DUMMY: %s   ·   HITBOXES: %s   ·   INPUTS: %s" % [str(battle.training_dummy_label()), hb, ih]
+
+
+func _draw_training_hud() -> void:
+	# Status strip under the timer.
+	var status := _training_status_text()
+	var sw := UIKit.text_w(GameData.FONT_UI, status, 12)
+	var pill := Rect2(640.0 - (sw + 34.0) * 0.5, 116.0, sw + 34.0, 26.0)
+	UIKit.round_rect(self, pill, Color(0.043, 0.063, 0.141, 0.8), 6, Color(GameData.COL_GOLD, 0.45), 1.5)
+	UIKit.text_c(self, GameData.FONT_UI, 640.0, 134.0, status, 12, GameData.COL_CREAM, 3, Color(0.04, 0.03, 0.08))
+	# Persistent combo damage readout: last combo and best combo.
+	var lh := int(battle.training_last_hits)
+	var ld := float(battle.training_last_dmg)
+	var bh := int(battle.training_best_hits)
+	var bd := float(battle.training_best_dmg)
+	# Below the ground line (GROUND_Y 620) so it never covers the fighters' feet at start.
+	var panel := Rect2(392.0, 634.0, 496.0, 58.0)
+	UIKit.round_rect(self, panel, Color(0.043, 0.063, 0.141, 0.82), 8, Color(GameData.COL_GOLD, 0.45), 2)
+	UIKit.text(self, GameData.FONT_UI, Vector2(panel.position.x + 16.0, panel.position.y + 18.0), "COMBO DAMAGE", 11, Color(GameData.COL_MUTED, 0.95))
+	UIKit.text(self, GameData.FONT_DISPLAY, Vector2(panel.position.x + 16.0, panel.position.y + 44.0), "%d HITS  /  %d DMG" % [lh, int(round(ld))], 24, GameData.COL_GOLD, 4, GameData.COL_INK)
+	UIKit.text_r(self, GameData.FONT_UI, panel.end.x - 16.0, panel.position.y + 18.0, "BEST", 11, Color(GameData.COL_MUTED, 0.95))
+	UIKit.text_r(self, GameData.FONT_UI, panel.end.x - 16.0, panel.position.y + 42.0, "%d HITS  ·  %d DMG" % [bh, int(round(bd))], 14, GameData.COL_CREAM if bh > 0 else Color(GameData.COL_MUTED, 0.8), 3, Color(0.04, 0.03, 0.08))
+	_draw_training_history()
+
+
+func _draw_training_history() -> void:
+	if not bool(battle.training_input_history):
+		return
+	var log: Array = battle.training_input_log
+	var rows := 9
+	# Narrow column at the far right edge: a fighter at the right wall ends at x 1128,
+	# so the panel starts at 1134 and does not cover a cornered fighter.
+	var w := 132.0
+	var x := 1134.0
+	var y := 248.0
+	var h := 30.0 + float(rows) * 26.0 + 8.0
+	UIKit.round_rect(self, Rect2(x, y, w, h), Color(0.043, 0.063, 0.141, 0.74), 8, Color(GameData.COL_CYAN, 0.35), 2)
+	UIKit.text(self, GameData.FONT_UI, Vector2(x + 10.0, y + 20.0), "INPUT HISTORY", 11, Color(GameData.COL_CYAN, 0.95))
+	var n := log.size()
+	var shown := mini(n, rows)
+	for r in shown:
+		var entry: Dictionary = log[n - 1 - r]
+		var txt := str(entry.get("text", ""))
+		var is_button: bool = str(entry.get("kind", "dir")) == "button"
+		var col: Color = GameData.COL_GOLD if is_button else GameData.COL_CYAN
+		var row_y := y + 30.0 + float(r) * 26.0
+		var alpha := clampf(1.0 - float(r) * 0.07, 0.4, 1.0)
+		UIKit.slanted_rect(self, Rect2(x + 8.0, row_y, w - 16.0, 22.0), Color(col, 0.16 if r == 0 else 0.08), 6.0)
+		UIKit.text(self, GameData.FONT_UI, Vector2(x + 16.0, row_y + 16.0), txt, 13, Color(col.lightened(0.18), alpha), 2, Color(0.04, 0.03, 0.08, alpha))
 
 
 func _draw_big_text(txt: String, cx: float, cy: float, base_size: int, max_w: float, color: Color, accent: Color, alpha: float = 1.0, outline: int = 10, drop: Vector2 = Vector2(5, 6)) -> void:
@@ -647,22 +715,30 @@ func _draw_overlay() -> void:
 			UIKit.draw_controls_overlay(self, [p1.char_id, p2.char_id], "ESC / B / RIGHT-CLICK  —  BACK")
 		"pause":
 			_draw_pause_overlay()
+		"training_opts":
+			_draw_training_overlay()
 		"match_over":
 			_draw_match_overlay()
 
 
-func _draw_option(rect: Rect2, label: String, selected: bool, accent: Color, skew: float, font_size: int = 23) -> void:
+func _draw_option(rect: Rect2, label: String, selected: bool, accent: Color, skew: float, font_size: int = 23, value: String = "") -> void:
 	var cy := rect.position.y + rect.size.y * 0.5
+	var baseline := cy + float(font_size) * 0.35
+	var value_size := maxi(14, font_size - 3)
 	if selected:
 		var pulse := 0.5 + 0.5 * sin(t * 7.0)
 		var fill := accent.lerp(Color(1, 1, 1), 0.1 + 0.08 * pulse)
 		UIKit.slanted_frame(self, rect.grow(2.0), fill, Color(1, 1, 1, 0.85), skew, 3.0)
 		UIKit.diamond(self, Vector2(rect.position.x + 22.0, cy), 7.5, 7.5, Color("140f20"))
-		UIKit.text(self, GameData.FONT_UI, Vector2(rect.position.x + 42.0, cy + float(font_size) * 0.35), label, font_size, Color("140f20"))
+		UIKit.text(self, GameData.FONT_UI, Vector2(rect.position.x + 42.0, baseline), label, font_size, Color("140f20"))
+		if value != "":
+			UIKit.text_r(self, GameData.FONT_UI, rect.end.x - 20.0, baseline - 1.0, value, value_size, Color("140f20"))
 	else:
 		UIKit.slanted_frame(self, rect, Color(0.055, 0.075, 0.17, 0.94), Color(accent, 0.45), skew, 2.0)
 		UIKit.diamond(self, Vector2(rect.position.x + 22.0, cy), 5.0, 5.0, Color(accent, 0.65))
-		UIKit.text(self, GameData.FONT_UI, Vector2(rect.position.x + 42.0, cy + float(font_size) * 0.35), label, font_size, GameData.COL_CREAM, 3, Color(0.04, 0.03, 0.08))
+		UIKit.text(self, GameData.FONT_UI, Vector2(rect.position.x + 42.0, baseline), label, font_size, GameData.COL_CREAM, 3, Color(0.04, 0.03, 0.08))
+		if value != "":
+			UIKit.text_r(self, GameData.FONT_UI, rect.end.x - 20.0, baseline - 1.0, value, value_size, GameData.COL_GOLD, 3, Color(0.04, 0.03, 0.08))
 
 
 func _footer_hint(text: String) -> void:
@@ -688,6 +764,38 @@ func _draw_pause_overlay() -> void:
 		_draw_option(rects[i], str(overlay_options[i]), i == menu_index, GameData.COL_GOLD, 13.0, 23)
 	UIKit.text_c(self, GameData.FONT_UI, 640.0, py + ph - 26.0, "W / S or ARROWS — SELECT     ENTER / F — CONFIRM     ESC — RESUME", 13, Color(GameData.COL_CREAM, 0.8))
 	_footer_hint("MOUSE: HOVER + CLICK   ·   GAMEPAD: D-PAD + A")
+
+
+func _training_row_value(row_id: String) -> String:
+	match row_id:
+		"dummy":
+			return str(battle.training_dummy_label())
+		"hitboxes":
+			return "ON" if bool(battle.training_hitboxes) else "OFF"
+		"inputs":
+			return "ON" if bool(battle.training_input_history) else "OFF"
+	return ""
+
+
+func _draw_training_overlay() -> void:
+	draw_rect(Rect2(0, 0, GameData.VIEW_W, GameData.VIEW_H), Color(0.02, 0.025, 0.06, 0.78))
+	UIKit.vignette(self, Rect2(0, 0, GameData.VIEW_W, GameData.VIEW_H), 0.55)
+	var px := 352.0
+	var py := 96.0
+	var pw := 576.0
+	var ph := 528.0
+	UIKit.round_rect(self, Rect2(px + 6.0, py + 8.0, pw, ph), Color(0, 0, 0, 0.45), 20)
+	UIKit.round_rect(self, Rect2(px, py, pw, ph), Color("10152d"), 20, Color(GameData.COL_GOLD, 0.8), 3)
+	UIKit.gradient_h(self, Rect2(px + 3.0, py + 3.0, pw - 6.0, 110.0), Color(0.38, 0.13, 0.08, 0.5), Color(0.08, 0.12, 0.3, 0.2))
+	UIKit.text_c(self, GameData.FONT_UI, 640.0, py + 30.0, "NEON RIVALS  ·  TRAINING MODE", 14, Color(GameData.COL_MUTED, 0.95))
+	_draw_big_text("TRAINING OPTIONS", 640.0, py + 78.0, 62, 520.0, GameData.COL_GOLD, GameData.COL_ORANGE, 1.0, 9, Vector2(4, 5))
+	UIKit.text_c(self, GameData.FONT_UI, 640.0, py + 122.0, "THE FIGHT STAYS PAUSED WHILE YOU CHANGE THESE.", 13, GameData.COL_MUTED)
+	var rects := _training_rects(overlay_options.size())
+	for i in rects.size():
+		var row_id := str(battle.menu_options_ids[i])
+		_draw_option(rects[i], str(overlay_options[i]), i == menu_index, GameData.COL_GOLD, 12.0, 21, _training_row_value(row_id))
+	UIKit.text_c(self, GameData.FONT_UI, 640.0, py + ph - 28.0, "W / S — SELECT     A / D — CHANGE     ENTER — TOGGLE / RESET     ESC — BACK", 12, Color(GameData.COL_CREAM, 0.8))
+	_footer_hint("MOUSE: HOVER + CLICK ROW   ·   GAMEPAD: D-PAD + A / B")
 
 
 func _draw_match_overlay() -> void:

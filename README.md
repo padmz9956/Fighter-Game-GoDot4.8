@@ -2,7 +2,7 @@
 
 A classic arcade-style 2D fighting game base for **Godot 4.8** (GL Compatibility renderer, 1280x720).
 Four original fighters, two stages, best-of-three matches, motion specials, super arts, an arcade ladder
-and a Training mode for practicing specials and combos against a passive dummy.
+and a Training practice room with selectable dummy behavior, hitboxes, input history and combo readout.
 
 ---
 
@@ -41,7 +41,7 @@ of `scripts/intro_cutscene.gd`, and `MUSIC_TRACK` in the same script selects the
 | --- | --- |
 | **ARCADE** | Pick a fighter, then beat three CPU rivals (3 bouts, first to 2 rounds each). Stages go Harbor Clash -> Crimson Temple -> Harbor Clash. CPU speed rises each bout. Clear all three to become **ARCADE CHAMPION**; lose and you can retry the same bout. |
 | **VERSUS** | Local 2-player. Both players pick fighters, then choose one of the two arenas. Rematch or return to character select from the result screen. |
-| **TRAINING** | Single player practice on the Harbor stage. Pick a fighter and fight a passive dummy: the next fighter in the roster never attacks or blocks. There is no round timer and no K.O.; the dummy stays at 1 HP at worst and heals when it is not stunned, so you can repeat specials and combos. Your super meter starts full and refills over time. Pause and choose QUIT TO MENU to leave. |
+| **TRAINING** | Single player practice on the Harbor stage. Pick a fighter and fight the next fighter in the roster as a practice dummy. Choose the dummy's behavior with keys `1`-`4` or from pause -> **TRAINING OPTIONS**: **STAND** (never attacks or blocks), **BLOCK LOW** (crouch-blocks lows and mids, loses to overheads), **BLOCK HIGH** (standing-blocks mids and overheads, loses to lows) or **LIGHT CPU** (a low-skill opponent that fights back). There is no round timer and no K.O.; both fighters stop at 1 HP and the dummy heals when it is not stunned, so you can repeat specials and combos. Your super meter starts full and refills over time. Practice tools: key `5` toggles the hitbox view (hurtboxes, pushboxes, active hitboxes and projectile boxes), key `6` toggles the input history, `R` (or gamepad `Back`) resets positions, health and projectiles and keeps your best combo, and a combo damage readout shows the last and best combo. Pause and choose QUIT TO MENU to leave. |
 | **HOW TO PLAY** | In-game controls and rules reference from the main menu. |
 
 In Arcade and Versus, every match is **best of three rounds** (first fighter to win 2 rounds takes the match).
@@ -111,7 +111,20 @@ D-pad or left stick to move, `A` light punch, `B` heavy punch, `X` light kick, `
 - Confirm: `Enter`, `F`, gamepad `A`, or mouse click (`J` also confirms on the main menu, pause and result overlays).
   On character select, Player 1 locks in with `F`, `Enter` or `Space`; in local Versus, Player 2 locks in with `J`.
 - Back: `Esc`, gamepad `B`/`Start`, or right-click.
-- In a fight, `Esc` (or gamepad `Start`) opens the pause menu: **RESUME / CONTROLS / QUIT TO MENU**.
+- In a fight, `Esc` (or gamepad `Start`) opens the pause menu: **RESUME / CONTROLS / QUIT TO MENU**
+  (in Training: **RESUME / TRAINING OPTIONS / CONTROLS / QUIT TO MENU**).
+
+### Training room keys
+
+| Action | Key |
+| --- | --- |
+| Dummy behavior: STAND / BLOCK LOW / BLOCK HIGH / LIGHT CPU | `1` `2` `3` `4` |
+| Toggle hitbox view (hurtboxes, pushboxes, active hitboxes, projectiles) | `5` |
+| Toggle input history | `6` |
+| Reset positions, health and projectiles (keeps your best combo) | `R` (gamepad `Back` / `Select`) |
+
+The same settings are in the pause menu under **TRAINING OPTIONS** (works with keyboard, gamepad and mouse),
+and the keys appear in the TRAINING strip at the bottom of the HOW TO PLAY / CONTROLS page.
 
 ---
 
@@ -174,6 +187,7 @@ scripts/
   battle.gd              Match controller: rounds, timer, KO flow, overlays, scene navigation, training rules
   fighter.gd             Fighter physics, states, input motions, hitboxes, blocking, meter
   fighter_visual.gd      Fighter renderer: AnimatedSprite2D sprite sheets (Kaito, Titan) + vector rig fallback
+  training_overlay.gd    Training box viewer: hurtboxes, pushboxes, hitboxes and projectile boxes
   ai_controller.gd       CPU opponent for Arcade mode (difficulty-scaled)
   hud.gd                 Health bars, timer, round pips, super meters, combos, announcements, overlays
   projectile.gd          Special and super projectiles (four styles, multi-hit supers)
@@ -203,9 +217,10 @@ assets/
   same folder. `tools/make_audio.py` rebuilds the menu, select, stage and sting tracks, but it does not
   rebuild `intro.ogg`.
 - **Round count / timer / meter cap**: `ROUNDS_TO_WIN`, `ROUND_TIME`, `METER_MAX` in `scripts/game_data.gd`.
-- **Training dummy and refill rates**: `GameState.training_dummy_for()` in `autoload/game_state.gd` picks the
-  dummy fighter; `_training_upkeep()` in `scripts/battle.gd` sets the dummy heal rate, the player meter refill
-  rate and the frozen timer.
+- **Training practice room**: `GameState.training_dummy_for()` in `autoload/game_state.gd` picks the
+  dummy fighter. `TRAINING_DUMMY_OPTIONS`, `TRAINING_CPU_SKILL`, the training hotkeys and the pause options page,
+  and `_training_upkeep()` (dummy heal rate, player meter refill rate, frozen timer) live in `scripts/battle.gd`;
+  `scripts/training_overlay.gd` draws the hitbox view and the HUD panels live in `scripts/hud.gd`.
 - **Character look**: for Kaito and Titan, the frames in `assets/fighters/<id>/<id>_sheet.png` (480x400
   cells, feet anchor at 170,386) described by `<id>_manifest.json` and compiled into `<id>_frames.tres` by
   `tools/build_kaito_frames.gd` / `tools/build_titan_frames.gd`. `tools/make_sprites.py` is one shared

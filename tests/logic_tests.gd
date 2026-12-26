@@ -101,6 +101,7 @@ func _run() -> void:
 	_test_special_scaling_and_ai()
 	_test_titan_super_alignment()
 	_test_training_mode()
+	await _test_training_practice_room()
 	_test_press_buffer_chain()
 	_test_qcf_after_walk_forward()
 	_test_super_vs_airborne_target()
@@ -736,10 +737,10 @@ func _test_training_mode() -> void:
 	check(GameState.training_dummy_for("kaito") == "titan" and GameState.training_dummy_for("volt") == "kaito" and GameState.training_dummy_for("titan") == "reina", "training dummy is the next fighter in the roster")
 	var b = _battle("training", "kaito", "volt", 0)
 	check(str(GameState.mode) == "training" and str(GameState.p1_char) == "kaito" and str(GameState.p2_char) == "titan" and int(GameState.stage_index) == 0, "start_training sets player, dummy and stage")
-	check(b.mode == "training" and not b.p2_is_cpu and b.ai == null and str(b.bout_label) == "TRAINING  ·  PASSIVE DUMMY", "training battle has no CPU or AI")
+	check(b.mode == "training" and not b.p2_is_cpu and b.ai == null and str(b.bout_label) == "TRAINING  ·  DUMMY: STAND", "training battle has no CPU or AI")
 	_step_battle(b, 1.05)
 	check(b.phase == "fight", "training reaches the fight phase")
-	check(b.hud.mode == "training" and str(b.hud.bout_label) == "TRAINING  ·  PASSIVE DUMMY", "HUD is in training mode")
+	check(b.hud.mode == "training" and str(b.hud.bout_label) == "TRAINING  ·  DUMMY: STAND", "HUD is in training mode")
 	check(absf(b.p1.meter - 100.0) < 0.01, "training starts with a full super meter (%.1f)" % b.p1.meter)
 	# Timer stays frozen and can never end the round.
 	b.timer_left = 0.02
@@ -791,6 +792,443 @@ func _test_training_mode() -> void:
 	check(b.phase == "fight" and not b.p2.ko and b.p2.health >= 1.0, "super leaves the dummy alive in training (hp=%.2f)" % b.p2.health)
 	check(b.round_wins == wins_before, "training score stays 0 - 0 after a super")
 	_free_battle(b)
+
+
+func _test_training_practice_room() -> void:
+	print("-- training practice room")
+	var b = _battle("training", "kaito", "volt", 0)
+	_step_battle(b, 1.05)
+	check(b.phase == "fight", "practice: fight begins")
+	check(b.training_dummy == "stand" and not b.training_hitboxes and b.training_input_history, "practice: defaults are STAND, hitboxes off, input history on")
+	check(str(b.bout_label) == "TRAINING  ·  DUMMY: STAND" and str(b.hud.bout_label) == "TRAINING  ·  DUMMY: STAND", "practice: the bout label shows the dummy mode (got '%s')" % str(b.bout_label))
+	check(b.training_overlay != null and not b.training_overlay.visible and b.training_overlay.boxes().is_empty(), "practice: the box overlay exists and is hidden while the toggle is off")
+	# --- Combo damage readout: LP, LP, HP in training.
+	b.reset_training_positions()
+	b.p1.reset_round(560.0, 1)
+	b.p2.reset_round(630.0, -1)
+	b.p1.facing = 1
+	b.p2.facing = -1
+	b._clear_all_press()
+	b.p1.meter = 0.0
+	_step_battle(b, 0.05)
+	var hp0: float = b.p2.health
+	b._press(0, "lp")
+	_step_battle(b, 2.0 / 60.0)
+	b._press(0, "lp")
+	_step_battle(b, 2.0 / 60.0)
+	b._press(0, "hp")
+	var max_hits := 0
+	var saw_hp := false
+	var min_hp: float = hp0
+	for i in 180:
+		b._process(1.0 / 60.0)
+		max_hits = maxi(max_hits, int(b.combo_hits[0]))
+		min_hp = minf(min_hp, float(b.p2.health))
+		if b.p1.state == "attack" and b.p1.attack_key == "hp":
+			saw_hp = true
+		if saw_hp and b.p1.state == "idle":
+			break
+	check(saw_hp and max_hits >= 3, "practice: LP, LP, HP lands a 3-hit combo on the dummy (hits=%d)" % max_hits)
+	check(int(b.training_last_hits) == 3 and absf(float(b.training_last_dmg) - 21.0) < 0.01, "practice: the combo readout shows 3 hits and 21 damage (got %d hits, %.2f)" % [int(b.training_last_hits), float(b.training_last_dmg)])
+	check(int(b.training_best_hits) == 3 and absf(float(b.training_best_dmg) - 21.0) < 0.01, "practice: the best combo records the same 3 hits and 21 damage")
+	check(absf((hp0 - min_hp) - 21.0) < 0.02, "practice: the dummy took the 21 combo damage (%.2f)" % (hp0 - min_hp))
+	_step_battle(b, 2.0)
+	check(int(b.combo_hits[0]) == 0 and int(b.training_last_hits) == 3 and absf(float(b.training_last_dmg) - 21.0) < 0.01, "practice: the last combo readout stays after the live counter clears")
+	# --- Hitbox overlay shows hurtboxes, pushboxes, active hitboxes and projectiles.
+	b._log_training_dir(2)
+	b._log_training_dir(3)
+	b._log_training_dir(6)
+	b._push_training_input("LP", "button")
+	b.set_training_hitboxes(true)
+	check(b.training_hitboxes and b.training_overlay.visible, "practice: the hitbox toggle shows the box overlay")
+	var boxes: Array = b.training_overlay.boxes()
+	var hurt_count := 0
+	var push_count := 0
+	for e in boxes:
+		if str(e["kind"]) == "hurt":
+			hurt_count += 1
+		elif str(e["kind"]) == "push":
+			push_count += 1
+	check(hurt_count == 2 and push_count == 2, "practice: the box overlay lists both hurtboxes and pushboxes (hurt=%d push=%d)" % [hurt_count, push_count])
+	var odraws := [0]
+	b.training_overlay.draw.connect(func() -> void: odraws[0] += 1)
+	var hdraws := [0]
+	b.hud.draw.connect(func() -> void: hdraws[0] += 1)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(odraws[0] >= 1, "practice: the box overlay draws with hitboxes on (draws=%d)" % odraws[0])
+	check(hdraws[0] >= 1, "practice: the HUD draws the training panels (draws=%d)" % hdraws[0])
+	b.reset_training_positions()
+	b.p1.reset_round(560.0, 1)
+	b.p2.reset_round(800.0, -1)
+	b._clear_all_press()
+	_step_battle(b, 1.0 / 60.0)
+	b.p1.start_attack("lp")
+	var saw_hit_box := false
+	for i in 16:
+		b._process(1.0 / 60.0)
+		var live: Rect2 = b.p1.get_active_hitbox()
+		if live.size.x > 0.1:
+			for e in b.training_overlay.boxes():
+				if str(e["kind"]) == "hit" and (e["rect"] as Rect2).is_equal_approx(live):
+					saw_hit_box = true
+			if saw_hit_box:
+				break
+	check(saw_hit_box, "practice: an active attack shows its hitbox in the overlay")
+	b.reset_training_positions()
+	_step_battle(b, 1.0 / 60.0)
+	b.spawn_projectile(b.p1, GameData.make_projectile_attack("kaito", false))
+	var saw_proj_box := false
+	for e in b.training_overlay.boxes():
+		if str(e["kind"]) == "proj":
+			saw_proj_box = true
+	check(saw_proj_box, "practice: a projectile shows its hitbox in the overlay")
+	b.reset_training_positions()
+	b.set_training_hitboxes(false)
+	check(not b.training_hitboxes and not b.training_overlay.visible and b.training_overlay.boxes().is_empty(), "practice: turning hitboxes off hides the overlay")
+	# --- Input history records buttons and relative directions, dedupes holds and caps.
+	b._clear_all_press()
+	b.set_training_input_history(true)
+	b.training_input_log.clear()
+	b.training_last_dir = "NEUTRAL"
+	b._unhandled_input(_key_event(KEY_F, KEY_F, true))
+	b._unhandled_input(_key_event(KEY_G, KEY_G, true))
+	b._log_training_dir(2)
+	b._log_training_dir(2)
+	b._log_training_dir(3)
+	b._log_training_dir(5)
+	b._log_training_dir(6)
+	var texts: Array = []
+	for e in b.training_input_log:
+		texts.append(str(e["text"]))
+	check(texts == ["LP", "HP", "DOWN", "DOWN-FWD", "FWD"], "practice: input history records buttons and relative directions in order (got %s)" % str(texts))
+	b._clear_all_press()
+	b.set_training_input_history(false)
+	check(not b.training_input_history, "practice: the input history toggle turns the list off")
+	b.set_training_input_history(true)
+	for i in 15:
+		b._push_training_input("LP", "button")
+	check(b.training_input_log.size() == 10 and str(b.training_input_log[9]["text"]) == "LP", "practice: input history keeps only the newest 10 entries (%d)" % b.training_input_log.size())
+	# --- Dummy behavior: BLOCK LOW crouch-blocks lows and mids, but loses to overheads.
+	b.set_training_dummy_mode("block_low")
+	check(b.training_dummy == "block_low" and str(b.bout_label) == "TRAINING  ·  DUMMY: BLOCK LOW" and str(b.hud.bout_label) == "TRAINING  ·  DUMMY: BLOCK LOW" and b.ai == null, "practice: BLOCK LOW updates the dummy and the labels")
+	b.reset_training_positions()
+	b.p1.reset_round(560.0, 1)
+	b.p2.reset_round(630.0, -1)
+	b.p1.facing = 1
+	b.p2.facing = -1
+	b._clear_all_press()
+	_step_battle(b, 1.0 / 60.0)
+	var hp_low0: float = b.p2.health
+	b.p1.start_attack("clk")
+	var saw_crouch_block := false
+	for i in 45:
+		b._process(1.0 / 60.0)
+		if b.p2.state == "block_crouch":
+			saw_crouch_block = true
+	check(saw_crouch_block and absf(float(b.p2.health) - hp_low0) < 0.01 and int(b.combo_hits[0]) == 0, "practice: BLOCK LOW crouch-blocks the low kick with no damage (state=%s hp=%.1f)" % [str(b.p2.state), float(b.p2.health)])
+	b.reset_training_positions()
+	b.p1.reset_round(560.0, 1)
+	b.p2.reset_round(630.0, -1)
+	b.p1.facing = 1
+	b.p2.facing = -1
+	b._clear_all_press()
+	_step_battle(b, 1.0 / 60.0)
+	b.p1.state = "jump"
+	b.p1.grounded = false
+	b.p1.air_height = 110.0
+	b.p1.vy = 30.0
+	b.p1.vx = 0.0
+	b.p1.air_attack_used = false
+	b.p1.sync_transform()
+	check(b.p1.start_attack("alp"), "practice: air jab starts for the overhead check")
+	var hp_ov0: float = b.p2.health
+	var overhead_hit := false
+	for i in 30:
+		b._process(1.0 / 60.0)
+		if float(b.p2.health) < hp_ov0 - 0.5:
+			overhead_hit = true
+			break
+	check(overhead_hit and int(b.combo_hits[0]) >= 1, "practice: BLOCK LOW loses to an overhead jump attack (hp=%.1f)" % float(b.p2.health))
+	# --- Dummy behavior: BLOCK HIGH standing-blocks mids and overheads, but loses to lows.
+	b.set_training_dummy_mode("block_high")
+	check(b.training_dummy == "block_high" and str(b.bout_label) == "TRAINING  ·  DUMMY: BLOCK HIGH", "practice: BLOCK HIGH updates the dummy and the label")
+	b.reset_training_positions()
+	b.p1.reset_round(560.0, 1)
+	b.p2.reset_round(630.0, -1)
+	b.p1.facing = 1
+	b.p2.facing = -1
+	b._clear_all_press()
+	_step_battle(b, 1.0 / 60.0)
+	var hp_mid0: float = b.p2.health
+	b.p1.start_attack("hp")
+	var saw_stand_block := false
+	for i in 45:
+		b._process(1.0 / 60.0)
+		if b.p2.state == "block":
+			saw_stand_block = true
+	check(saw_stand_block and absf(float(b.p2.health) - hp_mid0) < 0.01, "practice: BLOCK HIGH standing-blocks a mid attack with no damage (state=%s hp=%.1f)" % [str(b.p2.state), float(b.p2.health)])
+	# An overhead jump attack is blocked by the standing blocker too.
+	b.reset_training_positions()
+	b.p1.reset_round(560.0, 1)
+	b.p2.reset_round(630.0, -1)
+	b.p1.facing = 1
+	b.p2.facing = -1
+	b._clear_all_press()
+	_step_battle(b, 1.0 / 60.0)
+	b.p1.state = "jump"
+	b.p1.grounded = false
+	b.p1.air_height = 110.0
+	b.p1.vy = 30.0
+	b.p1.vx = 0.0
+	b.p1.air_attack_used = false
+	b.p1.sync_transform()
+	b.p1.start_attack("alp")
+	var hp_ovh0: float = b.p2.health
+	var saw_high_block := false
+	for i in 30:
+		b._process(1.0 / 60.0)
+		if b.p2.state == "block":
+			saw_high_block = true
+	check(saw_high_block and absf(float(b.p2.health) - hp_ovh0) < 0.01, "practice: BLOCK HIGH standing-blocks an overhead jump attack with no damage (state=%s hp=%.1f)" % [str(b.p2.state), float(b.p2.health)])
+	b.reset_training_positions()
+	b.p1.reset_round(560.0, 1)
+	b.p2.reset_round(630.0, -1)
+	b.p1.facing = 1
+	b.p2.facing = -1
+	b._clear_all_press()
+	_step_battle(b, 1.0 / 60.0)
+	var hp_low2: float = b.p2.health
+	b.p1.start_attack("clk")
+	var low_hit := false
+	for i in 45:
+		b._process(1.0 / 60.0)
+		if float(b.p2.health) < hp_low2 - 0.5:
+			low_hit = true
+			break
+	check(low_hit and int(b.combo_hits[0]) >= 1, "practice: BLOCK HIGH loses to a low attack (hp=%.1f)" % float(b.p2.health))
+	# BLOCK HIGH also blocks a projectile, taking only chip damage (and the dummy heals on block).
+	b.reset_training_positions()
+	b.p1.reset_round(450.0, 1)
+	b.p2.reset_round(800.0, -1)
+	b.p1.facing = 1
+	b.p2.facing = -1
+	b._clear_all_press()
+	b.p1.meter = 0.0
+	_step_battle(b, 1.0 / 60.0)
+	var hp_proj0: float = b.p2.health
+	b.spawn_projectile(b.p1, GameData.make_projectile_attack("kaito", false))
+	var saw_proj_block := false
+	for i in 90:
+		b._process(1.0 / 60.0)
+		if b.p2.state == "block":
+			saw_proj_block = true
+		if b.projectiles.is_empty():
+			break
+	check(saw_proj_block and int(b.combo_hits[0]) == 0 and float(b.p2.health) > hp_proj0 - 2.5, "practice: BLOCK HIGH blocks the fireball for chip damage only (state=%s hp=%.2f)" % [str(b.p2.state), float(b.p2.health)])
+	# --- LIGHT CPU: an active low-skill AI that fights back, without KOs on either side.
+	b.reset_training_positions()
+	b.p2.meter = GameData.METER_MAX
+	b.set_training_dummy_mode("cpu")
+	check(b.training_dummy == "cpu" and b.ai != null and str(b.bout_label) == "TRAINING  ·  DUMMY: LIGHT CPU", "practice: LIGHT CPU adds a CPU brain to the training dummy")
+	check(absf(float(b.p2.meter)) < 0.01 and not b.p2.has_aura(), "practice: entering LIGHT CPU clears the dummy's meter and aura")
+	b.p1.reset_round(560.0, 1)
+	b.p2.reset_round(640.0, -1)
+	b._clear_all_press()
+	b.p1.meter = 0.0
+	var saw_cpu_action := false
+	var p1_damaged := false
+	var p1_hp0: float = b.p1.health
+	for i in 300:
+		b._process(1.0 / 60.0)
+		if b.p2.state in ["attack", "dp", "super"]:
+			saw_cpu_action = true
+		if float(b.p1.health) < p1_hp0 - 0.5:
+			p1_damaged = true
+		if saw_cpu_action and p1_damaged:
+			break
+	check(saw_cpu_action, "practice: the LIGHT CPU dummy attacks on its own (state=%s)" % str(b.p2.state))
+	check(p1_damaged, "practice: the LIGHT CPU dummy can hit the player (p1 hp=%.1f)" % float(b.p1.health))
+	# A clean hit on a low-health player stops at 1 HP instead of a K.O.
+	b.reset_training_positions()
+	b.p1.reset_round(560.0, 1)
+	b.p2.reset_round(640.0, -1)
+	b._clear_all_press()
+	b.p2.meter = 0.0
+	b.p1.health = 2.0
+	var ko_atk := {"dmg": 17.0, "chip": 0.0, "hitstun": 0.5, "blockstun": 0.2, "push_hit": 100.0, "push_block": 60.0, "hit_level": "mid", "sfx": "hit_h", "heavy": true}
+	b._apply_hit(b.p2, b.p1, ko_atk, float(b.p2.x), null, Vector2(600.0, 420.0))
+	check(absf(float(b.p1.health) - 1.0) < 0.01 and not b.p1.ko and b.phase == "fight", "practice: a clean CPU hit stops at 1 HP and never KOs the player (hp=%.2f state=%s)" % [float(b.p1.health), str(b.p1.state)])
+	b.p1.health = 2.0
+	var floor_kept := true
+	for i in 300:
+		b._process(1.0 / 60.0)
+		if float(b.p1.health) < 0.999 or b.p1.ko or b.phase != "fight":
+			floor_kept = false
+			break
+	check(floor_kept, "practice: the LIGHT CPU cannot KO the player or end training (hp=%.2f state=%s phase=%s)" % [float(b.p1.health), str(b.p1.state), str(b.phase)])
+	b.reset_training_positions()
+	b.set_training_dummy_mode("stand")
+	check(b.training_dummy == "stand" and b.ai == null and str(b.bout_label) == "TRAINING  ·  DUMMY: STAND", "practice: switching back to STAND removes the CPU brain")
+	_step_battle(b, 0.6)
+	check(b.p2.state == "idle" and absf(float(b.p2.x) - (GameData.VIEW_W * 0.5 + GameData.START_X_OFFSET)) < 0.5, "practice: the STAND dummy stays idle on its mark (state=%s x=%.1f)" % [str(b.p2.state), float(b.p2.x)])
+	# --- Reset positions: R key and gamepad Back restore both fighters and clear readouts.
+	b.reset_training_positions()
+	b.p1.reset_round(320.0, 1)
+	b.p2.reset_round(980.0, -1)
+	b.p1.health = 40.0
+	b.p2.health = 55.0
+	b.p2.meter = 60.0
+	b.combo_hits[0] = 2
+	b.combo_dmg[0] = 12.0
+	b.training_last_hits = 2
+	b.training_last_dmg = 12.0
+	b._push_training_input("LP", "button")
+	b.spawn_projectile(b.p1, GameData.make_projectile_attack("kaito", false))
+	check(b.projectiles.size() == 1, "practice: a projectile is on screen before the reset")
+	var p1_meter_before: float = b.p1.meter
+	var wins_before: Array = b.round_wins.duplicate()
+	b._unhandled_input(_key_event(KEY_R, KEY_R, true))
+	check(absf(float(b.p1.x) - (GameData.VIEW_W * 0.5 - GameData.START_X_OFFSET)) < 0.01 and absf(float(b.p2.x) - (GameData.VIEW_W * 0.5 + GameData.START_X_OFFSET)) < 0.01, "practice: R puts both fighters back on their start marks (p1=%.1f p2=%.1f)" % [float(b.p1.x), float(b.p2.x)])
+	check(absf(float(b.p1.health) - float(b.p1.max_health)) < 0.01 and absf(float(b.p2.health) - float(b.p2.max_health)) < 0.01, "practice: R restores both health bars")
+	check(b.projectiles.is_empty() and int(b.combo_hits[0]) == 0 and absf(float(b.training_last_dmg)) < 0.01 and b.training_input_log.is_empty() and absf(float(b.p2.meter)) < 0.01, "practice: R clears projectiles, the live combo, the last combo readout, the input history and the dummy's meter")
+	check(absf(float(b.p1.meter) - p1_meter_before) < 0.01 and b.round_wins == wins_before and b.phase == "fight", "practice: R keeps the player's meter, the score and the fight running")
+	check(int(b.training_best_hits) == 3 and absf(float(b.training_best_dmg) - 21.0) < 0.01, "practice: R keeps the best combo record (%d hits, %.1f)" % [int(b.training_best_hits), float(b.training_best_dmg)])
+	b.p1.reset_round(320.0, 1)
+	b.p2.reset_round(980.0, -1)
+	b.p1_pad = 0
+	b._unhandled_input(_joy_button(JOY_BUTTON_BACK, true))
+	check(absf(float(b.p1.x) - (GameData.VIEW_W * 0.5 - GameData.START_X_OFFSET)) < 0.01 and absf(float(b.p2.x) - (GameData.VIEW_W * 0.5 + GameData.START_X_OFFSET)) < 0.01, "practice: gamepad Back also resets positions")
+	b.p1_pad = -1
+	# --- The shared CONTROLS page draws in training too (it lists the practice keys).
+	b._open_pause()
+	b.overlay_delay = 0.0
+	b._do_menu_action("controls")
+	check(b.overlay_mode == "controls" and bool(b.is_paused()), "practice: CONTROLS opens from the training pause menu")
+	var cdraws := [0]
+	b.hud.draw.connect(func() -> void: cdraws[0] += 1)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(cdraws[0] >= 1, "practice: the CONTROLS page draws with the training keys strip (draws=%d)" % cdraws[0])
+	b._controls_back()
+	check(b.overlay_mode == "pause" and bool(b.is_paused()), "practice: back from CONTROLS returns to the training pause menu")
+	b.overlay_delay = 0.0
+	b._unhandled_input(_key_event(KEY_ESCAPE, KEY_ESCAPE, true))
+	check(b.overlay_mode == "" and not bool(b.is_paused()), "practice: closing the pause menu after CONTROLS resumes training")
+	# --- Pause menu -> TRAINING OPTIONS page drives the same settings.
+	b.reset_training_positions()
+	b._open_pause()
+	b.overlay_delay = 0.0
+	check(b.menu_options_ids == ["resume", "training_options", "controls", "quit"], "practice: the training pause menu adds TRAINING OPTIONS (ids %s)" % str(b.menu_options_ids))
+	check(b.hud.get_option_rects().size() == 4, "practice: the training pause menu has four clickable rows")
+	b._unhandled_input(_key_event(KEY_S, KEY_S, true))
+	check(b.menu_index == 1, "practice: S selects TRAINING OPTIONS in the pause menu")
+	b._unhandled_input(_key_event(KEY_ENTER, KEY_ENTER, true))
+	check(b.overlay_mode == "training_opts" and bool(b.is_paused()) and b.hud.overlay_mode == "training_opts", "practice: confirming TRAINING OPTIONS opens the options page and stays paused")
+	check(b.menu_options_ids == ["dummy", "hitboxes", "inputs", "reset", "back"] and b.hud.get_option_rects().size() == 5, "practice: the options page lists five rows")
+	b.overlay_delay = 0.0
+	b._unhandled_input(_key_event(KEY_D, KEY_D, true))
+	check(b.training_dummy == "block_low" and b.hud.menu_index == 0, "practice: D (right) cycles the dummy from STAND to BLOCK LOW (got %s)" % b.training_dummy)
+	b._unhandled_input(_key_event(KEY_A, KEY_A, true))
+	check(b.training_dummy == "stand", "practice: A (left) cycles the dummy back to STAND (got %s)" % b.training_dummy)
+	b._unhandled_input(_key_event(KEY_A, KEY_A, true))
+	check(b.training_dummy == "cpu" and b.ai != null, "practice: left from STAND wraps to LIGHT CPU (got %s)" % b.training_dummy)
+	b._unhandled_input(_key_event(KEY_S, KEY_S, true))
+	check(b.menu_index == 1, "practice: S moves to HITBOXES")
+	var hb_before: bool = b.training_hitboxes
+	b._unhandled_input(_key_event(KEY_ENTER, KEY_ENTER, true))
+	check(b.training_hitboxes != hb_before and b.training_overlay.visible == b.training_hitboxes, "practice: Enter toggles HITBOXES and the overlay follows")
+	b._unhandled_input(_key_event(KEY_S, KEY_S, true))
+	var ih_before: bool = b.training_input_history
+	b._unhandled_input(_key_event(KEY_SPACE, KEY_SPACE, true))
+	check(b.training_input_history != ih_before, "practice: Space toggles INPUT HISTORY")
+	b._unhandled_input(_key_event(KEY_S, KEY_S, true))
+	b.p1.x = 320.0
+	b._unhandled_input(_key_event(KEY_D, KEY_D, true))
+	b._unhandled_input(_key_event(KEY_A, KEY_A, true))
+	check(b.menu_index == 3 and absf(float(b.p1.x) - 320.0) < 0.01, "practice: left/right on the RESET POSITIONS row does nothing (index=%d x=%.1f)" % [b.menu_index, float(b.p1.x)])
+	var row_rects: Array = b.hud.get_option_rects()
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = (row_rects[3] as Rect2).get_center()
+	b._unhandled_input(click)
+	check(absf(float(b.p1.x) - (GameData.VIEW_W * 0.5 - GameData.START_X_OFFSET)) < 0.01, "practice: clicking RESET POSITIONS in the options page resets the fighters")
+	# Gamepad: D-pad moves and adjusts rows, A confirms, B goes back.
+	b._unhandled_input(_joy_button(JOY_BUTTON_DPAD_UP, true))
+	b._unhandled_input(_joy_button(JOY_BUTTON_DPAD_UP, true))
+	b._unhandled_input(_joy_button(JOY_BUTTON_DPAD_UP, true))
+	check(b.menu_index == 0, "practice: gamepad D-pad up moves the options cursor to the dummy row (index=%d)" % b.menu_index)
+	b._unhandled_input(_joy_button(JOY_BUTTON_DPAD_RIGHT, true))
+	check(b.training_dummy == "stand" and b.ai == null, "practice: gamepad D-pad right cycles LIGHT CPU back to STAND (got %s)" % b.training_dummy)
+	b._unhandled_input(_joy_button(JOY_BUTTON_DPAD_DOWN, true))
+	var hb_pad0: bool = b.training_hitboxes
+	b._unhandled_input(_joy_button(JOY_BUTTON_A, true))
+	check(b.training_hitboxes != hb_pad0, "practice: gamepad A toggles the HITBOXES row")
+	b._unhandled_input(_joy_button(JOY_BUTTON_B, true))
+	check(b.overlay_mode == "pause" and bool(b.is_paused()), "practice: gamepad B returns from the options page to the pause menu")
+	b.overlay_delay = 0.0
+	b._unhandled_input(_key_event(KEY_S, KEY_S, true))
+	b._unhandled_input(_key_event(KEY_ENTER, KEY_ENTER, true))
+	check(b.overlay_mode == "training_opts" and bool(b.is_paused()), "practice: the options page opens again from pause")
+	b.overlay_delay = 0.0
+	# Hovering a row selects it and redraws the paused HUD; right-click cancels the page.
+	var hov := InputEventMouseMotion.new()
+	hov.position = (row_rects[1] as Rect2).get_center()
+	b._unhandled_input(hov)
+	check(b.menu_index == 1 and b.hud.menu_index == 1, "practice: hovering a row on the options page moves the selection (b=%d hud=%d)" % [b.menu_index, b.hud.menu_index])
+	var hover_draws: int = cdraws[0]
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(cdraws[0] > hover_draws, "practice: hover redraws the paused options page (draws %d -> %d)" % [hover_draws, cdraws[0]])
+	b._unhandled_input(_mouse_button(MOUSE_BUTTON_RIGHT, true))
+	check(b.overlay_mode == "pause" and bool(b.is_paused()), "practice: right-click cancels the options page back to pause")
+	b.overlay_delay = 0.0
+	b._unhandled_input(_key_event(KEY_S, KEY_S, true))
+	b._unhandled_input(_key_event(KEY_ENTER, KEY_ENTER, true))
+	b.overlay_delay = 0.0
+	b._unhandled_input(_key_event(KEY_ESCAPE, KEY_ESCAPE, true))
+	check(b.overlay_mode == "pause" and bool(b.is_paused()), "practice: ESC on the options page returns to the pause menu")
+	b.overlay_delay = 0.0
+	# Clicking the BACK row from the options page also returns to pause.
+	b._unhandled_input(_key_event(KEY_S, KEY_S, true))
+	b._unhandled_input(_key_event(KEY_ENTER, KEY_ENTER, true))
+	b.overlay_delay = 0.0
+	var rects_back: Array = b.hud.get_option_rects()
+	var click_back := InputEventMouseButton.new()
+	click_back.button_index = MOUSE_BUTTON_LEFT
+	click_back.pressed = true
+	click_back.position = (rects_back[4] as Rect2).get_center()
+	b._unhandled_input(click_back)
+	check(b.overlay_mode == "pause" and bool(b.is_paused()), "practice: clicking BACK on the options page returns to the pause menu")
+	b.overlay_delay = 0.0
+	b._unhandled_input(_key_event(KEY_ESCAPE, KEY_ESCAPE, true))
+	check(b.overlay_mode == "" and not bool(b.is_paused()) and b.hud.overlay_mode == "", "practice: ESC from the pause menu resumes training")
+	# --- Keyboard hotkeys while the fight runs.
+	b._unhandled_input(_key_event(KEY_1, KEY_1, true))
+	check(b.training_dummy == "stand" and b.ai == null, "practice: key 1 selects STAND")
+	b._unhandled_input(_key_event(KEY_2, KEY_2, true))
+	check(b.training_dummy == "block_low", "practice: key 2 selects BLOCK LOW")
+	b._unhandled_input(_key_event(KEY_3, KEY_3, true))
+	check(b.training_dummy == "block_high", "practice: key 3 selects BLOCK HIGH")
+	b._unhandled_input(_key_event(KEY_4, KEY_4, true))
+	check(b.training_dummy == "cpu" and b.ai != null, "practice: key 4 selects LIGHT CPU")
+	var hb_hot0: bool = b.training_hitboxes
+	b._unhandled_input(_key_event(KEY_5, KEY_5, true))
+	check(b.training_hitboxes != hb_hot0 and b.training_overlay.visible == b.training_hitboxes, "practice: key 5 toggles hitboxes")
+	var ih_hot0: bool = b.training_input_history
+	b._unhandled_input(_key_event(KEY_6, KEY_6, true))
+	check(b.training_input_history != ih_hot0, "practice: key 6 toggles input history")
+	_free_battle(b)
+	# Hotkeys do nothing outside training.
+	var v = _battle("versus", "kaito", "reina", 0)
+	_disable_cpu(v)
+	_step_battle(v, 1.05)
+	v.p1.x = 320.0
+	v._unhandled_input(_key_event(KEY_R, KEY_R, true))
+	v._unhandled_input(_key_event(KEY_2, KEY_2, true))
+	check(absf(float(v.p1.x) - 320.0) < 0.01 and v.mode == "versus" and v.overlay_mode == "", "practice: the training hotkeys do nothing in a versus fight")
+	_free_battle(v)
 
 
 func _test_press_buffer_chain() -> void:

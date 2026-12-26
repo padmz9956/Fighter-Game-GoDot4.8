@@ -569,7 +569,7 @@ func _draw_header() -> void:
 		right_txt = "VERSUS  ·  LOCAL 2 PLAYERS"
 	elif mode == "training":
 		left_txt = "NEON RIVALS  ·  TRAINING MODE"
-		right_txt = "TRAINING  ·  PASSIVE DUMMY"
+		right_txt = "TRAINING  ·  PRACTICE ROOM"
 	UIKit.text(self, GameData.FONT_UI, Vector2(86.0, 33.0), left_txt, 14, Color(GameData.COL_GOLD, 0.95), 4, GameData.COL_INK)
 	UIKit.text_r(self, GameData.FONT_UI, 1234.0, 33.0, right_txt, 14, Color(GameData.COL_CREAM, 0.8), 4, GameData.COL_INK)
 	# Title.

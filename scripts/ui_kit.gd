@@ -281,6 +281,9 @@ static func draw_controls_overlay(ci: CanvasItem, active_chars: Array = [], foot
 		if active_chars.size() == 1:
 			var note := "Also available from the pause menu. Practice the motion slowly: DOWN, DOWN-FORWARD, FORWARD, then ATTACK."
 			wrap_text(ci, GameData.FONT_UI, Vector2(rx + 20, my + 140.0), note, 13, GameData.COL_MUTED, rw - 40.0)
+	# Training practice room keys, in one strip under the cards and the moves panel.
+	round_rect(ci, Rect2(lx, py + 574, pw - 56, 30), Color(0.16, 0.12, 0.08, 0.55), 6, Color(GameData.COL_GOLD, 0.45), 1.5)
+	text_c(ci, GameData.FONT_UI, 640.0, py + 594, "TRAINING:  1-4 DUMMY MODE  ·  5 HITBOXES  ·  6 INPUT HISTORY  ·  R RESET  ·  ESC > TRAINING OPTIONS", 12, Color(GameData.COL_CREAM, 0.92))
 	text_c(ci, GameData.FONT_UI, 640.0, py + ph - 22.0, footer, 13, GameData.COL_GOLD)
 
 

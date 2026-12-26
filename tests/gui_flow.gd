@@ -91,6 +91,7 @@ func _run() -> void:
 	await _shot("training_pause.png")
 	await _tap(KEY_S)
 	await _tap(KEY_S)
+	await _tap(KEY_S)
 	await _tap(KEY_F)
 	var m_guard := 0
 	while m_guard < 60:

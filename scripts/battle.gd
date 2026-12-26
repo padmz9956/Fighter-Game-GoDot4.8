@@ -9,6 +9,23 @@ const P1_ACTIONS := {"lp": KEY_F, "hp": KEY_G, "lk": KEY_C, "hk": KEY_V, "super"
 const ATTACK_KEYS := ["lp", "hp", "lk", "hk"]
 const P2_ACTIONS := {"lp": KEY_J, "hp": KEY_K, "lk": KEY_N, "hk": KEY_M, "super": KEY_L, "jump": KEY_UP}
 const PAD_ACTIONS := {JOY_BUTTON_A: "lp", JOY_BUTTON_B: "hp", JOY_BUTTON_X: "lk", JOY_BUTTON_Y: "hk", JOY_BUTTON_RIGHT_SHOULDER: "super"}
+const TRAINING_DUMMY_OPTIONS := [
+	{"id": "stand", "label": "STAND"},
+	{"id": "block_low", "label": "BLOCK LOW"},
+	{"id": "block_high", "label": "BLOCK HIGH"},
+	{"id": "cpu", "label": "LIGHT CPU"},
+]
+const TRAINING_OPTION_ROWS := [
+	{"id": "dummy", "label": "DUMMY BEHAVIOR"},
+	{"id": "hitboxes", "label": "HITBOXES"},
+	{"id": "inputs", "label": "INPUT HISTORY"},
+	{"id": "reset", "label": "RESET POSITIONS"},
+	{"id": "back", "label": "BACK"},
+]
+const TRAINING_CPU_SKILL := 0.34
+const TRAINING_CPU_SEED := 101
+const TRAINING_INPUT_LOG_MAX := 10
+const TRAINING_DIR_TOKENS := {1: "DOWN-BACK", 2: "DOWN", 3: "DOWN-FWD", 4: "BACK", 5: "NEUTRAL", 6: "FWD", 7: "UP-BACK", 8: "UP", 9: "UP-FWD"}
 
 var world: Node2D
 var stage: Stage
@@ -67,6 +84,19 @@ var controls_from: String = "pause"
 var match_overlay_args: Dictionary = {}
 var leaving: bool = false
 
+# Training practice room state. The dummy behavior, box overlay and input history live
+# here; the HUD and TrainingOverlay read them directly while the battle runs.
+var training_dummy: String = "stand"
+var training_hitboxes: bool = false
+var training_input_history: bool = true
+var training_last_hits: int = 0
+var training_last_dmg: float = 0.0
+var training_best_hits: int = 0
+var training_best_dmg: float = 0.0
+var training_input_log: Array = []
+var training_last_dir: String = "NEUTRAL"
+var training_overlay: TrainingOverlay = null
+
 var rng := RandomNumberGenerator.new()
 
 
@@ -81,7 +111,7 @@ func _ready() -> void:
 	if p2_is_cpu:
 		bout_label = GameState.current_bout_label()
 	elif mode == "training":
-		bout_label = "TRAINING  ·  PASSIVE DUMMY"
+		bout_label = _training_bout_label()
 	else:
 		bout_label = "VERSUS  ·  LOCAL 2P"
 	_refresh_pads()
@@ -114,6 +144,14 @@ func _ready() -> void:
 	fx_layer.z_as_relative = false
 	world.add_child(fx_layer)
 
+	training_overlay = TrainingOverlay.new()
+	training_overlay.name = "TrainingOverlay"
+	training_overlay.z_index = 11
+	training_overlay.z_as_relative = false
+	training_overlay.battle = self
+	training_overlay.visible = false
+	world.add_child(training_overlay)
+
 	var layer := CanvasLayer.new()
 	layer.name = "HudLayer"
 	layer.layer = 20
@@ -145,6 +183,13 @@ func _start_match() -> void:
 	overlay_mode = ""
 	menu_options_ids = []
 	match_overlay_args = {}
+	if mode == "training":
+		training_last_hits = 0
+		training_last_dmg = 0.0
+		training_best_hits = 0
+		training_best_dmg = 0.0
+		training_input_log.clear()
+		training_last_dir = "NEUTRAL"
 	_clear_all_press()
 	p1.reset_match(GameData.VIEW_W * 0.5 - GameData.START_X_OFFSET, 1)
 	p2.reset_match(GameData.VIEW_W * 0.5 + GameData.START_X_OFFSET, -1)
@@ -194,7 +239,7 @@ func _start_round(n: int) -> void:
 		ai.reset_round()
 	_clear_all_press()
 	if mode == "training":
-		hud.show_announce("TRAINING", "PASSIVE DUMMY  ·  PRACTICE SPECIALS AND COMBOS", GameData.COL_GOLD, 0.95, "round", Color("ff8a1f"))
+		hud.show_announce("TRAINING", "DUMMY: %s  ·  PRACTICE SPECIALS AND COMBOS" % training_dummy_label(), GameData.COL_GOLD, 0.95, "round", Color("ff8a1f"))
 	else:
 		hud.show_announce("ROUND %d" % n, _round_sub(), GameData.COL_GOLD, 0.82, "round", Color("ff8a1f"))
 	AudioDirector.sfx("round_start", 1.0, -2.0)
@@ -234,9 +279,11 @@ func _tick_fight(dt: float, real_dt: float) -> void:
 	if p2_is_cpu and ai != null:
 		in2 = ai.update(dt)
 	elif training_mode:
-		in2 = {}
+		in2 = _training_dummy_input(dt)
 	else:
 		in2 = _human_input(1)
+	if training_mode:
+		_log_training_dir(p1._rel_dir(in1))
 
 	var prev_state1: String = p1.state
 	var prev_state2: String = p2.state
@@ -264,13 +311,185 @@ func _tick_fight(dt: float, real_dt: float) -> void:
 
 func _training_upkeep(dt: float) -> void:
 	# Training never ends: the timer stays at 99, the player recovers and builds meter,
-	# and the passive dummy heals while it is not stunned so combos are easy to repeat.
+	# and the dummy heals while it is not stunned so combos are easy to repeat.
 	timer_left = float(GameData.ROUND_TIME)
 	last_timer_sec = GameData.ROUND_TIME
 	p1.health = minf(p1.max_health, float(p1.health) + 45.0 * dt)
 	p1.meter = minf(GameData.METER_MAX, float(p1.meter) + 26.0 * dt)
 	if p2.state in ["idle", "land", "crouch", "block", "block_crouch"] and p2.health < p2.max_health:
 		p2.health = minf(p2.max_health, float(p2.health) + 38.0 * dt)
+
+
+# ----------------------------------------------------------------------------
+# Training practice room
+# ----------------------------------------------------------------------------
+func training_dummy_index() -> int:
+	for i in TRAINING_DUMMY_OPTIONS.size():
+		if str(TRAINING_DUMMY_OPTIONS[i]["id"]) == training_dummy:
+			return i
+	return 0
+
+
+func training_dummy_label() -> String:
+	return str(TRAINING_DUMMY_OPTIONS[training_dummy_index()]["label"])
+
+
+func _training_bout_label() -> String:
+	return "TRAINING  ·  DUMMY: %s" % training_dummy_label()
+
+
+func set_training_dummy_mode(id: String) -> void:
+	if mode != "training":
+		return
+	var valid := false
+	for opt in TRAINING_DUMMY_OPTIONS:
+		if str(opt["id"]) == id:
+			valid = true
+	if not valid or id == training_dummy:
+		if hud != null:
+			hud.queue_redraw()
+		return
+	training_dummy = id
+	if id == "cpu":
+		# Start the fighting dummy with an empty bar so it cannot open with a super.
+		p2.meter = 0.0
+		if ai == null:
+			ai = AIController.new()
+			ai.setup(p2, p1, TRAINING_CPU_SKILL, TRAINING_CPU_SEED)
+		else:
+			ai.reset_round()
+	elif ai != null:
+		ai = null
+	bout_label = _training_bout_label()
+	if hud != null:
+		hud.bout_label = bout_label
+		hud.queue_redraw()
+	if training_overlay != null:
+		training_overlay.refresh()
+
+
+func cycle_training_dummy(dir: int) -> void:
+	if mode != "training":
+		return
+	var n := TRAINING_DUMMY_OPTIONS.size()
+	var next_idx := posmod(training_dummy_index() + dir, n)
+	set_training_dummy_mode(str(TRAINING_DUMMY_OPTIONS[next_idx]["id"]))
+
+
+func _training_dummy_input(dt: float) -> Dictionary:
+	match training_dummy:
+		"cpu":
+			if ai != null:
+				return ai.update(dt)
+		"block_low", "block_high":
+			if not _training_guard_needed(dt):
+				return {}
+			var back := "left" if p2.facing == 1 else "right"
+			var inp := {"left": false, "right": false, "up": false, "down": false}
+			inp[back] = true
+			if training_dummy == "block_low":
+				inp["down"] = true
+			return inp
+	return {}
+
+
+func _training_guard_needed(dt: float) -> bool:
+	# Hold guard only when a hit could land this frame or the next, so a standing blocker
+	# does not walk itself backwards across the stage while the player is idle. The
+	# margins grow with the frame time and the projectile speed so slow frames still block.
+	if p1 == null or p2 == null:
+		return false
+	var step: float = minf(dt, 0.05)
+	if p1.state in ["attack", "dp"] and not p1.attack.is_empty() and not bool(p1.attack_connected) and p1.attack.has("box"):
+		var hb: Rect2 = p2.get_hurtbox()
+		var margin: float = 24.0 + 900.0 * step
+		if hb.size.x > 0.1 and hb.size.y > 0.1 and p1.box_rect_for(p1.attack).grow(margin).intersects(hb):
+			return true
+	for proj in projectiles:
+		if proj == null or not is_instance_valid(proj) or not proj.alive or proj.owner_fighter != p1:
+			continue
+		var ph: Rect2 = proj.get_hitbox()
+		var pmargin: float = maxf(36.0, float(proj.speed) * step + 12.0)
+		if ph.size.x > 0.1 and ph.size.y > 0.1 and ph.grow(pmargin).intersects(p2.get_hurtbox()):
+			return true
+	return false
+
+
+func set_training_hitboxes(on: bool) -> void:
+	training_hitboxes = on
+	if training_overlay != null:
+		training_overlay.refresh()
+	if hud != null:
+		hud.queue_redraw()
+
+
+func toggle_training_hitboxes() -> void:
+	set_training_hitboxes(not training_hitboxes)
+
+
+func set_training_input_history(on: bool) -> void:
+	training_input_history = on
+	if hud != null:
+		hud.queue_redraw()
+
+
+func toggle_training_input_history() -> void:
+	set_training_input_history(not training_input_history)
+
+
+func _push_training_input(text: String, kind: String = "button") -> void:
+	training_input_log.append({"text": text, "kind": kind, "t": elapsed_match})
+	while training_input_log.size() > TRAINING_INPUT_LOG_MAX:
+		training_input_log.pop_front()
+
+
+func _log_training_dir(d: int) -> void:
+	# Record a relative direction change for the input history. NEUTRAL clears the last
+	# direction but is not listed, so repeating a direction after a gap shows up again.
+	var tok := str(TRAINING_DIR_TOKENS.get(d, "NEUTRAL"))
+	if tok == training_last_dir:
+		return
+	training_last_dir = tok
+	if tok == "NEUTRAL":
+		return
+	_push_training_input(tok, "dir")
+
+
+func reset_training_positions() -> void:
+	# Reset positions, health, projectiles and the combo/input readouts. The player's
+	# meter and the best combo record stay; the timer and training rules keep running.
+	if mode != "training" or p1 == null or p2 == null:
+		return
+	_clear_projectiles()
+	p1.reset_round(GameData.VIEW_W * 0.5 - GameData.START_X_OFFSET, 1)
+	p2.reset_round(GameData.VIEW_W * 0.5 + GameData.START_X_OFFSET, -1)
+	p2.meter = 0.0
+	hitstop = 0.0
+	shake = 0.0
+	world.position = Vector2.ZERO
+	if super_freeze > 0.0 or (hud != null and hud.super_cine_active):
+		super_freeze = 0.0
+		if hud != null:
+			hud.super_cine_active = false
+		if fx_layer != null:
+			fx_layer.process_mode = Node.PROCESS_MODE_INHERIT
+	for i in 2:
+		combo_hits[i] = 0
+		combo_dmg[i] = 0.0
+		combo_timer[i] = 0.0
+		if hud != null:
+			hud.set_combo(i, 0, 0.0)
+	training_last_hits = 0
+	training_last_dmg = 0.0
+	training_input_log.clear()
+	training_last_dir = "NEUTRAL"
+	_clear_all_press()
+	if ai != null:
+		ai.reset_round()
+	if hud != null:
+		hud.reset_for_round()
+	if training_overlay != null:
+		training_overlay.queue_redraw()
 
 
 func _end_round(winner_idx: int, reason: String) -> void:
@@ -598,12 +817,51 @@ func _unhandled_input(event: InputEvent) -> void:
 			_open_pause()
 			get_viewport().set_input_as_handled()
 		return
+	if mode == "training" and super_freeze <= 0.0 and phase in ["fight", "intro"]:
+		if event is InputEventKey and event.pressed:
+			var picked := -1
+			if _key_is(event, KEY_1):
+				picked = 0
+			elif _key_is(event, KEY_2):
+				picked = 1
+			elif _key_is(event, KEY_3):
+				picked = 2
+			elif _key_is(event, KEY_4):
+				picked = 3
+			if picked >= 0:
+				set_training_dummy_mode(str(TRAINING_DUMMY_OPTIONS[picked]["id"]))
+				AudioDirector.sfx("ui_move", 1.0, -5.0)
+				get_viewport().set_input_as_handled()
+				return
+			if _key_is(event, KEY_5):
+				toggle_training_hitboxes()
+				AudioDirector.sfx("ui_move", 1.0, -5.0)
+				get_viewport().set_input_as_handled()
+				return
+			if _key_is(event, KEY_6):
+				toggle_training_input_history()
+				AudioDirector.sfx("ui_move", 1.0, -5.0)
+				get_viewport().set_input_as_handled()
+				return
+			if _key_is(event, KEY_R) and phase == "fight":
+				reset_training_positions()
+				AudioDirector.sfx("ui_confirm", 1.0, -5.0)
+				get_viewport().set_input_as_handled()
+				return
+		elif event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_BACK and phase == "fight":
+			if p1_pad != -1 and event.device == p1_pad:
+				reset_training_positions()
+				AudioDirector.sfx("ui_confirm", 1.0, -5.0)
+				get_viewport().set_input_as_handled()
+				return
 	if phase != "fight" or super_freeze > 0.0:
 		return
 	if event is InputEventKey and event.pressed:
 		for action in P1_ACTIONS.keys():
 			if _key_is(event, int(P1_ACTIONS[action])):
 				_press(0, str(action))
+				if mode == "training" and str(action) in ["lp", "hp", "lk", "hk", "super"]:
+					_push_training_input(str(action).to_upper(), "button")
 				return
 		if not p2_is_cpu:
 			for action2 in P2_ACTIONS.keys():
@@ -619,6 +877,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			var act := str(PAD_ACTIONS[btn])
 			if p1_pad != -1 and dev == p1_pad:
 				_press(0, act)
+				if mode == "training" and act in ["lp", "hp", "lk", "hk", "super"]:
+					_push_training_input(act.to_upper(), "button")
 			elif (not p2_is_cpu) and p2_pad != -1 and dev == p2_pad:
 				_press(1, act)
 
@@ -632,8 +892,9 @@ func _open_pause() -> void:
 
 
 func is_paused() -> bool:
-	# Pause menu, and the controls page opened from it, freeze the whole fight.
-	return overlay_mode == "pause" or (overlay_mode == "controls" and controls_from == "pause")
+	# Pause menu, the training options page and the controls page opened from pause
+	# freeze the whole fight.
+	return overlay_mode == "pause" or overlay_mode == "training_opts" or (overlay_mode == "controls" and controls_from == "pause")
 
 
 func _apply_pause_state() -> void:
@@ -650,9 +911,14 @@ func _show_pause_menu() -> void:
 	overlay_mode = "pause"
 	overlay_delay = 0.16
 	menu_index = 0
-	menu_options_ids = ["resume", "controls", "quit"]
-	hud.set_menu_index(0)
-	hud.show_overlay("pause", ["RESUME", "CONTROLS", "QUIT TO MENU"], "", "", "", GameData.COL_GOLD)
+	if mode == "training":
+		menu_options_ids = ["resume", "training_options", "controls", "quit"]
+		hud.set_menu_index(0)
+		hud.show_overlay("pause", ["RESUME", "TRAINING OPTIONS", "CONTROLS", "QUIT TO MENU"], "", "", "", GameData.COL_GOLD)
+	else:
+		menu_options_ids = ["resume", "controls", "quit"]
+		hud.set_menu_index(0)
+		hud.show_overlay("pause", ["RESUME", "CONTROLS", "QUIT TO MENU"], "", "", "", GameData.COL_GOLD)
 	_apply_pause_state()
 
 
@@ -692,6 +958,9 @@ func _overlay_cancel() -> void:
 	if overlay_mode == "pause":
 		AudioDirector.sfx("ui_back", 1.0, -4.0)
 		_close_overlay()
+	elif overlay_mode == "training_opts":
+		AudioDirector.sfx("ui_back", 1.0, -4.0)
+		_show_pause_menu()
 	elif overlay_mode == "controls":
 		_controls_back()
 
@@ -776,9 +1045,14 @@ func _open_match_menu() -> void:
 
 
 func _do_menu_action(id: String) -> void:
+	if overlay_mode == "training_opts":
+		_training_option_change(id, 0)
+		return
 	match id:
 		"resume":
 			_close_overlay()
+		"training_options":
+			_open_training_options()
 		"controls":
 			controls_from = "pause" if overlay_mode == "pause" else overlay_mode
 			overlay_mode = "controls"
@@ -806,6 +1080,47 @@ func _do_menu_action(id: String) -> void:
 			_go_scene("res://scenes/character_select.tscn")
 		_:
 			_close_overlay()
+
+
+func _open_training_options() -> void:
+	if mode != "training":
+		return
+	overlay_mode = "training_opts"
+	overlay_delay = 0.12
+	menu_index = 0
+	menu_options_ids = []
+	var labels: Array = []
+	for row in TRAINING_OPTION_ROWS:
+		menu_options_ids.append(str(row["id"]))
+		labels.append(str(row["label"]))
+	hud.set_menu_index(0)
+	hud.show_overlay("training_opts", labels, "", "", "", GameData.COL_GOLD)
+	_apply_pause_state()
+
+
+func _adjust_menu(dir: int) -> void:
+	# Left/right only adjusts rows that hold a value; action rows ignore it.
+	var id := str(menu_options_ids[menu_index])
+	if id in ["dummy", "hitboxes", "inputs"]:
+		AudioDirector.sfx("ui_move", 1.0, -3.0)
+		_training_option_change(id, dir)
+
+
+func _training_option_change(id: String, step: int) -> void:
+	# step 0 = confirm (its sound comes from _activate_current); +-1 = left/right adjust.
+	match id:
+		"dummy":
+			cycle_training_dummy(1 if step == 0 else step)
+		"hitboxes":
+			toggle_training_hitboxes()
+		"inputs":
+			toggle_training_input_history()
+		"reset":
+			if step == 0:
+				reset_training_positions()
+		"back":
+			if step == 0:
+				_overlay_cancel()
 
 
 func _go_scene(path: String) -> void:
@@ -842,11 +1157,17 @@ func _overlay_input(event: InputEvent) -> void:
 		return
 	if overlay_delay > 0.0:
 		return
+	# Only the training options page has left/right adjustment on a row.
+	var adjusting: bool = overlay_mode == "training_opts"
 	if event is InputEventKey and event.pressed:
 		if _key_is(event, KEY_UP) or _key_is(event, KEY_W):
 			_move_menu(-1)
 		elif _key_is(event, KEY_DOWN) or _key_is(event, KEY_S):
 			_move_menu(1)
+		elif adjusting and (_key_is(event, KEY_LEFT) or _key_is(event, KEY_A)):
+			_adjust_menu(-1)
+		elif adjusting and (_key_is(event, KEY_RIGHT) or _key_is(event, KEY_D)):
+			_adjust_menu(1)
 		elif _key_is(event, KEY_ENTER) or _key_is(event, KEY_KP_ENTER) or _key_is(event, KEY_SPACE) or _key_is(event, KEY_F) or _key_is(event, KEY_J):
 			_activate_current()
 		elif _key_is(event, KEY_ESCAPE) or _key_is(event, KEY_BACKSPACE):
@@ -857,6 +1178,10 @@ func _overlay_input(event: InputEvent) -> void:
 			_move_menu(-1)
 		elif btn == JOY_BUTTON_DPAD_DOWN:
 			_move_menu(1)
+		elif adjusting and btn == JOY_BUTTON_DPAD_LEFT:
+			_adjust_menu(-1)
+		elif adjusting and btn == JOY_BUTTON_DPAD_RIGHT:
+			_adjust_menu(1)
 		elif btn == JOY_BUTTON_A:
 			_activate_current()
 		elif btn == JOY_BUTTON_B or btn == JOY_BUTTON_START:
@@ -979,8 +1304,9 @@ func _apply_hit(attacker, defender, atk: Dictionary, from_x: float, projectile, 
 			copied = true
 		hit_atk["dmg"] = float(hit_atk.get("dmg", 5.0)) * aura_mult
 		hit_atk["chip"] = float(hit_atk.get("chip", 0.0)) * aura_mult
-	if mode == "training" and defender == p2:
-		# The dummy never goes down: leave at least 1 HP so a combo can be repeated.
+	if mode == "training" and defender != null:
+		# Nobody goes down in training: leave at least 1 HP so a combo or a drill can
+		# be repeated, including against the player when the dummy is a light CPU.
 		var cap: float = maxf(0.0, float(defender.health) - 1.0)
 		if float(hit_atk.get("dmg", 0.0)) > cap or float(hit_atk.get("chip", 0.0)) > cap:
 			hit_atk = hit_atk.duplicate(true)
@@ -1038,6 +1364,14 @@ func _apply_hit(attacker, defender, atk: Dictionary, from_x: float, projectile, 
 		combo_dmg[att_idx] = float(res.get("dmg", 0.0))
 	combo_timer[att_idx] = 1.25
 	hud.set_combo(att_idx, int(combo_hits[att_idx]), float(combo_dmg[att_idx]))
+	if mode == "training" and att_idx == 0:
+		# Persistent practice readout: the last combo stays on screen after the dummy
+		# recovers, and the best combo damage is kept until the match is restarted.
+		training_last_hits = int(combo_hits[0])
+		training_last_dmg = float(combo_dmg[0])
+		if training_last_dmg > training_best_dmg + 0.0001:
+			training_best_dmg = training_last_dmg
+			training_best_hits = training_last_hits
 	hud.on_damage(def_idx)
 
 	# Impact FX.
