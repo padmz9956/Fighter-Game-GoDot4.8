@@ -15,6 +15,7 @@ var data: Dictionary = {}
 var battle = null
 var opponent = null
 var aura: AuraFX = null
+var aura_front: AuraFX = null
 var visual: FighterVisual
 
 var facing: int = 1
@@ -66,13 +67,21 @@ func setup(index: int, id: String, alt: bool, battle_ref) -> void:
 	health = max_health
 	height_scale = float(data.get("height_scale", 1.0))
 	z_index = 4
-	# Aura sits behind the visual (first child, z_index -1) and takes its colours from
-	# the character data, so new fighters get the glow without any extra code.
+	# Two aura layers wrap the fighter: a flame crown behind the body (z_index -1)
+	# and thin wisps, sparks and glow in front of it (z_index +1). Colours come from
+	# the character data, so new fighters get both layers without any extra code.
+	var aura_palette: Array = GameData.aura_colors(data)
+	var aura_h: float = float(data.get("hurt_h", 315.0)) * height_scale
+	var aura_w: float = float(data.get("hurt_w", 64.0)) * float(data.get("bulk", 1.0))
+	var aura_seed: int = (index + 1) * 17 + GameData.get_char_index(id) * 31
 	aura = AuraFX.new()
 	aura.name = "Aura"
-	var aura_palette: Array = GameData.aura_colors(data)
-	aura.configure(aura_palette[0], aura_palette[1], float(data.get("hurt_h", 315.0)) * height_scale, float(data.get("hurt_w", 64.0)) * float(data.get("bulk", 1.0)), (index + 1) * 17 + GameData.get_char_index(id) * 31)
+	aura.configure(aura_palette[0], aura_palette[1], aura_h, aura_w, aura_seed, false)
 	add_child(aura)
+	aura_front = AuraFX.new()
+	aura_front.name = "AuraFront"
+	aura_front.configure(aura_palette[0], aura_palette[1], aura_h, aura_w, aura_seed + 7, true)
+	add_child(aura_front)
 	visual = FighterVisual.new()
 	visual.setup(id, alt)
 	visual.auto_advance = false
@@ -177,16 +186,22 @@ func aura_defense_mult() -> float:
 
 
 func set_aura_colors(primary: Color, highlight: Color = Color(0, 0, 0, 0)) -> void:
-	# Runtime colour override; the defaults come from the character data.
+	# Runtime colour override for both aura layers; the defaults come from the character data.
 	if aura != null:
 		aura.set_colors(primary, highlight)
+	if aura_front != null:
+		aura_front.set_colors(primary, highlight)
 
 
 func _sync_aura(delta: float) -> void:
 	if aura == null:
 		return
-	aura.active = has_aura()
+	var on: bool = has_aura()
+	aura.active = on
 	aura.tick(delta)
+	if aura_front != null:
+		aura_front.active = on
+		aura_front.tick(delta)
 
 
 func is_free_state() -> bool:

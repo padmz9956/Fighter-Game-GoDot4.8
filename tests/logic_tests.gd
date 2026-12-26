@@ -1590,6 +1590,11 @@ func _test_full_meter_aura() -> void:
 	_disable_cpu(b)
 	_step_battle(b, 1.05)
 	check(b.phase == "fight", "aura: fight begins")
+	# Two layers: an additive rear flame crown behind the body and a front layer over it.
+	check(b.p1.aura.z_index < b.p1.visual.z_index and b.p1.aura_front.z_index > b.p1.visual.z_index, "aura: rear layer draws behind the fighter and front layer draws over it")
+	var back_mat = b.p1.aura.material
+	var front_mat = b.p1.aura_front.material
+	check(back_mat is CanvasItemMaterial and front_mat is CanvasItemMaterial and back_mat.blend_mode == CanvasItemMaterial.BLEND_MODE_ADD and front_mat.blend_mode == CanvasItemMaterial.BLEND_MODE_ADD, "aura: both layers use additive blending so the stage shows through")
 	# Aura colours are data-driven: per-character keys with effect-colour fallback.
 	var kc: Array = GameData.aura_colors(GameData.get_char("kaito"))
 	var vc: Array = GameData.aura_colors(GameData.get_char("volt"))
@@ -1609,6 +1614,7 @@ func _test_full_meter_aura() -> void:
 	_step_battle(b, 0.3)
 	check(not b.p1.has_aura() and not b.p2.has_aura(), "aura: no aura with an empty meter")
 	check(not b.p1.aura.visible and not b.p2.aura.visible, "aura: the glow is hidden with an empty meter")
+	check(not b.p1.aura_front.visible and not b.p2.aura_front.visible, "aura: the front layer is hidden too with an empty meter")
 	check(is_equal_approx(b.p1.aura_attack_mult(), 1.0) and is_equal_approx(b.p1.aura_defense_mult(), 1.0), "aura: no boost with an empty meter")
 	var hp0: float = b.p2.health
 	b._press(0, "lp")
@@ -1626,6 +1632,7 @@ func _test_full_meter_aura() -> void:
 	_step_battle(b, 0.35)
 	check(b.p1.has_aura() and not b.p2.has_aura(), "aura: a full meter turns the aura on (p1=%s p2=%s)" % [str(b.p1.has_aura()), str(b.p2.has_aura())])
 	check(b.p1.aura.visible and b.p1.aura.intensity > 0.99, "aura: the glow fades in when the meter is full (intensity %.2f)" % b.p1.aura.intensity)
+	check(b.p1.aura_front.visible and b.p1.aura_front.intensity > 0.99, "aura: the front layer fades in over the body with the full meter (intensity %.2f)" % b.p1.aura_front.intensity)
 	check(not b.p2.aura.visible, "aura: the fighter without a full meter does not glow")
 	check(absf(b.p1.meter - 100.0) < 0.001, "aura: the full meter does not deplete (meter=%.1f)" % b.p1.meter)
 	check(absf(b.p1.aura_attack_mult() - 1.08) < 0.001 and absf(b.p1.aura_defense_mult() - 0.92) < 0.001, "aura: attack +8%% and defense -8%% (atk %.2f def %.2f)" % [b.p1.aura_attack_mult(), b.p1.aura_defense_mult()])
@@ -1667,8 +1674,10 @@ func _test_full_meter_aura() -> void:
 	# Colours can be changed at runtime.
 	b.p2.set_aura_colors(Color("00ff88"), Color("ffffff"))
 	check(b.p2.aura.aura_color == Color("00ff88") and b.p2.aura.aura_color2 == Color("ffffff"), "aura: set_aura_colors changes the glow colour at runtime")
+	check(b.p2.aura_front.aura_color == Color("00ff88") and b.p2.aura_front.aura_color2 == Color("ffffff"), "aura: set_aura_colors changes the front layer too")
 	b.p2.set_aura_colors(vc[0], vc[1])
 	check(b.p2.aura.aura_color == vc[0], "aura: the original colour can be restored")
+	check(b.p2.aura_front.aura_color == vc[0], "aura: the front layer colour is restored as well")
 	# Using the super spends the meter, drops the aura and keeps its normal damage.
 	_step_battle(b, 1.0)
 	b.p1.reset_round(560.0, 1)
@@ -1688,6 +1697,7 @@ func _test_full_meter_aura() -> void:
 		b._process(1.0 / 60.0)
 	check(absf((hp4 - b.p2.health) - 33.0) < 0.05, "aura: the super deals its normal 33 damage (dealt %.2f)" % (hp4 - b.p2.health))
 	check(not b.p1.has_aura() and not b.p1.aura.visible, "aura: the glow is gone after the super (intensity %.2f, meter %.1f)" % [b.p1.aura.intensity, b.p1.meter])
+	check(not b.p1.aura_front.visible, "aura: the front layer is gone after the super")
 	# A full bar never drains on its own.
 	b.p1.reset_round(400.0, 1)
 	b.p2.reset_round(880.0, -1)
@@ -1701,10 +1711,12 @@ func _test_full_meter_aura() -> void:
 	b._open_pause()
 	_step_battle(b, 0.5)
 	check(is_equal_approx(b.p1.aura.t, aura_t0), "aura: the glow freezes while paused (t %.2f vs %.2f)" % [b.p1.aura.t, aura_t0])
+	check(is_equal_approx(b.p1.aura_front.t, aura_t0), "aura: the front layer freezes while paused too (t %.2f vs %.2f)" % [b.p1.aura_front.t, aura_t0])
 	check(b.p1.aura.visible, "aura: the glow stays visible while paused")
 	b._close_overlay()
 	_step_battle(b, 0.2)
 	check(b.p1.aura.t > aura_t0, "aura: the glow animates again after resume")
+	check(b.p1.aura_front.t > aura_t0, "aura: the front layer animates again after resume")
 	# KO and win stop the aura; the fighter gets it back when able to fight.
 	b.p1.won = true
 	check(not b.p1.has_aura(), "aura: a winning fighter stops glowing")

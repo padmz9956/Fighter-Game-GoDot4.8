@@ -75,8 +75,9 @@ A draw (equal percentage or a double KO) replays the round with no point awarded
   stays full on its own, so the aura lasts until you spend the bar on the Super. Aura colours come from
   each fighter's `aura_color` / `aura_color2` in `scripts/game_data.gd` (new fighters fall back to
   `effect` / `effect2`), and can be changed at runtime with `Fighter.set_aura_colors()`; the glow itself
-  lives in `scripts/aura_fx.gd` (`AuraFX`) and is driven by `Fighter.update()`, so it freezes in pause,
-  hitstop and super freeze.
+  lives in `scripts/aura_fx.gd` (`AuraFX`) as two additive light layers: a flame crown behind the fighter
+  and thin wisps, sparks and glow in front of it, so the stage shows through and the fighter stands
+  inside the energy. It is driven by `Fighter.update()`, so it freezes in pause, hitstop and super freeze.
 
 Hold **back** (away from your opponent) while standing or crouching to block. Crouch-block stops lows;
 stand-block stops overheads and jump attacks. You cannot block while attacking or in hit-stun.
