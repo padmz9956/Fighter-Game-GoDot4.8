@@ -1636,13 +1636,14 @@ func _test_full_meter_aura() -> void:
 	check(b.p1.aura_front.visible and b.p1.aura_front.intensity > 0.99, "aura: the front layer fades in over the body with the full meter (intensity %.2f)" % b.p1.aura_front.intensity)
 	check(not b.p2.aura.visible, "aura: the fighter without a full meter does not glow")
 	check(absf(b.p1.meter - 100.0) < 0.001, "aura: the full meter does not deplete (meter=%.1f)" % b.p1.meter)
-	check(absf(b.p1.aura_attack_mult() - 1.08) < 0.001 and absf(b.p1.aura_defense_mult() - 0.92) < 0.001, "aura: attack +8%% and defense -8%% (atk %.2f def %.2f)" % [b.p1.aura_attack_mult(), b.p1.aura_defense_mult()])
+	check(absf(b.p1.aura_attack_mult() - 1.08) < 0.001 and absf(b.p1.aura_defense_mult() - 1.08) < 0.001, "aura: attack +8%% and defense +8%% (atk %.2f def %.2f)" % [b.p1.aura_attack_mult(), b.p1.aura_defense_mult()])
+	check(b.p1.aura_defense_mult() > 1.0, "aura: defense rises above 1.0 while the bar is full, never drops (def %.2f)" % b.p1.aura_defense_mult())
 	var hp1: float = b.p2.health
 	b._press(0, "lp")
 	var hit1 := _step_until(b, func() -> bool: return b.p2.health < hp1 - 0.001, 1.0)
 	check(hit1 and absf((hp1 - b.p2.health) - 5.4) < 0.01, "aura: a full meter boosts the hit by 8%% (dealt %.3f, want 5.4)" % (hp1 - b.p2.health))
 	check(absf(b.p1.meter - 100.0) < 0.001 and b.p1.has_aura(), "aura: the bar stays full after the boosted hit (meter=%.1f)" % b.p1.meter)
-	# P2 keeps a full meter: incoming damage drops by 8%.
+	# P2 keeps a full meter: defense goes up by 8%, so incoming damage drops.
 	_step_battle(b, 1.0)
 	b.p1.reset_round(560.0, 1)
 	b.p2.reset_round(630.0, -1)
@@ -1656,7 +1657,7 @@ func _test_full_meter_aura() -> void:
 	var hp2: float = b.p2.health
 	b._press(0, "lp")
 	var hit2 := _step_until(b, func() -> bool: return b.p2.health < hp2 - 0.001, 1.0)
-	check(hit2 and absf((hp2 - b.p2.health) - 4.6) < 0.01, "aura: a full-meter defender takes 8%% less (dealt %.3f, want 4.6)" % (hp2 - b.p2.health))
+	check(hit2 and absf((hp2 - b.p2.health) - 5.0 / 1.08) < 0.01, "aura: a full-meter defender takes less damage (dealt %.3f, want %.3f)" % [hp2 - b.p2.health, 5.0 / 1.08])
 	check(absf(b.p2.meter - 100.0) < 0.001, "aura: the defender's bar stays full after the hit (meter=%.1f)" % b.p2.meter)
 	# Both auras at once combine.
 	_step_battle(b, 1.0)
@@ -1671,7 +1672,7 @@ func _test_full_meter_aura() -> void:
 	var hp3: float = b.p2.health
 	b._press(0, "lp")
 	var hit3 := _step_until(b, func() -> bool: return b.p2.health < hp3 - 0.001, 1.0)
-	check(hit3 and absf((hp3 - b.p2.health) - 5.0 * 1.08 * 0.92) < 0.01, "aura: both auras combine (+8%% attack, -8%% defense => %.3f, want %.3f)" % [hp3 - b.p2.health, 5.0 * 1.08 * 0.92])
+	check(hit3 and absf((hp3 - b.p2.health) - 5.0) < 0.01, "aura: both auras combine (+8%% attack, +8%% defense => %.3f, want 5.0)" % (hp3 - b.p2.health))
 	# Colours can be changed at runtime.
 	b.p2.set_aura_colors(Color("00ff88"), Color("ffffff"))
 	check(b.p2.aura.aura_color == Color("00ff88") and b.p2.aura.aura_color2 == Color("ffffff"), "aura: set_aura_colors changes the glow colour at runtime")

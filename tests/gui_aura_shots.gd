@@ -79,7 +79,7 @@ func _run() -> void:
 	_step(b, 0.45)
 	await _shot("aura_02_both_full.png")
 
-	# 3. Boosted hit: both bars are full, so Kaito deals +8% and Volt takes -8%.
+	# 3. Boosted hit: both bars are full, so Kaito deals +8% attack and Volt has +8% defense.
 	_stage(b, 560.0, 630.0)
 	b.p1.meter = 100.0
 	b.p2.meter = 100.0
