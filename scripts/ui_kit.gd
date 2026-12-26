@@ -242,7 +242,7 @@ static func draw_controls_overlay(ci: CanvasItem, active_chars: Array = [], foot
 		"LOW attacks beat standing block. JUMP-IN attacks beat crouch block.",
 		"QCF = DOWN, DOWN-FORWARD, FORWARD.  DP = FORWARD, DOWN, DOWN-FORWARD.",
 		"QCF + ATTACK = special projectile.  DP + ATTACK = rising anti-air.",
-		"Land hits or take damage to fill the SUPER meter. Win 2 rounds to win!"
+		"Hits fill the SUPER meter. Keep it full for an AURA boost (attack + defense), or press SUPER to spend it. Win 2 rounds!"
 	]
 	var ry := py + 172.0
 	for r in rules:
@@ -303,4 +303,4 @@ static func _control_card(ci: CanvasItem, rect: Rect2, who: String, accent: Colo
 		ax += text_w(GameData.FONT_UI, labels[i], 12) + 12.0
 	text(ci, GameData.FONT_UI, Vector2(x0, y0 + 93), "SUPER", 13, GameData.COL_MUTED)
 	key_cap(ci, x0 + 58.0, y0 + 74.0, super_key, GameData.COL_GOLD, 14, 26)
-	text(ci, GameData.FONT_UI, Vector2(x0 + 104.0, y0 + 93), "press when the SUPER meter is full", 12, GameData.COL_MUTED)
+	text(ci, GameData.FONT_UI, Vector2(x0 + 104.0, y0 + 93), "full bar = AURA boost · press to spend", 12, GameData.COL_MUTED)

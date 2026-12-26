@@ -111,6 +111,7 @@ func _run() -> void:
 	_test_ai_wall_safety()
 	_test_ai_corner_detection()
 	_test_menu_physical_keys()
+	_test_full_meter_aura()
 	print("LOGIC TESTS: passed=%d failed=%d" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
 
@@ -1581,3 +1582,141 @@ func _test_menu_physical_keys() -> void:
 	check(sel.stage_cursor == posmod(s1 + 1, GameData.STAGES.size()), "select stage: D still moves the stage cursor right (%d -> %d)" % [s1, sel.stage_cursor])
 	check(not sel.leaving, "select: stage navigation does not leave the scene")
 	sel.queue_free()
+
+
+func _test_full_meter_aura() -> void:
+	print("-- full-meter aura")
+	var b = _battle("versus", "kaito", "volt", 0)
+	_disable_cpu(b)
+	_step_battle(b, 1.05)
+	check(b.phase == "fight", "aura: fight begins")
+	# Aura colours are data-driven: per-character keys with effect-colour fallback.
+	var kc: Array = GameData.aura_colors(GameData.get_char("kaito"))
+	var vc: Array = GameData.aura_colors(GameData.get_char("volt"))
+	check(kc[0] == b.p1.aura.aura_color and kc[1] == b.p1.aura.aura_color2, "aura: Kaito's glow uses his aura colours from the character data")
+	check(vc[0] == b.p2.aura.aura_color, "aura: Volt's glow uses his own aura colour")
+	check(kc[0] != vc[0], "aura: each character has a distinct aura colour (kaito %s, volt %s)" % [str(kc[0]), str(vc[0])])
+	var fb: Array = GameData.aura_colors({"effect": Color("112233"), "effect2": Color("445566")})
+	check(fb[0] == Color("112233") and fb[1] == Color("445566"), "aura: a character without aura colours reuses the effect colours")
+	var custom: Array = GameData.aura_colors({"effect": Color("112233"), "effect2": Color("445566"), "aura_color": Color("00ff00"), "aura_color2": Color("aabbcc")})
+	check(custom[0] == Color("00ff00") and custom[1] == Color("aabbcc"), "aura: aura_color / aura_color2 keys override the effect colours")
+	# Neither fighter has meter: no aura, base damage.
+	b.p1.reset_round(560.0, 1)
+	b.p2.reset_round(630.0, -1)
+	b.p1.meter = 0.0
+	b.p2.meter = 0.0
+	b._clear_all_press()
+	_step_battle(b, 0.3)
+	check(not b.p1.has_aura() and not b.p2.has_aura(), "aura: no aura with an empty meter")
+	check(not b.p1.aura.visible and not b.p2.aura.visible, "aura: the glow is hidden with an empty meter")
+	check(is_equal_approx(b.p1.aura_attack_mult(), 1.0) and is_equal_approx(b.p1.aura_defense_mult(), 1.0), "aura: no boost with an empty meter")
+	var hp0: float = b.p2.health
+	b._press(0, "lp")
+	var hit0 := _step_until(b, func() -> bool: return b.p2.health < hp0 - 0.001, 1.0)
+	check(hit0 and absf((hp0 - b.p2.health) - 5.0) < 0.01, "aura: LP deals 5.0 with no aura (dealt %.3f)" % (hp0 - b.p2.health))
+	# P1 keeps a full meter: aura on, attack boost, bar stays full.
+	_step_battle(b, 1.0)
+	b.p1.reset_round(560.0, 1)
+	b.p2.reset_round(630.0, -1)
+	b.p1.meter = 100.0
+	b.p2.meter = 0.0
+	b.p1.health = b.p1.max_health
+	b.p2.health = b.p2.max_health
+	b._clear_all_press()
+	_step_battle(b, 0.35)
+	check(b.p1.has_aura() and not b.p2.has_aura(), "aura: a full meter turns the aura on (p1=%s p2=%s)" % [str(b.p1.has_aura()), str(b.p2.has_aura())])
+	check(b.p1.aura.visible and b.p1.aura.intensity > 0.99, "aura: the glow fades in when the meter is full (intensity %.2f)" % b.p1.aura.intensity)
+	check(not b.p2.aura.visible, "aura: the fighter without a full meter does not glow")
+	check(absf(b.p1.meter - 100.0) < 0.001, "aura: the full meter does not deplete (meter=%.1f)" % b.p1.meter)
+	check(absf(b.p1.aura_attack_mult() - 1.08) < 0.001 and absf(b.p1.aura_defense_mult() - 0.92) < 0.001, "aura: attack +8%% and defense -8%% (atk %.2f def %.2f)" % [b.p1.aura_attack_mult(), b.p1.aura_defense_mult()])
+	var hp1: float = b.p2.health
+	b._press(0, "lp")
+	var hit1 := _step_until(b, func() -> bool: return b.p2.health < hp1 - 0.001, 1.0)
+	check(hit1 and absf((hp1 - b.p2.health) - 5.4) < 0.01, "aura: a full meter boosts the hit by 8%% (dealt %.3f, want 5.4)" % (hp1 - b.p2.health))
+	check(absf(b.p1.meter - 100.0) < 0.001 and b.p1.has_aura(), "aura: the bar stays full after the boosted hit (meter=%.1f)" % b.p1.meter)
+	# P2 keeps a full meter: incoming damage drops by 8%.
+	_step_battle(b, 1.0)
+	b.p1.reset_round(560.0, 1)
+	b.p2.reset_round(630.0, -1)
+	b.p1.meter = 0.0
+	b.p2.meter = 100.0
+	b.p1.health = b.p1.max_health
+	b.p2.health = b.p2.max_health
+	b._clear_all_press()
+	_step_battle(b, 0.3)
+	check(b.p2.has_aura() and not b.p1.has_aura(), "aura: P2 gets the aura at full meter")
+	var hp2: float = b.p2.health
+	b._press(0, "lp")
+	var hit2 := _step_until(b, func() -> bool: return b.p2.health < hp2 - 0.001, 1.0)
+	check(hit2 and absf((hp2 - b.p2.health) - 4.6) < 0.01, "aura: a full-meter defender takes 8%% less (dealt %.3f, want 4.6)" % (hp2 - b.p2.health))
+	check(absf(b.p2.meter - 100.0) < 0.001, "aura: the defender's bar stays full after the hit (meter=%.1f)" % b.p2.meter)
+	# Both auras at once combine.
+	_step_battle(b, 1.0)
+	b.p1.reset_round(560.0, 1)
+	b.p2.reset_round(630.0, -1)
+	b.p1.meter = 100.0
+	b.p2.meter = 100.0
+	b.p1.health = b.p1.max_health
+	b.p2.health = b.p2.max_health
+	b._clear_all_press()
+	_step_battle(b, 0.1)
+	var hp3: float = b.p2.health
+	b._press(0, "lp")
+	var hit3 := _step_until(b, func() -> bool: return b.p2.health < hp3 - 0.001, 1.0)
+	check(hit3 and absf((hp3 - b.p2.health) - 5.0 * 1.08 * 0.92) < 0.01, "aura: both auras combine (+8%% attack, -8%% defense => %.3f, want %.3f)" % [hp3 - b.p2.health, 5.0 * 1.08 * 0.92])
+	# Colours can be changed at runtime.
+	b.p2.set_aura_colors(Color("00ff88"), Color("ffffff"))
+	check(b.p2.aura.aura_color == Color("00ff88") and b.p2.aura.aura_color2 == Color("ffffff"), "aura: set_aura_colors changes the glow colour at runtime")
+	b.p2.set_aura_colors(vc[0], vc[1])
+	check(b.p2.aura.aura_color == vc[0], "aura: the original colour can be restored")
+	# Using the super spends the meter, drops the aura and keeps its normal damage.
+	_step_battle(b, 1.0)
+	b.p1.reset_round(560.0, 1)
+	b.p2.reset_round(780.0, -1)
+	b.p1.meter = 100.0
+	b.p2.meter = 0.0
+	b.p1.health = b.p1.max_health
+	b.p2.health = b.p2.max_health
+	b._clear_all_press()
+	_step_battle(b, 0.3)
+	check(b.p1.has_aura(), "aura: P1 is glowing before the super")
+	check(b.p1.start_super(), "aura: the super starts from the full meter")
+	check(b.p1.meter <= 0.01 and not b.p1.has_aura(), "aura: starting the super spends the meter and turns the aura off")
+	check(is_equal_approx(b.p1.aura_attack_mult(), 1.0), "aura: the super itself gets no attack boost")
+	var hp4: float = b.p2.health
+	for i in 420:
+		b._process(1.0 / 60.0)
+	check(absf((hp4 - b.p2.health) - 33.0) < 0.05, "aura: the super deals its normal 33 damage (dealt %.2f)" % (hp4 - b.p2.health))
+	check(not b.p1.has_aura() and not b.p1.aura.visible, "aura: the glow is gone after the super (intensity %.2f, meter %.1f)" % [b.p1.aura.intensity, b.p1.meter])
+	# A full bar never drains on its own.
+	b.p1.reset_round(400.0, 1)
+	b.p2.reset_round(880.0, -1)
+	b.p1.meter = 100.0
+	b.p2.meter = 0.0
+	b._clear_all_press()
+	_step_battle(b, 2.0)
+	check(absf(b.p1.meter - 100.0) < 0.001 and b.p1.has_aura(), "aura: the full bar never drains on its own (meter=%.1f after 2s)" % b.p1.meter)
+	# Pause freezes the aura animation with the fighter.
+	var aura_t0: float = b.p1.aura.t
+	b._open_pause()
+	_step_battle(b, 0.5)
+	check(is_equal_approx(b.p1.aura.t, aura_t0), "aura: the glow freezes while paused (t %.2f vs %.2f)" % [b.p1.aura.t, aura_t0])
+	check(b.p1.aura.visible, "aura: the glow stays visible while paused")
+	b._close_overlay()
+	_step_battle(b, 0.2)
+	check(b.p1.aura.t > aura_t0, "aura: the glow animates again after resume")
+	# KO and win stop the aura; the fighter gets it back when able to fight.
+	b.p1.won = true
+	check(not b.p1.has_aura(), "aura: a winning fighter stops glowing")
+	b.p1.won = false
+	b.p1.ko = true
+	check(not b.p1.has_aura(), "aura: a knocked-out fighter stops glowing")
+	b.p1.ko = false
+	check(b.p1.has_aura(), "aura: the aura returns when the fighter can fight again")
+	_free_battle(b)
+	# Training gives the player a full meter, so the same rule applies there.
+	var tb = _battle("training", "kaito", "reina", 0)
+	_disable_cpu(tb)
+	_step_battle(tb, 1.05)
+	check(tb.phase == "fight" and tb.p1.meter >= 99.99 and tb.p1.has_aura() and not tb.p2.has_aura(), "aura: the full training meter gives the player the aura, not the dummy")
+	_free_battle(tb)

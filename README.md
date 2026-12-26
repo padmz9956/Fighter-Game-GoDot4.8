@@ -69,7 +69,14 @@ A draw (equal percentage or a double KO) replays the round with no point awarded
 - **QCF + ATTACK**: press Down, Down-Forward, Forward, then any attack button -> signature projectile special.
 - **DP + ATTACK**: press Forward, Down, Down-Forward, then any attack button -> rising anti-air strike.
 - **Super**: press your Super button when the SUPER meter reads MAX (100%). It triggers a freeze-frame
-  cinematic and a multi-hit super projectile.
+  cinematic and a multi-hit super projectile. The Super spends the whole bar.
+- **Full-meter aura**: keep the SUPER meter full and your fighter glows with an energy aura: +8% damage
+  dealt and -8% damage taken (`AURA_ATTACK_BOOST` / `AURA_DEFENSE_BOOST` in `scripts/fighter.gd`). The bar
+  stays full on its own, so the aura lasts until you spend the bar on the Super. Aura colours come from
+  each fighter's `aura_color` / `aura_color2` in `scripts/game_data.gd` (new fighters fall back to
+  `effect` / `effect2`), and can be changed at runtime with `Fighter.set_aura_colors()`; the glow itself
+  lives in `scripts/aura_fx.gd` (`AuraFX`) and is driven by `Fighter.update()`, so it freezes in pause,
+  hitstop and super freeze.
 
 Hold **back** (away from your opponent) while standing or crouching to block. Crouch-block stops lows;
 stand-block stops overheads and jump attacks. You cannot block while attacking or in hit-stun.
