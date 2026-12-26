@@ -931,33 +931,56 @@ def sfx_write(name, x, peak=0.85, stereo=False, pan=0.0):
         save_wav_mono(os.path.join(SFX_DIR, name + ".wav"), x)
 
 
-def make_sfx():
+def make_ui_sfx():
+    # Kept apart from make_sfx so the menu sounds can be rebuilt without re-rolling the
+    # noise-based effects. These four use fixed seeds only.
     # UI move: clean blip
     n = int(0.07 * SR); t = np.arange(n) / SR
     f = 760 + 520 * (t / (n / SR)) ** 0.7
     s = 0.7 * osc_square(f, n, 0.35) + 0.4 * osc_sine(f * 2, n)
     s *= np.exp(-t * 38)
     sfx_write("ui_move", lp(s, 5000), 0.55)
-    # UI confirm: two rising notes
-    n = int(0.24 * SR)
-    s = np.zeros(n)
-    for off, midi, dur in ((0.0, 72, 0.1), (0.08, 79, 0.15)):
-        k = int(dur * SR); tt = np.arange(k) / SR
-        f = mtof(midi)
-        seg = (0.65 * osc_square(f, k, 0.4) + 0.4 * osc_sine(f * 2, k)) * np.exp(-tt * 16)
-        st = int(off * SR); s[st:st + k] += lp(seg, 5200)
-    sfx_write("ui_confirm", s, 0.72)
-    # UI back
-    n = int(0.2 * SR); s = np.zeros(n)
-    for off, midi, dur in ((0.0, 76, 0.08), (0.07, 69, 0.13)):
+    # UI confirm: punchy rising C-major fanfare with a low thump and a bright tail
+    n = int(0.64 * SR); s = np.zeros(n)
+    for i, (off, midi, dur) in enumerate(((0.0, 72, 0.12), (0.055, 76, 0.12),
+                                          (0.11, 79, 0.12), (0.165, 84, 0.44))):
         k = int(dur * SR); tt = np.arange(k) / SR; f = mtof(midi)
-        seg = (0.65 * osc_square(f, k, 0.4) + 0.35 * osc_sine(f, k)) * np.exp(-tt * 20)
-        st = int(off * SR); s[st:st + k] += seg
-    sfx_write("ui_back", lp(s, 4000), 0.62)
+        seg = 0.55 * osc_saw(f, k) + 0.5 * osc_square(f, k, 0.38) + 0.35 * osc_sine(f * 2, k)
+        seg += 0.3 * osc_saw(f * 0.5, k)
+        env = (1.0 - np.exp(-tt * 900.0)) * np.exp(-tt * (7.5 if i == 3 else 22.0))
+        seg = soft_clip(lp(seg, 5200) * env * (0.85 if i == 3 else 0.7), 1.2)
+        st = int(off * SR); s[st:st + k] += seg[:n - st]
+    tn = int(0.25 * SR); t = np.arange(tn) / SR
+    thump = np.sin(2 * np.pi * np.cumsum(62 + 140 * np.exp(-t * 26.0)) / SR) * np.exp(-t * 14.0)
+    s[:tn] += thump * 1.0
+    cn = int(0.03 * SR); t = np.arange(cn) / SR
+    click = bp(np.random.default_rng(4242).uniform(-1, 1, cn), 1800, 7000) * np.exp(-t * 150.0)
+    s[:cn] += click * 0.25
+    bs = int(0.165 * SR); bn = int(0.38 * SR)
+    s[bs:bs + bn] += bell_note(96, 0.38, bright=0.9)[:bn] * 0.18
+    sfx_write("ui_confirm", soft_clip(s, 1.3), 0.88)
+    # UI back: soft falling octave with a warm tail and a downward airy sweep
+    n = int(0.38 * SR); t = np.arange(n) / SR; u = t / (n / SR); s = np.zeros(n)
+    for off, midi, dur in ((0.0, 76, 0.14), (0.09, 64, 0.26)):
+        k = int(dur * SR); tt = np.arange(k) / SR; f = mtof(midi)
+        glide = f * (1.0 + 0.06 * np.exp(-tt * 24.0))
+        seg = 0.55 * osc_tri(glide, k) + 0.45 * osc_sine(glide, k) + 0.15 * osc_sine(glide * 0.5, k)
+        seg *= (1.0 - np.exp(-tt * 500.0)) * np.exp(-tt * (11.0 if dur > 0.2 else 19.0))
+        st = int(off * SR); s[st:st + k] += lp(seg, 1800)[:n - st]
+    nz = np.random.default_rng(7331).uniform(-1, 1, n)
+    air = np.zeros(n)
+    for i, (lo, hi) in enumerate(((1500, 3400), (900, 2000), (500, 1200), (260, 700))):
+        air += bp(nz, lo, hi) * np.exp(-((u - (0.12 + 0.24 * i)) / 0.2) ** 2)
+    s += air * (1.0 - u) ** 0.8 * 0.2
+    sfx_write("ui_back", s, 0.66)
     # selector tick
     n = int(0.045 * SR); t = np.arange(n) / SR
     s = np.sin(2 * np.pi * 1250 * t) * np.exp(-t * 90)
     sfx_write("select_tick", s, 0.5)
+
+
+def make_sfx():
+    make_ui_sfx()
     # whoosh light
     for name, dur, lo, hi, peak in (("whoosh_l", 0.13, 700, 5000, 0.45), ("whoosh_h", 0.22, 320, 4200, 0.65)):
         n = int(dur * SR); t = np.arange(n) / SR
