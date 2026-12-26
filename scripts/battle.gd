@@ -542,11 +542,12 @@ func _human_input(idx: int) -> Dictionary:
 	var b: Dictionary = press_buffers[idx]
 	# Presses stay valid for a short window so an attack pressed during recovery comes out
 	# on the first free frame instead of being dropped. Attack buttons pressed while a
-	# normal attack is still playing (for example a fast LP, LP, HP chain) stay queued until
-	# that attack ends, so the follow-up is never lost to the buffer timeout. Specials and
-	# other states keep the plain short window.
+	# grounded normal attack is still playing (for example a fast LP, LP, HP chain) stay
+	# queued until that attack ends, so the follow-up is never lost to the buffer timeout.
+	# Air normals, specials and other states keep the plain short window: an air normal
+	# ends in the air, so refreshing it would let the press fire after landing.
 	var f: Fighter = p1 if idx == 0 else p2
-	var chaining: bool = f != null and f.state == "attack" and f.attack_key != "special"
+	var chaining: bool = f != null and f.state == "attack" and f.attack_key != "special" and not bool(f.attack.get("air", false))
 	for key in b.keys():
 		if chaining and key in ATTACK_KEYS:
 			b[key] = press_clock + PRESS_BUFFER_TIME
@@ -622,6 +623,21 @@ func _open_pause() -> void:
 	AudioDirector.sfx("pause", 1.0, -2.0)
 
 
+func is_paused() -> bool:
+	# Pause menu, and the controls page opened from it, freeze the whole fight.
+	return overlay_mode == "pause" or (overlay_mode == "controls" and controls_from == "pause")
+
+
+func _apply_pause_state() -> void:
+	# Freeze stage particles and effects while paused; the HUD checks is_paused() itself.
+	# FX stay disabled if a super cinematic already owns the FX layer.
+	var paused := is_paused()
+	if stage != null:
+		stage.process_mode = Node.PROCESS_MODE_DISABLED if paused else Node.PROCESS_MODE_INHERIT
+	if fx_layer != null and super_freeze <= 0.0:
+		fx_layer.process_mode = Node.PROCESS_MODE_DISABLED if paused else Node.PROCESS_MODE_INHERIT
+
+
 func _show_pause_menu() -> void:
 	overlay_mode = "pause"
 	overlay_delay = 0.16
@@ -629,6 +645,7 @@ func _show_pause_menu() -> void:
 	menu_options_ids = ["resume", "controls", "quit"]
 	hud.menu_index = 0
 	hud.show_overlay("pause", ["RESUME", "CONTROLS", "QUIT TO MENU"], "", "", "", GameData.COL_GOLD)
+	_apply_pause_state()
 
 
 func _close_overlay() -> void:
@@ -636,6 +653,7 @@ func _close_overlay() -> void:
 	overlay_delay = 0.0
 	hud.hide_overlay()
 	_clear_all_press()
+	_apply_pause_state()
 
 
 func _option_at(pos: Vector2) -> int:
@@ -696,6 +714,7 @@ func _restore_match_menu() -> void:
 		match_overlay_args.get("portrait", null),
 		str(match_overlay_args.get("char_name", "")),
 		str(match_overlay_args.get("char_title", "")))
+	_apply_pause_state()
 
 
 func _open_match_menu() -> void:
@@ -758,6 +777,7 @@ func _do_menu_action(id: String) -> void:
 			overlay_delay = 0.12
 			hud.show_overlay("controls")
 			hud.menu_index = 0
+			_apply_pause_state()
 		"quit", "main_menu":
 			_go_scene("res://scenes/main_menu.tscn")
 		"next":
@@ -1149,6 +1169,10 @@ func _clear_projectiles() -> void:
 # ----------------------------------------------------------------------------
 func on_super_start(fighter, _atk: Dictionary) -> void:
 	if phase != "fight":
+		return
+	# Two supers started on the same frame share one freeze and one cut-in: keep the
+	# first cut-in instead of overwriting it, and let both moves resolve.
+	if super_freeze > 0.0 and hud.super_cine_active:
 		return
 	super_freeze = SUPER_FREEZE_TIME
 	if fx_layer != null:
