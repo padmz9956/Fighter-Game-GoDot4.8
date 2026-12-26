@@ -34,7 +34,7 @@ func _run() -> void:
 	print("[AUDIO] driver=", AudioServer.get_driver_name(), " mix_rate=", AudioServer.get_mix_rate(), " out=", AudioServer.get_output_device(), " latency=", AudioServer.get_output_latency())
 	print("[AUDIO] output devices=", AudioServer.get_output_device_list())
 	# Streams load and have real lengths.
-	var tracks := ["menu", "select", "harbor", "temple", "victory", "defeat"]
+	var tracks := ["intro", "menu", "select", "harbor", "temple", "victory", "defeat"]
 	for t in tracks:
 		var st = load("res://assets/audio/music/%s.ogg" % t)
 		print("[AUDIO] music %s -> %s len=%.2fs" % [t, str(st != null), (st.get_length() if st != null else 0.0)])

@@ -1598,7 +1598,26 @@ func _make_intro() -> Node:
 
 func _test_intro_cutscene() -> void:
 	print("-- story intro cutscene")
+	var intro_track_path := "res://assets/audio/music/%s.ogg" % IntroScript.MUSIC_TRACK
+	var intro_track: AudioStream = load(intro_track_path) if ResourceLoader.exists(intro_track_path) else null
+	check(IntroScript.MUSIC_TRACK == "intro" and intro_track is AudioStreamOggVorbis, "intro: the cutscene has its own intro.ogg theme")
+	check(intro_track != null and intro_track.get_length() >= 30.5, "intro: the intro theme covers the full cutscene (%.1f s)" % (intro_track.get_length() if intro_track != null else 0.0))
 	var intro := _make_intro()
+	check(AudioDirector.current_music == IntroScript.MUSIC_TRACK, "intro: the cutscene plays its own theme (playing %s)" % AudioDirector.current_music)
+	var intro_stream: AudioStream = AudioDirector._music.stream
+	check(intro_stream is AudioStreamOggVorbis and intro_stream.resource_path == intro_track_path and not (intro_stream as AudioStreamOggVorbis).loop, "intro: the cutscene theme plays once, without looping")
+	var menu_probe: Node = load("res://scenes/main_menu.tscn").instantiate()
+	add_child(menu_probe)
+	check(AudioDirector.current_music == "menu" and AudioDirector._music_out.playing and AudioDirector._music_out.stream == intro_stream, "intro: the main menu fades the intro theme out while its own theme fades in")
+	menu_probe.free()
+	# Use a fresh cutscene so the intro song is the active track during its own outro.
+	intro.queue_free()
+	intro = _make_intro()
+	var stages_use_other_music := true
+	for st in GameData.STAGES:
+		if str((st as Dictionary).get("music", "")) == IntroScript.MUSIC_TRACK:
+			stages_use_other_music = false
+	check(stages_use_other_music, "intro: gameplay stages use their own music, not the intro theme")
 	var pages: Array = IntroScript.PAGES
 	check(str(ProjectSettings.get_setting("application/run/main_scene")) == "res://scenes/intro_cutscene.tscn", "intro: the project boots into the story cutscene")
 	check(pages.size() == 5, "intro: the story has five pages")
@@ -1636,12 +1655,16 @@ func _test_intro_cutscene() -> void:
 		if intro.page == 1 and intro.mode == "hold":
 			break
 	check(saw_roll and intro.page == 1, "intro: page 1 rolls up to reveal page 2")
+	var outro_started := false
 	for i in 3600:
 		intro._process(dt)
 		elapsed += dt
+		if intro.mode == "outro" and not outro_started:
+			outro_started = true
+			check(AudioDirector.current_music == "" and AudioDirector._music.stream == intro_stream, "intro: the intro music starts fading out before the main menu opens (playing %s)" % AudioDirector.current_music)
 		if intro.finished:
 			break
-	check(intro.finished and intro.page == pages.size() - 1, "intro: the cutscene finishes on its own at the last page (page %d)" % intro.page)
+	check(outro_started and intro.finished and intro.page == pages.size() - 1, "intro: the cutscene fades out on its last page (page %d)" % intro.page)
 	check(elapsed > 20.0 and elapsed < 45.0, "intro: the full cutscene is short, about half a minute (%.1f s)" % elapsed)
 	intro.queue_free()
 	# Skipping with ENTER, SPACE, ESC, a click or a gamepad button leaves at once.

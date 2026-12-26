@@ -32,8 +32,9 @@ still illustrations in `assets/intro/`). It tells how ancient fighting gods and 
 that foretold a tournament calling fighters from around the world and from other timelines and
 dimensions, to find a perfect fighter who can challenge them and join their ranks. The scroll rolls up
 into view and each page slides up from below. Press `ENTER`, `SPACE`, `ESC`, a gamepad button or click
-the mouse to skip it at any time. The page images, titles and text live in `PAGES` at the top of
-`scripts/intro_cutscene.gd`.
+the mouse to skip it at any time. The cutscene plays its own theme (`intro.ogg`); the main menu and the
+stages use different music. The page images, titles and text live in `PAGES` at the top of
+`scripts/intro_cutscene.gd`, and `MUSIC_TRACK` in the same script selects the cutscene song.
 
 | Mode | Description |
 | --- | --- |
@@ -185,7 +186,7 @@ assets/
   fighters/kaito/        kaito_sheet.png (atlas), kaito_frames.tres (SpriteFrames), kaito_manifest.json
   fighters/titan/        titan_sheet.png (atlas), titan_frames.tres (SpriteFrames), titan_manifest.json
   fonts/                 Bangers, Russo One, Press Start 2P (+ OFL license files)
-  audio/music/           menu, select, harbor, temple, victory, defeat (.ogg)
+  audio/music/           intro, menu, select, harbor, temple, victory, defeat (.ogg)
   audio/sfx/             22 synthesized effects (.wav)
 ```
 
@@ -196,7 +197,9 @@ assets/
   `ARCADE_STAGES`, `ARCADE_DIFFICULTY`, `ARCADE_BOUT_NAMES` in `autoload/game_state.gd`.
 - **Story intro pages**: the images, titles and text are in `PAGES` at the top of `scripts/intro_cutscene.gd`;
   the timing constants (`OPEN_TIME`, `ROLL_TIME`, `PAGE_HOLD`, `LAST_PAGE_HOLD`) and the skip keys are in the
-  same script. Put new stills in `assets/intro/`.
+  same script. Put new stills in `assets/intro/`. The cutscene's song is `assets/audio/music/intro.ogg`
+  (selected by `MUSIC_TRACK`); the menu and stage music tracks live in the same folder. `tools/make_audio.py`
+  rebuilds the menu, select, stage and sting tracks, but it does not rebuild `intro.ogg`.
 - **Round count / timer / meter cap**: `ROUNDS_TO_WIN`, `ROUND_TIME`, `METER_MAX` in `scripts/game_data.gd`.
 - **Training dummy and refill rates**: `GameState.training_dummy_for()` in `autoload/game_state.gd` picks the
   dummy fighter; `_training_upkeep()` in `scripts/battle.gd` sets the dummy heal rate, the player meter refill
@@ -240,7 +243,8 @@ and the menu scripts, so update those too if you remap menu keys.
   `assets/ui`, `assets/portraits`, `assets/intro`, `assets/fighters/kaito`, `assets/fighters/titan`).
 - **Fonts**: *Bangers*, *Russo One* and *Press Start 2P*, all under the SIL Open Font License 1.1.
   License texts are included in `assets/fonts/OFL-*.txt`.
-- **Music and sound effects**: synthesized for this project; free to use with the project.
+- **Music and sound effects**: synthesized for this project, except the intro theme, which was AI-generated
+  for this project; free to use with the project.
 - **Engine**: Godot Engine 4.8 (MIT license, not included in this archive; download it from godotengine.org).
 
 You can use, edit and extend this project for your own games.

@@ -4,6 +4,7 @@ extends Control
 ## rolls up into view, then each new page slides up from below. Skippable at any time.
 
 const MENU_SCENE := "res://scenes/main_menu.tscn"
+const MUSIC_TRACK := "intro"
 
 # ---- Timing (seconds) ---------------------------------------------------------
 const OPEN_TIME := 1.5       # page 1 rolls up into view
@@ -63,8 +64,8 @@ var navigate_on_finish: bool = true   # tests turn this off to stay in the scene
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# The menu track starts here and keeps playing on the main menu.
-	AudioDirector.play_music("menu", true, 0.9)
+	# The cutscene has its own theme; the main menu switches to the menu track.
+	AudioDirector.play_music(MUSIC_TRACK, false, 0.9)
 	queue_redraw()
 
 
@@ -98,6 +99,7 @@ func _process(delta: float) -> void:
 				phase_t = 0.0
 				if page >= PAGES.size() - 1:
 					mode = "outro"
+					AudioDirector.stop_music(OUTRO_TIME)
 				else:
 					mode = "roll"
 					AudioDirector.sfx("whoosh_long", 0.62, -9.0)
