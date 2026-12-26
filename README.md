@@ -31,10 +31,11 @@ When the game launches, a short storybook cutscene plays before the main menu (a
 still illustrations in `assets/intro/`). It tells how ancient fighting gods and warlords forged a scroll
 that foretold a tournament calling fighters from around the world and from other timelines and
 dimensions, to find a perfect fighter who can challenge them and join their ranks. The scroll rolls up
-into view and each page slides up from below. Press `ENTER`, `SPACE`, `ESC`, a gamepad button or click
-the mouse to skip it at any time. The cutscene plays its own theme (`intro.ogg`); the main menu and the
-stages use different music. The page images, titles and text live in `PAGES` at the top of
-`scripts/intro_cutscene.gd`, and `MUSIC_TRACK` in the same script selects the cutscene song.
+into view and each page slides up from below. Skip the current page with `ENTER`, `SPACE`, a left mouse
+click or gamepad `A`; on the last page this continues to the main menu. Skip the whole cutscene with
+`ESC`, a right mouse click, gamepad `B` or gamepad `Start`. The cutscene plays its own theme (`intro.ogg`);
+the main menu and the stages use different music. The page images, titles and text live in `PAGES` at the top
+of `scripts/intro_cutscene.gd`, and `MUSIC_TRACK` in the same script selects the cutscene song.
 
 | Mode | Description |
 | --- | --- |
@@ -196,10 +197,11 @@ assets/
 - **Arcade ladder, opponents, stages per bout, AI difficulty**: `GameState.ARCADE_LADDERS`,
   `ARCADE_STAGES`, `ARCADE_DIFFICULTY`, `ARCADE_BOUT_NAMES` in `autoload/game_state.gd`.
 - **Story intro pages**: the images, titles and text are in `PAGES` at the top of `scripts/intro_cutscene.gd`;
-  the timing constants (`OPEN_TIME`, `ROLL_TIME`, `PAGE_HOLD`, `LAST_PAGE_HOLD`) and the skip keys are in the
-  same script. Put new stills in `assets/intro/`. The cutscene's song is `assets/audio/music/intro.ogg`
-  (selected by `MUSIC_TRACK`); the menu and stage music tracks live in the same folder. `tools/make_audio.py`
-  rebuilds the menu, select, stage and sting tracks, but it does not rebuild `intro.ogg`.
+  the timing constants (`OPEN_TIME`, `ROLL_TIME`, `PAGE_HOLD`, `LAST_PAGE_HOLD`) and the page-skip and
+  skip-all controls are in the same script. Put new stills in `assets/intro/`. The cutscene's song is
+  `assets/audio/music/intro.ogg` (selected by `MUSIC_TRACK`); the menu and stage music tracks live in the
+  same folder. `tools/make_audio.py` rebuilds the menu, select, stage and sting tracks, but it does not
+  rebuild `intro.ogg`.
 - **Round count / timer / meter cap**: `ROUNDS_TO_WIN`, `ROUND_TIME`, `METER_MAX` in `scripts/game_data.gd`.
 - **Training dummy and refill rates**: `GameState.training_dummy_for()` in `autoload/game_state.gd` picks the
   dummy fighter; `_training_upkeep()` in `scripts/battle.gd` sets the dummy heal rate, the player meter refill

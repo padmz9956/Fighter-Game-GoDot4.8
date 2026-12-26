@@ -106,6 +106,7 @@ func _run() -> void:
 	_test_super_vs_airborne_target()
 	_test_super_cancelled_on_round_end()
 	await _test_pause_freezes_hud_stage_fx()
+	await _test_pause_menu_highlight()
 	_test_air_normal_buffer()
 	_test_simultaneous_supers_cutin()
 	_test_game_state_ladder()
@@ -1194,6 +1195,77 @@ func _test_pause_freezes_hud_stage_fx() -> void:
 	_free_battle(b)
 
 
+func _test_pause_menu_highlight() -> void:
+	print("-- pause menu highlight refreshes while paused")
+	var b = _battle("versus", "kaito", "reina", 0)
+	_disable_cpu(b)
+	_step_battle(b, 1.05)
+	check(b.phase == "fight", "pause highlight: fight begins")
+	b._open_pause()
+	b.overlay_delay = 0.0
+	var hud = b.hud
+	check(b.overlay_mode == "pause" and b.menu_index == 0 and hud.menu_index == 0, "pause highlight: the menu opens on RESUME")
+	var rects: Array = hud.get_option_rects()
+	check(rects.size() == 3, "pause highlight: the pause menu has three option rects")
+	# Flush the first overlay draw, then count HUD draws while the HUD clock is frozen.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var draws := [0]
+	hud.draw.connect(func() -> void: draws[0] += 1)
+	var hud_t0: float = hud.t
+	# Keyboard down: CONTROLS becomes the selected yellow row.
+	b._unhandled_input(_key_event(KEY_S, KEY_S, true))
+	check(b.menu_index == 1 and hud.menu_index == 1, "pause highlight: S selects CONTROLS on the battle and the HUD (b=%d hud=%d)" % [b.menu_index, hud.menu_index])
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(draws[0] >= 1, "pause highlight: selecting CONTROLS with the keyboard redraws the paused HUD (draws=%d)" % draws[0])
+	# Mouse hover: QUIT TO MENU, then back to CONTROLS.
+	var before: int = draws[0]
+	var motion := InputEventMouseMotion.new()
+	motion.position = (rects[2] as Rect2).get_center()
+	b._unhandled_input(motion)
+	check(b.menu_index == 2 and hud.menu_index == 2, "pause highlight: hovering QUIT TO MENU selects row 3 (b=%d hud=%d)" % [b.menu_index, hud.menu_index])
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(draws[0] > before, "pause highlight: hovering QUIT TO MENU redraws the paused HUD (draws %d -> %d)" % [before, draws[0]])
+	before = draws[0]
+	var motion2 := InputEventMouseMotion.new()
+	motion2.position = (rects[1] as Rect2).get_center()
+	b._unhandled_input(motion2)
+	check(b.menu_index == 1 and hud.menu_index == 1, "pause highlight: hovering CONTROLS selects row 2 again (b=%d hud=%d)" % [b.menu_index, hud.menu_index])
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(draws[0] > before, "pause highlight: hovering CONTROLS redraws the paused HUD (draws %d -> %d)" % [before, draws[0]])
+	check(is_equal_approx(hud.t, hud_t0), "pause highlight: selection redraws keep the HUD clock frozen (%.3f vs %.3f)" % [hud.t, hud_t0])
+	# Click CONTROLS, then ESC back: opening a fresh pause menu must reset the highlight.
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = (rects[1] as Rect2).get_center()
+	b._unhandled_input(click)
+	check(b.overlay_mode == "controls" and hud.menu_index == 0, "pause highlight: clicking CONTROLS opens the controls page and resets the HUD cursor")
+	b.overlay_delay = 0.0
+	b._unhandled_input(_key_event(KEY_ESCAPE, KEY_ESCAPE, true))
+	check(b.overlay_mode == "pause" and b.menu_index == 0 and hud.menu_index == 0, "pause highlight: back from controls resets the pause menu to RESUME")
+	b.overlay_delay = 0.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	before = draws[0]
+	b._unhandled_input(_key_event(KEY_S, KEY_S, true))
+	check(b.menu_index == 1 and hud.menu_index == 1, "pause highlight: S selects CONTROLS after returning from controls")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(draws[0] > before, "pause highlight: moving after returning from controls redraws the HUD (draws %d -> %d)" % [before, draws[0]])
+	# Gamepad: D-pad down selects QUIT TO MENU and redraws.
+	before = draws[0]
+	b._unhandled_input(_joy_button(JOY_BUTTON_DPAD_DOWN, true))
+	check(b.menu_index == 2 and hud.menu_index == 2, "pause highlight: gamepad D-pad down selects QUIT TO MENU")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(draws[0] > before, "pause highlight: gamepad navigation redraws the paused HUD (draws %d -> %d)" % [before, draws[0]])
+	_free_battle(b)
+
+
 func _test_air_normal_buffer() -> void:
 	print("-- review fix: air normals do not refresh buffered attack presses")
 	var b = _battle("versus", "kaito", "volt", 0)
@@ -1588,6 +1660,20 @@ func _test_menu_physical_keys() -> void:
 	sel.queue_free()
 
 
+func _mouse_button(button: int, pressed: bool) -> InputEventMouseButton:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = button
+	ev.pressed = pressed
+	return ev
+
+
+func _joy_button(button: int, pressed: bool) -> InputEventJoypadButton:
+	var ev := InputEventJoypadButton.new()
+	ev.button_index = button
+	ev.pressed = pressed
+	return ev
+
+
 func _make_intro() -> Node:
 	var n: Node = load("res://scenes/intro_cutscene.tscn").instantiate()
 	add_child(n)
@@ -1667,41 +1753,105 @@ func _test_intro_cutscene() -> void:
 	check(outro_started and intro.finished and intro.page == pages.size() - 1, "intro: the cutscene fades out on its last page (page %d)" % intro.page)
 	check(elapsed > 20.0 and elapsed < 45.0, "intro: the full cutscene is short, about half a minute (%.1f s)" % elapsed)
 	intro.queue_free()
-	# Skipping with ENTER, SPACE, ESC, a click or a gamepad button leaves at once.
-	var all_skip := true
-	for kc in [KEY_ENTER, KEY_SPACE, KEY_ESCAPE]:
-		var sk := _make_intro()
-		sk._unhandled_input(_key_event(int(kc), int(kc), true))
-		if not sk.finished:
-			all_skip = false
-		sk.queue_free()
-	check(all_skip, "intro: ENTER, SPACE and ESC skip the cutscene at once")
-	# Physical key positions only; releases, echo and other keys do not skip.
-	var key_skip := _make_intro()
-	key_skip._unhandled_input(_key_event(KEY_ENTER, KEY_A, true))
-	key_skip._unhandled_input(_key_event(KEY_ENTER, KEY_ENTER, false))
-	key_skip._unhandled_input(_key_event(KEY_A, KEY_A, true))
+	# Per-page skip: ENTER, SPACE, a left click and gamepad A advance exactly one page.
+	var page_skip := _make_intro()
+	check(page_skip.mode == "open" and page_skip.page == 0 and not page_skip.finished, "intro: page 1 opens before the page-skip checks")
+	check(page_skip._hint_text().contains("NEXT PAGE") and page_skip._hint_text().contains("SKIP ALL"), "intro: the hint shows both next-page and skip-all controls (%s)" % page_skip._hint_text())
+	var page_controls := ["ENTER", "SPACE", "left click", "gamepad A"]
+	for ci in page_controls.size():
+		if ci == 0:
+			page_skip._unhandled_input(_key_event(KEY_ENTER, KEY_ENTER, true))
+		elif ci == 1:
+			page_skip._unhandled_input(_key_event(KEY_SPACE, KEY_SPACE, true))
+		elif ci == 2:
+			page_skip._unhandled_input(_mouse_button(MOUSE_BUTTON_LEFT, true))
+		else:
+			page_skip._unhandled_input(_joy_button(JOY_BUTTON_A, true))
+		if ci == 0:
+			check(page_skip.mode == "hold" and page_skip.page == 1 and not page_skip.finished, "intro: next-page input during the opening roll lands on page 2")
+			check(AudioDirector.current_music == IntroScript.MUSIC_TRACK and AudioDirector._music.playing, "intro: skipping a page keeps the intro theme playing")
+		check(page_skip.page == ci + 1 and page_skip.mode == "hold" and not page_skip.finished, "intro: %s skips only the current page (page=%d mode=%s)" % [page_controls[ci], page_skip.page, page_skip.mode])
+		check(is_zero_approx(page_skip.phase_t) and page_skip.page_age >= IntroScript.TEXT_DELAY + IntroScript.TEXT_FADE - 0.0001, "intro: %s lands on a fully readable hold page (phase=%.2f age=%.2f)" % [page_controls[ci], page_skip.phase_t, page_skip.page_age])
+	check(page_skip.page == pages.size() - 1 and page_skip.mode == "hold" and not page_skip.finished, "intro: page skips reach the last page without finishing early")
+	check(page_skip._hint_text().contains("CONTINUE") and page_skip._hint_text().contains("SKIP ALL"), "intro: the last-page hint offers CONTINUE and SKIP ALL (%s)" % page_skip._hint_text())
+	page_skip._unhandled_input(_key_event(KEY_ENTER, KEY_ENTER, true))
+	check(page_skip.finished, "intro: ENTER on the last page continues to the main menu at once")
+	page_skip.queue_free()
+	# Next page during a roll settles on the incoming page instead of jumping two pages.
+	var roll_skip := _make_intro()
+	for i in 600:
+		roll_skip._process(dt)
+		if roll_skip.mode == "roll":
+			break
+	check(roll_skip.mode == "roll" and roll_skip.page == 0, "intro: page 1 starts rolling toward page 2")
+	roll_skip._unhandled_input(_key_event(KEY_ENTER, KEY_ENTER, true))
+	check(roll_skip.page == 1 and roll_skip.mode == "hold" and not roll_skip.finished, "intro: next-page during a roll settles on the incoming page (page=%d mode=%s)" % [roll_skip.page, roll_skip.mode])
+	roll_skip.queue_free()
+	# Next-page input during the outro finishes at once.
+	var outro_skip := _make_intro()
+	for k in 4:
+		outro_skip._unhandled_input(_key_event(KEY_ENTER, KEY_ENTER, true))
+	check(outro_skip.page == pages.size() - 1 and outro_skip.mode == "hold" and not outro_skip.finished, "intro: four next-page presses land on page 5")
+	for i in 420:
+		outro_skip._process(dt)
+		if outro_skip.mode == "outro":
+			break
+	check(outro_skip.mode == "outro" and not outro_skip.finished, "intro: the last page reaches its outro after the hold timer")
+	outro_skip._unhandled_input(_key_event(KEY_SPACE, KEY_SPACE, true))
+	check(outro_skip.finished, "intro: next-page input during the outro finishes at once")
+	outro_skip.queue_free()
+	# Skip-all controls exit at once from the opening, any page and a roll.
+	var escape_skip := _make_intro()
+	escape_skip._unhandled_input(_key_event(KEY_ESCAPE, KEY_ESCAPE, true))
+	check(escape_skip.finished and escape_skip.page == 0, "intro: ESC skips the whole cutscene at once from the opening page")
+	escape_skip.queue_free()
+	var right_skip := _make_intro()
+	right_skip._unhandled_input(_mouse_button(MOUSE_BUTTON_LEFT, true))
+	right_skip._unhandled_input(_mouse_button(MOUSE_BUTTON_LEFT, true))
+	check(right_skip.page == 2 and right_skip.mode == "hold" and not right_skip.finished, "intro: two page skips move to page 3 before the skip-all check")
+	right_skip._unhandled_input(_mouse_button(MOUSE_BUTTON_RIGHT, true))
+	check(right_skip.finished, "intro: a right-click skips the whole cutscene from any page")
+	right_skip.queue_free()
+	var pad_b_skip := _make_intro()
+	pad_b_skip._unhandled_input(_joy_button(JOY_BUTTON_A, true))
+	pad_b_skip._unhandled_input(_joy_button(JOY_BUTTON_A, true))
+	pad_b_skip._unhandled_input(_joy_button(JOY_BUTTON_A, true))
+	check(pad_b_skip.page == 3 and not pad_b_skip.finished, "intro: three gamepad A presses move to page 4 before the skip-all check")
+	pad_b_skip._unhandled_input(_joy_button(JOY_BUTTON_B, true))
+	check(pad_b_skip.finished, "intro: gamepad B skips the whole cutscene at once")
+	pad_b_skip.queue_free()
+	var pad_start_skip := _make_intro()
+	pad_start_skip._unhandled_input(_joy_button(JOY_BUTTON_A, true))
+	for i in 600:
+		pad_start_skip._process(dt)
+		if pad_start_skip.mode == "roll":
+			break
+	check(pad_start_skip.mode == "roll" and pad_start_skip.page == 1, "intro: page 2 starts rolling toward page 3 before the skip-all check")
+	pad_start_skip._unhandled_input(_joy_button(JOY_BUTTON_START, true))
+	check(pad_start_skip.finished, "intro: gamepad Start skips the whole cutscene even during a roll")
+	pad_start_skip.queue_free()
+	# Physical key positions only; releases, echo and other keys do nothing.
+	var guard := _make_intro()
+	guard._unhandled_input(_key_event(KEY_ENTER, KEY_A, true))
+	guard._unhandled_input(_key_event(KEY_ESCAPE, KEY_A, true))
+	guard._unhandled_input(_key_event(KEY_ENTER, KEY_ENTER, false))
+	guard._unhandled_input(_key_event(KEY_SPACE, KEY_SPACE, false))
+	guard._unhandled_input(_key_event(KEY_ESCAPE, KEY_ESCAPE, false))
 	var echo_ev := _key_event(KEY_ENTER, KEY_ENTER, true)
 	echo_ev.echo = true
-	key_skip._unhandled_input(echo_ev)
-	check(not key_skip.finished, "intro: a wrong key position, a key release, key echo and other keys do not skip")
-	key_skip._unhandled_input(_key_event(KEY_A, KEY_ENTER, true))
-	check(key_skip.finished, "intro: the key at the physical ENTER position skips (label A on AZERTY)")
-	key_skip.queue_free()
-	var mouse_skip := _make_intro()
-	var mm := InputEventMouseButton.new()
-	mm.button_index = MOUSE_BUTTON_LEFT
-	mm.pressed = true
-	mouse_skip._unhandled_input(mm)
-	check(mouse_skip.finished, "intro: a mouse click skips the cutscene")
-	mouse_skip.queue_free()
-	var pad_skip := _make_intro()
-	var gb := InputEventJoypadButton.new()
-	gb.button_index = JOY_BUTTON_A
-	gb.pressed = true
-	pad_skip._unhandled_input(gb)
-	check(pad_skip.finished, "intro: a gamepad button skips the cutscene")
-	pad_skip.queue_free()
+	guard._unhandled_input(echo_ev)
+	guard._unhandled_input(_key_event(KEY_A, KEY_A, true))
+	guard._unhandled_input(_mouse_button(MOUSE_BUTTON_LEFT, false))
+	guard._unhandled_input(_mouse_button(MOUSE_BUTTON_RIGHT, false))
+	guard._unhandled_input(_joy_button(JOY_BUTTON_A, false))
+	guard._unhandled_input(_joy_button(JOY_BUTTON_B, false))
+	guard._unhandled_input(_joy_button(JOY_BUTTON_START, false))
+	check(not guard.finished and guard.page == 0 and guard.mode == "open", "intro: wrong key positions, releases, key echo and other inputs do not skip")
+	guard._unhandled_input(_key_event(KEY_A, KEY_ENTER, true))
+	check(not guard.finished and guard.page == 1 and guard.mode == "hold", "intro: the key at the physical ENTER position skips a page (label A on AZERTY)")
+	guard._unhandled_input(_key_event(KEY_A, KEY_ESCAPE, true))
+	check(guard.finished, "intro: the key at the physical ESC position skips the whole cutscene (label A on AZERTY)")
+	guard.queue_free()
 	# Outside of tests, finishing goes to the main menu.
 	var nav_check: Node = load("res://scenes/intro_cutscene.tscn").instantiate()
 	check(IntroScript.MENU_SCENE == "res://scenes/main_menu.tscn" and nav_check.navigate_on_finish, "intro: finishing the cutscene goes to the main menu")

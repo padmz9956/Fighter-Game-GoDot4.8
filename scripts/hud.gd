@@ -198,6 +198,13 @@ func hide_overlay() -> void:
 	overlay_options = []
 
 
+## Change the selected menu row and redraw at once. The HUD stops processing
+## while paused, so selection changes must request their own redraw.
+func set_menu_index(idx: int) -> void:
+	menu_index = idx
+	queue_redraw()
+
+
 func _pause_rects(n: int) -> Array:
 	var out: Array = []
 	for i in n:

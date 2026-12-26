@@ -651,7 +651,7 @@ func _show_pause_menu() -> void:
 	overlay_delay = 0.16
 	menu_index = 0
 	menu_options_ids = ["resume", "controls", "quit"]
-	hud.menu_index = 0
+	hud.set_menu_index(0)
 	hud.show_overlay("pause", ["RESUME", "CONTROLS", "QUIT TO MENU"], "", "", "", GameData.COL_GOLD)
 	_apply_pause_state()
 
@@ -677,7 +677,7 @@ func _move_menu(dir: int) -> void:
 	if count <= 0:
 		return
 	menu_index = posmod(menu_index + dir, count)
-	hud.menu_index = menu_index
+	hud.set_menu_index(menu_index)
 	AudioDirector.sfx("ui_move", 1.0, -7.0)
 
 
@@ -711,7 +711,7 @@ func _restore_match_menu() -> void:
 	overlay_delay = 0.2
 	menu_index = 0
 	menu_options_ids = match_overlay_args.get("ids", [])
-	hud.menu_index = 0
+	hud.set_menu_index(0)
 	hud.show_overlay("match_over",
 		match_overlay_args.get("options", []),
 		str(match_overlay_args.get("title", "")),
@@ -784,7 +784,7 @@ func _do_menu_action(id: String) -> void:
 			overlay_mode = "controls"
 			overlay_delay = 0.12
 			hud.show_overlay("controls")
-			hud.menu_index = 0
+			hud.set_menu_index(0)
 			_apply_pause_state()
 		"quit", "main_menu":
 			_go_scene("res://scenes/main_menu.tscn")
@@ -837,7 +837,7 @@ func _overlay_input(event: InputEvent) -> void:
 		var mi := _option_at(event.position)
 		if mi >= 0 and mi != menu_index:
 			menu_index = mi
-			hud.menu_index = menu_index
+			hud.set_menu_index(menu_index)
 			AudioDirector.sfx("ui_move", 1.0, -8.0)
 		return
 	if overlay_delay > 0.0:
@@ -866,7 +866,7 @@ func _overlay_input(event: InputEvent) -> void:
 			var mi2 := _option_at(event.position)
 			if mi2 >= 0:
 				menu_index = mi2
-				hud.menu_index = mi2
+				hud.set_menu_index(mi2)
 				_activate_current()
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			_overlay_cancel()

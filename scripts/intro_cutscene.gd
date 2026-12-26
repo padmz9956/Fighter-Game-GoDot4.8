@@ -1,7 +1,8 @@
 extends Control
 ## Storybook intro cutscene shown at launch, before the main menu.
 ## Five still illustrations are shown like pages of a giant scroll. The scroll
-## rolls up into view, then each new page slides up from below. Skippable at any time.
+## rolls up into view, then each new page slides up from below. Each page can be
+## skipped on its own, or the whole cutscene can be skipped at once.
 
 const MENU_SCENE := "res://scenes/main_menu.tscn"
 const MUSIC_TRACK := "intro"
@@ -133,17 +134,42 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		if not event.pressed or event.echo:
 			return
-		if _key_is(event, KEY_ENTER) or _key_is(event, KEY_KP_ENTER) or _key_is(event, KEY_SPACE) or _key_is(event, KEY_ESCAPE):
-			_skip()
+		if _key_is(event, KEY_ESCAPE):
+			_skip_all()
+		elif _key_is(event, KEY_ENTER) or _key_is(event, KEY_KP_ENTER) or _key_is(event, KEY_SPACE):
+			_next_page()
 	elif event is InputEventJoypadButton:
-		if event.pressed and event.button_index in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_START]:
-			_skip()
+		if not event.pressed:
+			return
+		if event.button_index in [JOY_BUTTON_B, JOY_BUTTON_START]:
+			_skip_all()
+		elif event.button_index == JOY_BUTTON_A:
+			_next_page()
 	elif event is InputEventMouseButton:
-		if event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			_skip()
+		if not event.pressed:
+			return
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			_next_page()
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			_skip_all()
 
 
-func _skip() -> void:
+func _next_page() -> void:
+	if finished:
+		return
+	if page >= PAGES.size() - 1:
+		AudioDirector.sfx("ui_confirm", 1.0, -3.0)
+		_finish()
+		return
+	page += 1
+	mode = "hold"
+	phase_t = 0.0
+	# Start fully readable so a skipped page does not fade its caption in again.
+	page_age = TEXT_DELAY + TEXT_FADE
+	AudioDirector.sfx("ui_move", 1.0, -7.0)
+
+
+func _skip_all() -> void:
 	if finished:
 		return
 	AudioDirector.sfx("ui_back", 1.0, -4.0)
@@ -254,9 +280,14 @@ func _draw_pips(y_off: float, active_idx: int) -> void:
 			UIKit.diamond(self, c, 4.5, 4.0, Color("d8c598"), Color("100d1c"), 1.5)
 
 
-func _draw_hint() -> void:
+func _hint_text() -> String:
 	var last := page >= PAGES.size() - 1 and mode in ["hold", "outro"]
-	var hint := "ENTER — CONTINUE" if last else "ENTER / ESC / CLICK — SKIP"
+	var action := "CONTINUE" if last else "NEXT PAGE"
+	return "ENTER / SPACE / CLICK — %s     ESC — SKIP ALL" % action
+
+
+func _draw_hint() -> void:
+	var hint := _hint_text()
 	var fsize := 14
 	var w := UIKit.text_w(GameData.FONT_UI, hint, fsize) + 44.0
 	var r := Rect2(GameData.VIEW_W - 46.0 - w, 26.0, w, 34.0)
