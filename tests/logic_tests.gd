@@ -1,6 +1,8 @@
 extends Node
 ## Headless logic verification for Fighter and Battle. Drives updates manually for speed.
 
+const IntroScript := preload("res://scripts/intro_cutscene.gd")
+
 class FoeStub:
 	extends RefCounted
 	var x: float = 800.0
@@ -111,6 +113,7 @@ func _run() -> void:
 	_test_ai_wall_safety()
 	_test_ai_corner_detection()
 	_test_menu_physical_keys()
+	_test_intro_cutscene()
 	_test_full_meter_aura()
 	_test_ai_aura_super_policy()
 	print("LOGIC TESTS: passed=%d failed=%d" % [passed, failed])
@@ -1583,6 +1586,103 @@ func _test_menu_physical_keys() -> void:
 	check(sel.stage_cursor == posmod(s1 + 1, GameData.STAGES.size()), "select stage: D still moves the stage cursor right (%d -> %d)" % [s1, sel.stage_cursor])
 	check(not sel.leaving, "select: stage navigation does not leave the scene")
 	sel.queue_free()
+
+
+func _make_intro() -> Node:
+	var n: Node = load("res://scenes/intro_cutscene.tscn").instantiate()
+	add_child(n)
+	n.set_process(false)
+	n.navigate_on_finish = false
+	return n
+
+
+func _test_intro_cutscene() -> void:
+	print("-- story intro cutscene")
+	var intro := _make_intro()
+	var pages: Array = IntroScript.PAGES
+	check(str(ProjectSettings.get_setting("application/run/main_scene")) == "res://scenes/intro_cutscene.tscn", "intro: the project boots into the story cutscene")
+	check(pages.size() == 5, "intro: the story has five pages")
+	var pages_ok := true
+	for pg in pages:
+		if not (pg.get("image") is Texture2D) or str(pg.get("kicker", "")) == "" or str(pg.get("title", "")) == "" or str(pg.get("text", "")) == "":
+			pages_ok = false
+	check(pages_ok, "intro: every page has a still image, a kicker, a title and story text")
+	var story := ""
+	for pg in pages:
+		story += str(pg["text"]) + " "
+	var low := story.to_lower()
+	check(low.contains("eons ago") and low.contains("gods") and low.contains("warlords") and low.contains("scroll"), "intro: the story tells how ancient gods and warlords forged the scroll eons ago")
+	check(low.contains("tournament") and low.contains("world"), "intro: the scroll foretells a tournament that calls fighters from around the world")
+	check(low.contains("timelines") and low.contains("dimensions"), "intro: fighters come from other timelines and dimensions")
+	check(low.contains("challenge") and low.contains("join their ranks"), "intro: the gods seek a perfect fighter to challenge them and join their ranks")
+	# The scroll rolls up into view, then pages advance by themselves.
+	var dt := 1.0 / 60.0
+	var elapsed := 0.0
+	check(intro.mode == "open" and intro.page == 0, "intro: the cutscene opens with the scroll rising into view")
+	for i in 21:
+		intro._process(dt)
+		elapsed += dt
+	check(intro.mode == "open" and intro.page == 0, "intro: page 1 waits for the opening roll to finish (mode=%s)" % intro.mode)
+	for i in 90:
+		intro._process(dt)
+		elapsed += dt
+	check(intro.mode == "hold" and intro.page == 0, "intro: the first page holds after the scroll opens (mode=%s)" % intro.mode)
+	var saw_roll := false
+	for i in 600:
+		intro._process(dt)
+		elapsed += dt
+		if intro.mode == "roll":
+			saw_roll = true
+		if intro.page == 1 and intro.mode == "hold":
+			break
+	check(saw_roll and intro.page == 1, "intro: page 1 rolls up to reveal page 2")
+	for i in 3600:
+		intro._process(dt)
+		elapsed += dt
+		if intro.finished:
+			break
+	check(intro.finished and intro.page == pages.size() - 1, "intro: the cutscene finishes on its own at the last page (page %d)" % intro.page)
+	check(elapsed > 20.0 and elapsed < 45.0, "intro: the full cutscene is short, about half a minute (%.1f s)" % elapsed)
+	intro.queue_free()
+	# Skipping with ENTER, SPACE, ESC, a click or a gamepad button leaves at once.
+	var all_skip := true
+	for kc in [KEY_ENTER, KEY_SPACE, KEY_ESCAPE]:
+		var sk := _make_intro()
+		sk._unhandled_input(_key_event(int(kc), int(kc), true))
+		if not sk.finished:
+			all_skip = false
+		sk.queue_free()
+	check(all_skip, "intro: ENTER, SPACE and ESC skip the cutscene at once")
+	# Physical key positions only; releases, echo and other keys do not skip.
+	var key_skip := _make_intro()
+	key_skip._unhandled_input(_key_event(KEY_ENTER, KEY_A, true))
+	key_skip._unhandled_input(_key_event(KEY_ENTER, KEY_ENTER, false))
+	key_skip._unhandled_input(_key_event(KEY_A, KEY_A, true))
+	var echo_ev := _key_event(KEY_ENTER, KEY_ENTER, true)
+	echo_ev.echo = true
+	key_skip._unhandled_input(echo_ev)
+	check(not key_skip.finished, "intro: a wrong key position, a key release, key echo and other keys do not skip")
+	key_skip._unhandled_input(_key_event(KEY_A, KEY_ENTER, true))
+	check(key_skip.finished, "intro: the key at the physical ENTER position skips (label A on AZERTY)")
+	key_skip.queue_free()
+	var mouse_skip := _make_intro()
+	var mm := InputEventMouseButton.new()
+	mm.button_index = MOUSE_BUTTON_LEFT
+	mm.pressed = true
+	mouse_skip._unhandled_input(mm)
+	check(mouse_skip.finished, "intro: a mouse click skips the cutscene")
+	mouse_skip.queue_free()
+	var pad_skip := _make_intro()
+	var gb := InputEventJoypadButton.new()
+	gb.button_index = JOY_BUTTON_A
+	gb.pressed = true
+	pad_skip._unhandled_input(gb)
+	check(pad_skip.finished, "intro: a gamepad button skips the cutscene")
+	pad_skip.queue_free()
+	# Outside of tests, finishing goes to the main menu.
+	var nav_check: Node = load("res://scenes/intro_cutscene.tscn").instantiate()
+	check(IntroScript.MENU_SCENE == "res://scenes/main_menu.tscn" and nav_check.navigate_on_finish, "intro: finishing the cutscene goes to the main menu")
+	nav_check.free()
 
 
 func _test_full_meter_aura() -> void:

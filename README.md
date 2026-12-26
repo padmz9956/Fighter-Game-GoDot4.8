@@ -10,7 +10,7 @@ and a Training mode for practicing specials and combos against a passive dummy.
 
 1. Install **Godot 4.8** (standard build, no C# needed).
 2. Start Godot, click **Import**, and select `project.godot` from this folder.
-3. Press **F5** (or the Play button) to run. The game starts in `scenes/main_menu.tscn`.
+3. Press **F5** (or the Play button) to run. The game starts with a short story cutscene (`scenes/intro_cutscene.tscn`), then opens `scenes/main_menu.tscn`.
 
 The first open re-imports the textures, fonts and audio. Everything in the game is drawn and
 generated from code plus the files in `assets/`; there are no plugins or extra downloads.
@@ -26,6 +26,14 @@ Fight controls are read from key constants in `scripts/battle.gd` (see section 6
 ---
 
 ## 2. Game modes
+
+When the game launches, a short storybook cutscene plays before the main menu (about 30 seconds, five
+still illustrations in `assets/intro/`). It tells how ancient fighting gods and warlords forged a scroll
+that foretold a tournament calling fighters from around the world and from other timelines and
+dimensions, to find a perfect fighter who can challenge them and join their ranks. The scroll rolls up
+into view and each page slides up from below. Press `ENTER`, `SPACE`, `ESC`, a gamepad button or click
+the mouse to skip it at any time. The page images, titles and text live in `PAGES` at the top of
+`scripts/intro_cutscene.gd`.
 
 | Mode | Description |
 | --- | --- |
@@ -150,12 +158,14 @@ autoload/
   game_state.gd          Global session state, arcade ladders, training setup, scene switching
   audio_director.gd      Music crossfades, stings, pooled SFX playback and a Master bus limiter
 scenes/
+  intro_cutscene.tscn    Story intro cutscene (skippable scroll pages before the main menu)
   main_menu.tscn         Title screen (ARCADE / VERSUS / TRAINING / HOW TO PLAY / QUIT)
   character_select.tscn  Fighter select, arcade CPU roulette, versus stage select overlay
   battle.tscn            Battle scene for Arcade, Versus and Training (built from code by scripts/battle.gd)
 scripts/
   game_data.gd           Fighters, stages, attack data, specials, supers, constants
   ui_kit.gd              Shared drawing helpers, fonts and colors
+  intro_cutscene.gd      Story intro cutscene logic, page text and scroll drawing
   main_menu.gd           Main menu logic and overlays
   character_select.gd    Character select and stage select logic (also starts Training)
   battle.gd              Match controller: rounds, timer, KO flow, overlays, scene navigation, training rules
@@ -167,6 +177,7 @@ scripts/
   fx.gd                  Hit sparks, dust, guard sparks and impact bursts
   stage.gd               Stage backgrounds, animated details and crowd
 assets/
+  intro/                 01_forged.jpg ... 05_arena.jpg (story cutscene stills)
   backgrounds/           harbor.jpg, temple.jpg
   ui/                    title_keyart.jpg
   portraits/             kaito.jpg, titan.jpg, reina.jpg, volt.jpg
@@ -182,6 +193,9 @@ assets/
 - **Fighter stats, new attacks, specials, supers, stage data**: `scripts/game_data.gd`.
 - **Arcade ladder, opponents, stages per bout, AI difficulty**: `GameState.ARCADE_LADDERS`,
   `ARCADE_STAGES`, `ARCADE_DIFFICULTY`, `ARCADE_BOUT_NAMES` in `autoload/game_state.gd`.
+- **Story intro pages**: the images, titles and text are in `PAGES` at the top of `scripts/intro_cutscene.gd`;
+  the timing constants (`OPEN_TIME`, `ROLL_TIME`, `PAGE_HOLD`, `LAST_PAGE_HOLD`) and the skip keys are in the
+  same script. Put new stills in `assets/intro/`.
 - **Round count / timer / meter cap**: `ROUNDS_TO_WIN`, `ROUND_TIME`, `METER_MAX` in `scripts/game_data.gd`.
 - **Training dummy and refill rates**: `GameState.training_dummy_for()` in `autoload/game_state.gd` picks the
   dummy fighter; `_training_upkeep()` in `scripts/battle.gd` sets the dummy heal rate, the player meter refill
@@ -220,9 +234,9 @@ and the menu scripts, so update those too if you remap menu keys.
 
 - **Game design, code and procedural art**: created for this project (original game, not affiliated with any
   existing fighting-game franchise).
-- **Key art, stage backgrounds, character portraits and Kaito and Titan sprite art**: AI-generated illustrations and
+- **Key art, stage backgrounds, character portraits, story intro stills and Kaito and Titan sprite art**: AI-generated illustrations and
   sprite sheets made specifically for this project, then cut out, aligned and packed (`assets/backgrounds`,
-  `assets/ui`, `assets/portraits`, `assets/fighters/kaito`, `assets/fighters/titan`).
+  `assets/ui`, `assets/portraits`, `assets/intro`, `assets/fighters/kaito`, `assets/fighters/titan`).
 - **Fonts**: *Bangers*, *Russo One* and *Press Start 2P*, all under the SIL Open Font License 1.1.
   License texts are included in `assets/fonts/OFL-*.txt`.
 - **Music and sound effects**: synthesized for this project; free to use with the project.
