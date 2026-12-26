@@ -229,9 +229,12 @@ func _recent_dirs(window: float) -> Array:
 
 
 func _motion_dp() -> bool:
-	# Forward -> down (or down-back) -> down-forward. A mere forward -> down-forward
-	# (walking forward, then crouching forward) must stay a normal crouch attack.
+	# Forward -> down (or down-back) -> down-forward, ending on down-forward. A mere
+	# forward -> down-forward (walking forward, then crouching forward) must stay a
+	# normal crouch attack, and rolling on to forward is a QCF, not a DP.
 	var s := _recent_dirs(0.5)
+	if s.is_empty() or int(s.back()) != 3:
+		return false
 	for i in s.size():
 		if int(s[i]) == 6:
 			for j in range(i + 1, s.size()):
@@ -243,8 +246,12 @@ func _motion_dp() -> bool:
 
 
 func _motion_qcf() -> bool:
-	# Down (or down-back) -> down-forward -> forward.
+	# Down (or down-back) -> down-forward -> forward, ending on forward. A forward held
+	# from walking before the down is not the start of a DP, so walk -> 2 -> 3 -> 6
+	# gives the QCF instead of a stale DP match.
 	var s := _recent_dirs(0.45)
+	if s.is_empty() or int(s.back()) != 6:
+		return false
 	for i in s.size():
 		if int(s[i]) in [1, 2]:
 			for j in range(i + 1, s.size()):
@@ -355,12 +362,14 @@ func _update_ground_free(delta: float) -> void:
 
 func _try_motion_special(btn: String) -> bool:
 	var heavy := btn == "hp" or btn == "hk"
-	if _motion_dp():
-		dir_hist.clear()
-		return _start_dp(heavy)
+	# Each motion must end on its own last direction, so the two checks cannot both
+	# match the same history. Check the quarter circle first.
 	if _motion_qcf():
 		dir_hist.clear()
 		return _start_projectile(heavy)
+	if _motion_dp():
+		dir_hist.clear()
+		return _start_dp(heavy)
 	return false
 
 
@@ -418,7 +427,12 @@ func _update_hitstun(delta: float) -> void:
 	vx = move_toward(vx, 0.0, PUSH_FRICTION * delta)
 	if hitstun <= 0.0:
 		vx = 0.0
-		_go("idle", "idle", 999.0)
+		if grounded:
+			_go("idle", "idle", 999.0)
+		else:
+			# A target held in the air by a multi-hit super falls again if the hits stop early.
+			vy = 0.0
+			_go("jump", "jump", 999.0)
 
 
 func _scaled_attack(base: Dictionary) -> Dictionary:
@@ -500,6 +514,13 @@ func _start_dp(heavy: bool) -> bool:
 func start_super() -> bool:
 	if not grounded or not is_free_state() or meter < GameData.METER_MAX - 0.001:
 		return false
+	if battle != null:
+		if str(battle.phase) != "fight":
+			return false
+		# The clock already reached zero this frame, so the round ends before the super
+		# can resolve. Do not start it, and do not spend the meter.
+		if str(battle.mode) != "training" and float(battle.timer_left) <= 0.0:
+			return false
 	meter = 0.0
 	var atk := GameData.make_super_attack(char_id)
 	var spd := maxf(0.5, float(data.get("atk_speed", 1.0)))
@@ -516,6 +537,20 @@ func start_super() -> bool:
 	_go("super", "super", float(atk.total))
 	if battle != null:
 		battle.on_super_start(self, atk)
+	return true
+
+
+func cancel_super_startup() -> bool:
+	# The round ended before the super projectile spawned: drop the move and give the
+	# meter back so a super that never resolved is not lost.
+	if state != "super" or attack.is_empty() or bool(attack.get("spawned", false)):
+		return false
+	meter = GameData.METER_MAX
+	attack = {}
+	attack_key = ""
+	attack_connected = false
+	invuln = 0.0
+	_go("idle", "idle", 999.0)
 	return true
 
 
@@ -717,7 +752,9 @@ func take_hit(atk: Dictionary, source, from_x: float) -> Dictionary:
 		_begin_knockdown(atk, true, from_x)
 		return {"result": "ko", "dmg": final_dmg, "contact": contact, "knockdown": true}
 
-	var must_knock := bool(atk.get("knockdown", false)) or not grounded
+	# A non-final hit of a multi-hit super holds an airborne target in hitstun instead
+	# of knocking it down (Battle._apply_hit sets "air_hold" for those hits).
+	var must_knock := bool(atk.get("knockdown", false)) or (not grounded and not bool(atk.get("air_hold", false)))
 	if must_knock:
 		_begin_knockdown(atk, false, from_x)
 		return {"result": "hit", "dmg": final_dmg, "contact": contact, "knockdown": true}

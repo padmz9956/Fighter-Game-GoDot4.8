@@ -286,6 +286,15 @@ func _end_round(winner_idx: int, reason: String) -> void:
 	hud.show_hint = false
 	_clear_all_press()
 	_clear_projectiles()
+	# Supers still in startup must not resolve after the round is over: cancel them,
+	# refund the meter, and stop any cut-in so TIME UP / K.O. is shown cleanly.
+	p1.cancel_super_startup()
+	p2.cancel_super_startup()
+	if super_freeze > 0.0 or hud.super_cine_active:
+		super_freeze = 0.0
+		hud.super_cine_active = false
+		if fx_layer != null:
+			fx_layer.process_mode = Node.PROCESS_MODE_INHERIT
 	if reason == "ko" or reason == "double_ko":
 		slowmo = 0.22 if reason == "ko" else 0.26
 		hitstop = maxf(hitstop, 0.14)
@@ -922,6 +931,9 @@ func _apply_hit(attacker, defender, atk: Dictionary, from_x: float, projectile, 
 			hit_atk["knockdown"] = final_hit
 			hit_atk["heavy"] = final_hit
 			if not final_hit:
+				# Hold an airborne target in hitstun so the rest of the hits connect
+				# instead of knocking it down and waiting for its wake-up.
+				hit_atk["air_hold"] = true
 				hit_atk["hitstun"] = maxf(float(hit_atk.get("hitstun", 0.4)), float(projectile.hit_interval) + 0.16)
 	if mode == "training" and defender == p2:
 		# The dummy never goes down: leave at least 1 HP so a combo can be repeated.
@@ -1024,6 +1036,10 @@ func _apply_hit(attacker, defender, atk: Dictionary, from_x: float, projectile, 
 # Projectiles
 # ----------------------------------------------------------------------------
 func spawn_projectile(fighter, atk: Dictionary) -> void:
+	# Projectiles only exist during a live round: a special that was still in startup
+	# when the round ended must not leave a frozen projectile on screen.
+	if phase != "fight":
+		return
 	var proj := Projectile.new()
 	world.add_child(proj)
 	proj.setup(fighter, atk)
