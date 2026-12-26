@@ -92,6 +92,9 @@ func _run() -> void:
 	_test_titan_super_alignment()
 	_test_training_mode()
 	_test_press_buffer_chain()
+	_test_qcf_after_walk_forward()
+	_test_super_vs_airborne_target()
+	_test_super_cancelled_on_round_end()
 	_test_game_state_ladder()
 	_test_p1_physical_keys()
 	_test_ai_wall_safety()
@@ -820,6 +823,280 @@ func _test_press_buffer_chain() -> void:
 			followed = true
 	check(not followed, "an attack pressed during a projectile special expires instead of auto-firing")
 	_free_battle(b)
+
+
+func _test_qcf_after_walk_forward() -> void:
+	print("-- review fix: QCF after walking forward")
+	var f := _make_fighter(0, "kaito", 420.0, 1, 800.0)
+	# Walk forward, then roll down -> down-forward -> forward + LP without a neutral gap.
+	for i in 6:
+		_frame(f, {"right": true})
+	for i in 5:
+		_frame(f, {"down": true})
+	for i in 4:
+		_frame(f, {"down": true, "right": true})
+	for i in 3:
+		_frame(f, {"right": true})
+	_frame(f, {"right": true, "lp": true})
+	check(f.attack_key == "special" and f.state == "attack", "walk forward then QCF + LP gives the projectile special, not a DP (got %s/%s)" % [f.attack_key, f.state])
+	check(str(f.attack.get("style", "")) == "sunfire" and f.grounded, "the QCF after walking forward stays grounded and keeps the sunfire style")
+	_sim(f, 0.5, {})
+	# A slightly longer walk forward must give the same result.
+	f.reset_match(420.0, 1)
+	for i in 10:
+		_frame(f, {"right": true})
+	for i in 5:
+		_frame(f, {"down": true})
+	for i in 4:
+		_frame(f, {"down": true, "right": true})
+	for i in 3:
+		_frame(f, {"right": true})
+	_frame(f, {"right": true, "hp": true})
+	check(f.attack_key == "special" and f.state == "attack", "a longer walk forward then QCF + HP also gives the projectile special (got %s/%s)" % [f.attack_key, f.state])
+	_sim(f, 0.5, {})
+	# A real DP after walking forward ends on down-forward and must still fire.
+	f.reset_match(420.0, 1)
+	for i in 6:
+		_frame(f, {"right": true})
+	for i in 5:
+		_frame(f, {"down": true})
+	for i in 4:
+		_frame(f, {"down": true, "right": true})
+	_frame(f, {"down": true, "right": true, "hp": true})
+	check(f.attack_key == "dp" and f.state == "dp", "walk forward then a true DP still fires (got %s/%s)" % [f.attack_key, f.state])
+	f.queue_free()
+
+
+func _test_super_vs_airborne_target() -> void:
+	print("-- review fix: multi-hit super against an airborne target")
+	# A normal hit on an airborne target still knocks down.
+	var jf := _make_fighter(0, "kaito", 500.0, 1, 800.0)
+	_frame(jf, {"jump": true})
+	_sim(jf, 0.15, {})
+	var air_res: Dictionary = jf.take_hit(GameData.get_attack("hp").duplicate(true), null, jf.x + 300.0)
+	check(str(air_res.get("result", "")) == "hit" and bool(air_res.get("knockdown", false)) and jf.state == "knockdown", "a normal hit on an airborne fighter still knocks down")
+	jf.queue_free()
+
+	var b = _battle("versus", "kaito", "volt", 0)
+	_disable_cpu(b)
+	_step_battle(b, 1.05)
+	check(b.phase == "fight", "super vs airborne: fight begins")
+	b.p1.reset_round(480.0, 1)
+	b.p2.reset_round(760.0, -1)
+	b.p1.health = b.p1.max_health
+	b.p2.health = b.p2.max_health
+	b.p1.meter = 100.0
+	b.p2.meter = 0.0
+	b._clear_all_press()
+	_step_battle(b, 0.05)
+	var hp0: float = b.p2.health
+	check(b.p1.start_super(), "kaito super starts for the airborne test")
+	var saw_proj := false
+	for i in 240:
+		b._process(1.0 / 60.0)
+		if b.projectiles.size() == 1 and bool(b.projectiles[0].is_super):
+			saw_proj = true
+			break
+	check(saw_proj and b.super_freeze <= 0.0, "super projectile spawned after the freeze")
+	# Jump P2 into the incoming projectile so the first hit lands in the air.
+	b._press(1, "jump")
+	var first_hit := -1
+	var last_hit := -1
+	var max_combo := 0
+	var first_hit_airborne := false
+	var recovered_early := false
+	var proj_seen_after_first := false
+	var prev_hp: float = b.p2.health
+	for i in 360:
+		b._process(1.0 / 60.0)
+		if b.p2.health < prev_hp - 0.001:
+			if first_hit < 0:
+				first_hit = i
+				first_hit_airborne = not b.p2.grounded and float(b.p2.air_height) > 1.0
+			last_hit = i
+			prev_hp = b.p2.health
+		max_combo = maxi(max_combo, int(b.combo_hits[0]))
+		if first_hit >= 0 and not b.projectiles.is_empty():
+			proj_seen_after_first = true
+			if b.p2.state in ["getup", "idle", "land", "walk_f", "walk_b", "crouch", "block", "block_crouch"]:
+				recovered_early = true
+		if first_hit >= 0 and b.p2.state == "idle" and b.p2.can_be_hit():
+			break
+	check(first_hit >= 0 and first_hit_airborne, "the super's first hit lands on an airborne target (frame %d)" % first_hit)
+	check(max_combo == 6, "the airborne super lands all six hits in one combo (max=%d)" % max_combo)
+	check(absf((hp0 - b.p2.health) - 33.0) < 0.05, "the airborne super deals 33 damage (dealt %.2f)" % (hp0 - b.p2.health))
+	check(not recovered_early, "the target stays held in hitstun until the final hit (no knockdown or getup between hits)")
+	check(last_hit - first_hit <= 75, "all six hits land back-to-back without waiting for a wake-up (%d frames)" % (last_hit - first_hit))
+	check(proj_seen_after_first, "the super projectile is still alive after the first hit")
+	var t_up := _step_until(b, func() -> bool: return b.p2.grounded and b.p2.state == "idle" and b.p2.can_be_hit(), 4.0)
+	check(t_up > 0.0, "the airborne target lands after the final hit, gets up and can be hit again")
+	_free_battle(b)
+
+
+func _test_super_cancelled_on_round_end() -> void:
+	print("-- review fix: super startup is cancelled when the round ends")
+	# (a) Super pressed on the frame the clock hits zero: no cut-in, no meter spent.
+	var b = _battle("versus", "kaito", "reina", 0)
+	_disable_cpu(b)
+	_step_battle(b, 1.05)
+	b.p1.reset_round(480.0, 1)
+	b.p2.reset_round(760.0, -1)
+	b.p1.health = 80.0
+	b.p2.health = 40.0
+	b.p1.meter = 100.0
+	b.p2.meter = 0.0
+	b._clear_all_press()
+	_step_battle(b, 0.05)
+	b.timer_left = 0.01
+	b._press(0, "super")
+	var saw_cine_a := false
+	var saw_proj_a := false
+	var saw_super_a := false
+	var announce_a := ""
+	for i in 160:
+		b._process(1.0 / 60.0)
+		if b.hud.super_cine_active:
+			saw_cine_a = true
+		if not b.projectiles.is_empty():
+			saw_proj_a = true
+		if b.phase != "fight" and b.p1.state == "super":
+			saw_super_a = true
+		if b.phase == "round_end" and announce_a == "":
+			announce_a = str(b.hud.announce.get("text", ""))
+		if b.phase == "intro":
+			break
+	check(announce_a == "TIME UP", "time-up on the super frame shows TIME UP (got '%s')" % announce_a)
+	check(not saw_cine_a, "no super cut-in when the clock hits zero on the super frame")
+	check(not saw_proj_a, "no projectile spawns during round end (same-frame time-up)")
+	check(not saw_super_a, "the fighter does not stay in super startup during round end")
+	check(absf(b.p1.meter - 100.0) < 0.01, "the super meter is kept when the super is refused (meter=%.1f)" % b.p1.meter)
+	_free_battle(b)
+
+	# (b) Time runs out during super startup after the freeze: the super is cancelled and refunded.
+	var b2 = _battle("versus", "kaito", "volt", 0)
+	_disable_cpu(b2)
+	_step_battle(b2, 1.05)
+	b2.p1.reset_round(480.0, 1)
+	b2.p2.reset_round(760.0, -1)
+	b2.p1.health = 40.0
+	b2.p2.health = 80.0
+	b2.p1.meter = 100.0
+	b2.p2.meter = 0.0
+	b2._clear_all_press()
+	_step_battle(b2, 0.05)
+	b2.timer_left = 0.03
+	b2._press(0, "super")
+	var saw_freeze_b := false
+	var saw_proj_b := false
+	var saw_super_b := false
+	var cine_on_timeup_b := false
+	var announce_b := ""
+	for i in 200:
+		b2._process(1.0 / 60.0)
+		if b2.super_freeze > 0.0 and b2.phase == "fight":
+			saw_freeze_b = true
+		if b2.phase != "fight" and b2.p1.state == "super":
+			saw_super_b = true
+		if not b2.projectiles.is_empty():
+			saw_proj_b = true
+		if b2.phase == "round_end" and announce_b == "":
+			announce_b = str(b2.hud.announce.get("text", ""))
+			cine_on_timeup_b = b2.hud.super_cine_active
+		if b2.phase == "intro":
+			break
+	check(saw_freeze_b, "time-up during super startup: the super cinematic played during the fight")
+	check(announce_b == "TIME UP" and not cine_on_timeup_b, "no cut-in is drawn over TIME UP (announce='%s')" % announce_b)
+	check(not saw_proj_b, "the cancelled super never spawns its projectile during round end")
+	check(not saw_super_b, "super startup is cancelled when time runs out during it")
+	check(absf(b2.p1.meter - 100.0) < 0.01, "the meter is refunded when time runs out during super startup (meter=%.1f)" % b2.p1.meter)
+	_free_battle(b2)
+
+	# (c) A projectile K.O. on the same frame the super starts cancels the cut-in and the super.
+	var b3 = _battle("versus", "kaito", "volt", 0)
+	_disable_cpu(b3)
+	_step_battle(b3, 1.05)
+	b3.p1.reset_round(420.0, 1)
+	b3.p2.reset_round(820.0, -1)
+	b3.p1.health = b3.p1.max_health
+	b3.p2.health = 5.0
+	b3.p1.meter = 100.0
+	b3.p2.meter = 0.0
+	b3._clear_all_press()
+	_step_battle(b3, 0.05)
+	check(b3.p1._start_projectile(false), "special starts to set up the projectile K.O.")
+	var saw_setup_proj := false
+	for i in 60:
+		b3._process(1.0 / 60.0)
+		if b3.projectiles.size() == 1:
+			saw_setup_proj = true
+			break
+	check(saw_setup_proj, "the set-up projectile is in flight")
+	var armed := false
+	for i in 120:
+		if b3.phase != "fight":
+			break
+		b3._process(1.0 / 60.0)
+		if b3.phase != "fight":
+			break
+		if b3.projectiles.size() == 1 and b3.p1.state == "idle" and float(b3.projectiles[0].position.x) >= b3.p2.x - 64.0:
+			armed = true
+			break
+	check(armed and b3.phase == "fight" and b3.p2.health > 0.0, "the set-up projectile is one frame away from the K.O.")
+	# Press super so the next frame starts the super and lands the projectile K.O. together.
+	b3._press(0, "super")
+	var saw_cine_c := false
+	var saw_super_c := false
+	var saw_proj_c := false
+	var announce_c := ""
+	var reason_c := ""
+	for i in 220:
+		if b3.phase == "round_end" and announce_c == "":
+			announce_c = str(b3.hud.announce.get("text", ""))
+			reason_c = b3.round_end_reason
+		if b3.phase != "fight":
+			if b3.hud.super_cine_active:
+				saw_cine_c = true
+			if b3.p1.state == "super":
+				saw_super_c = true
+			if not b3.projectiles.is_empty():
+				saw_proj_c = true
+		if b3.phase == "intro":
+			break
+		b3._process(1.0 / 60.0)
+	check(reason_c == "ko" and announce_c == "K.O.", "the projectile K.O. ends the round (reason=%s announce='%s')" % [reason_c, announce_c])
+	check(not saw_cine_c, "the super cut-in does not play over K.O.")
+	check(not saw_super_c, "the super is cancelled when the K.O. lands on its start frame")
+	check(not saw_proj_c, "no new projectile appears during the K.O. sequence")
+	check(absf(b3.p1.meter - 100.0) < 0.01, "the super meter is refunded after the K.O. cancels the super (meter=%.1f)" % b3.p1.meter)
+	_free_battle(b3)
+
+	# (d) A regular special still in startup when the clock runs out does not spawn in round end.
+	var b4 = _battle("versus", "kaito", "reina", 0)
+	_disable_cpu(b4)
+	_step_battle(b4, 1.05)
+	b4.p1.reset_round(480.0, 1)
+	b4.p2.reset_round(760.0, -1)
+	b4.p1.health = 80.0
+	b4.p2.health = 40.0
+	b4.p1.meter = 0.0
+	b4.p2.meter = 0.0
+	b4._clear_all_press()
+	_step_battle(b4, 0.05)
+	b4.timer_left = 0.01
+	check(b4.p1._start_projectile(false), "special starts on the last frame of the round")
+	var saw_proj_d := false
+	var announce_d := ""
+	for i in 160:
+		b4._process(1.0 / 60.0)
+		if not b4.projectiles.is_empty():
+			saw_proj_d = true
+		if b4.phase == "round_end" and announce_d == "":
+			announce_d = str(b4.hud.announce.get("text", ""))
+		if b4.phase == "intro":
+			break
+	check(announce_d == "TIME UP", "special at time-up: TIME UP is shown (got '%s')" % announce_d)
+	check(not saw_proj_d, "a special in startup does not spawn its projectile during round end")
+	_free_battle(b4)
 
 
 func _test_game_state_ladder() -> void:
