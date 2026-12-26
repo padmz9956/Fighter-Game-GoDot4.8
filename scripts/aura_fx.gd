@@ -1,6 +1,8 @@
 class_name AuraFX
 extends Node2D
-## Full-meter energy aura drawn behind a fighter.
+## Full-meter energy aura drawn behind a fighter, in the style of a Dragon Ball Z
+## Super Saiyan power-up: a tall jagged flame crown around the body, a white-hot
+## core, a gold outer flame and small crackling lightning bolts.
 ##
 ## Reuse for any character: the colours come from GameData.aura_colors(data)
 ## (optional "aura_color" / "aura_color2" keys in GameData.CHARACTERS, falling back
@@ -20,6 +22,39 @@ var body_h: float = 320.0
 var body_w: float = 64.0
 var fx_seed: int = 1
 var fade_speed: float = 7.0
+
+# Flame tongues around the body, back to front.
+# [base_x (in w), base_y (in h), tip_x (in w), tip_y (in h), half_width (in w), bend (in w)]
+const TONGUES: Array = [
+	# Low side flames along the legs and hips.
+	[-0.55, -0.02, -0.98, -0.58, 0.42, -0.22],
+	[0.55, -0.02, 0.98, -0.58, 0.42, 0.22],
+	[-0.80, -0.18, -1.55, -0.42, 0.40, -0.30],
+	[0.80, -0.18, 1.55, -0.42, 0.40, 0.30],
+	# Shoulder flames flaring out and up.
+	[-0.72, -0.28, -1.38, -0.88, 0.42, -0.28],
+	[0.72, -0.28, 1.38, -0.88, 0.42, 0.28],
+	[-0.50, -0.20, -0.92, -1.08, 0.42, -0.20],
+	[0.50, -0.20, 0.92, -1.08, 0.42, 0.20],
+	# Secondary tongues for a jagged, less symmetric outline.
+	[-0.66, -0.10, -1.18, -0.66, 0.34, -0.26],
+	[0.66, -0.10, 1.18, -0.66, 0.34, 0.26],
+	[-0.38, -0.14, -0.76, -1.14, 0.34, -0.16],
+	[0.38, -0.14, 0.76, -1.14, 0.34, 0.16],
+	# Crown: tall centre flames rising above the head.
+	[-0.26, -0.10, -0.56, -1.24, 0.46, -0.16],
+	[0.26, -0.10, 0.56, -1.24, 0.46, 0.16],
+	[0.0, -0.10, 0.0, -1.34, 0.50, 0.0],
+]
+
+# Lightning bolts around the body: [start (in w, h), drift (in w, h)].
+const BOLTS: Array = [
+	[Vector2(-1.02, -0.80), Vector2(-0.52, 0.58)],
+	[Vector2(0.98, -0.64), Vector2(0.52, -0.52)],
+	[Vector2(0.96, -0.26), Vector2(0.60, 0.30)],
+	[Vector2(-0.86, -0.20), Vector2(-0.55, 0.24)],
+	[Vector2(-0.34, -1.16), Vector2(-0.50, -0.22)],
+]
 
 
 func configure(primary: Color, highlight: Color, p_height: float, p_width: float, p_seed: int = 1) -> void:
@@ -63,69 +98,112 @@ func _diamond(center: Vector2, rx: float, ry: float, rot: float, col: Color) -> 
 	draw_colored_polygon(PackedVector2Array([center - ay, center + ax, center + ay, center - ax]), col)
 
 
+## Flame tongue polygon: wide rounded base, pinched waist, sharp tip, bent sideways.
+func _flame_poly(base: Vector2, tip: Vector2, half_w: float, bend: float) -> PackedVector2Array:
+	var axis: Vector2 = tip - base
+	var length: float = maxf(axis.length(), 1.0)
+	var dir: Vector2 = axis / length
+	var side := Vector2(-dir.y, dir.x)
+	# Local points: x = lateral fraction of half_w, y = distance along the tongue (0 base .. 1 tip).
+	var left_local := [Vector2(-1.0, 0.0), Vector2(-1.12, 0.28), Vector2(-0.72, 0.58), Vector2(-0.30, 0.84), Vector2(0.0, 1.0)]
+	var right_local := [Vector2(0.32, 0.82), Vector2(0.78, 0.55), Vector2(1.08, 0.27), Vector2(1.0, 0.0)]
+	var pts := PackedVector2Array()
+	for p in left_local:
+		var u: float = p.y
+		pts.append(base + dir * (u * length) + side * (p.x * half_w + bend * sin(u * PI) * 0.6))
+	for p in right_local:
+		var u: float = p.y
+		pts.append(base + dir * (u * length) + side * (p.x * half_w + bend * sin(u * PI) * 0.6))
+	return pts
+
+
 func _draw() -> void:
 	if intensity <= 0.004:
 		return
 	var a: float = clampf(intensity, 0.0, 1.0)
 	var pulse: float = 0.5 + 0.5 * sin(t * 5.2)
-	var breathe: float = 1.0 + 0.05 * pulse
+	var breathe: float = 1.0 + 0.04 * pulse
 	var c1 := aura_color
 	var c2 := aura_color2
+	var hot: Color = c2.lerp(Color(1, 1, 1), 0.45)
 	var w := body_w
 	var h := body_h
-	# Tall energy column: soft ribbons rising behind the whole body, fading toward the top.
-	for i in 3:
-		var cx: float = (float(i) - 1.0) * w * 0.72
-		var sway_top: float = sin(t * 2.2 + float(i) * 1.3) * w * 0.2
-		var half_y: float = -h * 0.55
-		var top_y: float = -h * (1.06 + 0.05 * sin(t * 3.0 + float(i)))
-		var col: Color = c2 if i == 1 else c1
-		var rib_w: float = w * (0.72 + 0.1 * float(i % 2))
-		draw_line(Vector2(cx * 0.65, -h * 0.06), Vector2(cx * 0.8 + sway_top * 0.4, half_y), Color(col, 0.13 * a), rib_w, true)
-		draw_line(Vector2(cx * 0.8 + sway_top * 0.4, half_y), Vector2(cx + sway_top, top_y), Color(col, 0.07 * a), rib_w * 0.8, true)
-	# Body glow: tall soft ovals behind the fighter.
-	draw_set_transform(Vector2(0.0, -h * 0.48), 0.0, Vector2(1.0, 1.52))
-	draw_circle(Vector2.ZERO, w * 1.95 * breathe, Color(c1, 0.13 * a), true, -1.0, true)
-	draw_circle(Vector2.ZERO, w * 1.45 * breathe, Color(c1, 0.19 * a), true, -1.0, true)
-	draw_circle(Vector2.ZERO, w * 1.02 * breathe, Color(c2, 0.16 * a), true, -1.0, true)
-	# Ground energy ring at the feet.
+	var waist: Vector2 = Vector2(0.0, -h * 0.46)
+
+	# Soft halo glow behind everything.
+	draw_set_transform(waist, 0.0, Vector2(1.0, 1.55))
+	draw_circle(Vector2.ZERO, w * 2.05 * breathe, Color(c1, 0.10 * a), true, -1.0, true)
+	draw_circle(Vector2.ZERO, w * 1.50 * breathe, Color(c1, 0.16 * a), true, -1.0, true)
+	draw_circle(Vector2.ZERO, w * 1.05 * breathe, Color(c2, 0.13 * a), true, -1.0, true)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	# Flame crown: each tongue has a saturated outer layer with a crisp edge and a pale hot core.
+	for i in TONGUES.size():
+		var tg: Array = TONGUES[i]
+		var ph: float = float(i) * 1.37 + _h(i + 7) * 2.0
+		var flick: float = 1.0 + 0.06 * sin(t * 8.5 + ph) + 0.03 * sin(t * 15.5 + ph * 2.1)
+		var sway: float = (0.030 * sin(t * 4.2 + ph * 1.7) + 0.012 * sin(t * 9.1 + ph)) * h
+		var base := Vector2(float(tg[0]) * w, float(tg[1]) * h)
+		var tip_x: float = float(tg[2]) * w + (_h(i + 19) - 0.5) * 0.14 * w
+		var tip_h: float = float(tg[3]) * (1.0 + (_h(i + 29) - 0.5) * 0.10)
+		var tip := Vector2(tip_x + sway * (0.45 + 0.55 * absf(float(tg[2]))), tip_h * h * flick)
+		var hw: float = float(tg[4]) * w
+		var bend: float = float(tg[5]) * w
+		var outer := _flame_poly(base, tip, hw, bend)
+		draw_colored_polygon(outer, Color(c1, 0.76 * a))
+		var loop := outer.duplicate()
+		loop.append(outer[0])
+		draw_polyline(loop, Color(c1.darkened(0.08), 0.92 * a), 3.0, true)
+		# Pale inner flame sits inside the tongue, leaving the outer colour as a rim.
+		var axis: Vector2 = tip - base
+		var inner := _flame_poly(base + axis * 0.04, base + axis * 0.82, hw * 0.56, bend * 0.6)
+		draw_colored_polygon(inner, Color(hot, 0.88 * a))
+
+	# White-hot glow right behind the torso.
+	draw_set_transform(waist, 0.0, Vector2(1.0, 1.62))
+	draw_circle(Vector2.ZERO, w * 0.86 * breathe, Color(hot, 0.46 * a), true, -1.0, true)
+	draw_circle(Vector2.ZERO, w * 0.58 * breathe, Color(1, 1, 1, 0.32 * a), true, -1.0, true)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	# Soft ground ring at the feet.
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.24))
-	var ring_r := w * (2.15 + 0.16 * pulse)
-	draw_circle(Vector2.ZERO, ring_r * 0.7, Color(c1, 0.2 * a), true, -1.0, true)
-	draw_arc(Vector2.ZERO, ring_r, 0.0, TAU, 44, Color(c1, 0.55 * a), 4.5, true)
-	draw_arc(Vector2.ZERO, ring_r * 0.74, 0.0, TAU, 36, Color(c2, 0.65 * a), 3.0, true)
+	var ring_r := w * (1.95 + 0.14 * pulse)
+	draw_circle(Vector2.ZERO, ring_r * 0.72, Color(c1, 0.16 * a), true, -1.0, true)
+	draw_arc(Vector2.ZERO, ring_r, 0.0, TAU, 44, Color(c1, 0.36 * a), 4.0, true)
+	draw_arc(Vector2.ZERO, ring_r * 0.78, 0.0, TAU, 36, Color(c2, 0.48 * a), 2.4, true)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	# Rising flames hugging the body silhouette.
-	for i in 16:
-		var hx: float = (_h(i + 1) - 0.5) * 2.0 * w * 1.12
-		var speed: float = 0.8 + _h(i + 21) * 0.8
-		var ph: float = fposmod(t * speed + _h(i + 41), 1.0)
-		var y_tip: float = -ph * h * 1.12
-		var seg: float = (40.0 + _h(i + 61) * 40.0) * (h / 300.0)
-		var sway: float = sin(t * 3.4 + float(i) * 1.7) * 9.0
-		var x_tip: float = hx + sway
-		var x_base: float = hx + (_h(i + 81) - 0.5) * 12.0
-		var col: Color = c2 if i % 3 == 0 else c1
-		var fade: float = sin(ph * PI)
-		var width: float = (4.0 + _h(i + 101) * 4.5) * (0.55 + 0.45 * fade)
-		draw_line(Vector2(x_base, y_tip + seg), Vector2(x_tip, y_tip), Color(col, 0.78 * fade * a), width, true)
-		if i % 2 == 0:
-			draw_line(Vector2(x_base, y_tip + seg * 0.72), Vector2(x_tip, y_tip), Color(1, 1, 1, 0.55 * fade * a), width * 0.42, true)
-	# Helix sparks rising around the body.
-	for i in 12:
-		var sp: float = 0.7 + _h(i + 131) * 0.5
-		var ph2: float = fposmod(t * sp * 0.42 + float(i) / 12.0 + _h(i + 151) * 0.2, 1.0)
-		var ang: float = t * 2.6 + float(i) * 1.2566
-		var sx: float = cos(ang) * w * (1.08 + 0.28 * sin(ph2 * PI))
-		var sy: float = -ph2 * h * 1.04 - 10.0
-		var s2: float = (3.0 + _h(i + 171) * 3.2) * (0.6 + 0.4 * sin(ph2 * PI)) * (w / 64.0)
-		var spark_fade: float = sin(ph2 * PI)
-		var s_col: Color = c2 if i % 2 == 0 else c1
-		_diamond(Vector2(sx, sy), s2 * 1.8, s2 * 0.75, ang + 0.6, Color(s_col, 0.9 * spark_fade * a))
-		draw_circle(Vector2(sx, sy), s2 * 0.6, Color(1, 1, 1, 0.85 * spark_fade * a), true, -1.0, true)
-	# Inner rim shimmer around the torso.
-	draw_set_transform(Vector2(0.0, -h * 0.5), 0.0, Vector2(1.0, 1.4))
-	draw_arc(Vector2.ZERO, w * (0.8 + 0.06 * pulse), -PI * 0.85, -PI * 0.15, 22, Color(c2, 0.38 * a), 6.0, true)
-	draw_arc(Vector2.ZERO, w * (0.92 + 0.08 * sin(t * 3.1)), -PI * 0.22, PI * 0.22, 22, Color(c1, 0.32 * a), 4.5, true)
-	draw_arc(Vector2.ZERO, w * (0.86 + 0.05 * sin(t * 4.3 + 1.0)), PI * 0.35, PI * 0.8, 16, Color(c1, 0.24 * a), 4.0, true)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	# Crackling lightning bolts: pale edge with a white core, re-jittered often.
+	var bolt_edge: Color = c2.lerp(Color(0.62, 0.86, 1.0), 0.45)
+	var jit: int = int(floor(t * 16.0))
+	for k in BOLTS.size():
+		var cyc: float = fposmod(t * 1.9 + float(k) * 0.41, 1.0)
+		if cyc > 0.42:
+			continue
+		var fade: float = sin(clampf(cyc / 0.42, 0.0, 1.0) * PI)
+		var b_vec: Array = BOLTS[k]
+		var b0: Vector2 = Vector2(b_vec[0].x * w, b_vec[0].y * h)
+		var drift: Vector2 = Vector2(b_vec[1].x * w, b_vec[1].y * h)
+		var dir: Vector2 = drift.normalized()
+		var perp := Vector2(-dir.y, dir.x)
+		var seg: float = drift.length() / 2.7
+		var pts := PackedVector2Array([b0])
+		var p := b0
+		for j in 3:
+			var step: float = seg * (0.75 + 0.5 * _h(k * 31 + j + jit * 7))
+			var off: float = seg * 0.58 * (1.0 if j % 2 == 0 else -1.0) * (0.55 + 0.7 * _h(k * 47 + j + jit * 13))
+			p += dir * step + perp * off
+			pts.append(p)
+		draw_polyline(pts, Color(bolt_edge, 0.80 * fade * a), 6.0, true)
+		draw_polyline(pts, Color(1, 1, 1, 0.95 * fade * a), 2.4, true)
+
+	# Small embers drifting up beside the flames.
+	for i in 8:
+		var sp: float = 0.65 + _h(i + 131) * 0.5
+		var ph3: float = fposmod(t * sp * 0.45 + float(i) / 8.0 + _h(i + 151) * 0.2, 1.0)
+		var side_i: float = -1.0 if i % 2 == 0 else 1.0
+		var ex: float = side_i * w * (1.05 + 0.45 * _h(i + 161) + 0.16 * sin(t * 2.4 + float(i)))
+		var ey: float = -ph3 * h * 1.12
+		var s2: float = (2.2 + _h(i + 171) * 2.4) * (0.6 + 0.4 * sin(ph3 * PI)) * (w / 64.0)
+		var efade: float = sin(ph3 * PI)
+		_diamond(Vector2(ex, ey), s2 * 1.7, s2 * 0.65, t * 1.8 + float(i), Color(hot, 0.9 * efade * a))
