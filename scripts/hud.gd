@@ -103,6 +103,10 @@ func reset_for_round() -> void:
 
 
 func _process(delta: float) -> void:
+	# Pause freezes the fight: keep the HUD clock, combo, ghost health, announcement and
+	# flash timers still until play resumes.
+	if battle != null and battle.is_paused():
+		return
 	t += delta
 	if p1 == null or p2 == null:
 		return

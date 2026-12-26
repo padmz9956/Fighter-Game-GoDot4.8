@@ -95,6 +95,9 @@ func _run() -> void:
 	_test_qcf_after_walk_forward()
 	_test_super_vs_airborne_target()
 	_test_super_cancelled_on_round_end()
+	await _test_pause_freezes_hud_stage_fx()
+	_test_air_normal_buffer()
+	_test_simultaneous_supers_cutin()
 	_test_game_state_ladder()
 	_test_p1_physical_keys()
 	_test_ai_wall_safety()
@@ -1097,6 +1100,179 @@ func _test_super_cancelled_on_round_end() -> void:
 	check(announce_d == "TIME UP", "special at time-up: TIME UP is shown (got '%s')" % announce_d)
 	check(not saw_proj_d, "a special in startup does not spawn its projectile during round end")
 	_free_battle(b4)
+
+
+func _test_pause_freezes_hud_stage_fx() -> void:
+	print("-- review fix: pause freezes HUD timers, stage particles and FX")
+	var b = _battle("versus", "kaito", "reina", 0)
+	_disable_cpu(b)
+	_step_battle(b, 1.05)
+	check(b.phase == "fight", "pause freeze: fight begins")
+	b.p1.reset_round(560.0, 1)
+	b.p2.reset_round(630.0, -1)
+	b._clear_all_press()
+	_step_battle(b, 0.05)
+	# Two quick light punches build a real 2-hit combo, ghost damage and a hit flash.
+	b._press(0, "lp")
+	_step_battle(b, 2.0 / 60.0)
+	b._press(0, "lp")
+	for i in 60:
+		b._process(1.0 / 60.0)
+		if int(b.hud.combo_hits[0]) >= 2:
+			break
+	check(int(b.hud.combo_hits[0]) == 2, "pause freeze: combo of 2 is on the HUD (hits=%d)" % int(b.hud.combo_hits[0]))
+	b.hud.flash(Color(1, 1, 1, 1), 0.4)
+	var hud_t0: float = b.hud.t
+	var combo_t0: float = float(b.hud.combo_timer[0])
+	var pop_t0: float = float(b.hud.combo_pop[0])
+	var ghost_t0: float = float(b.hud.ghost_delay[1])
+	var ghost2_t0: float = float(b.hud.ghost2)
+	var announce_age0: float = float(b.hud.announce.get("age", 0.0))
+	var flash_t0: float = b.hud.flash_alpha
+	var fx0: FX = b.spawn_fx("hit", Vector2(640.0, 420.0), Color.WHITE, Color.WHITE, 2.0, 1.0, 0.0)
+	check(fx0 != null and fx0.can_process(), "pause freeze: a fresh FX processes before pause")
+	# Open pause: the fight, stage, FX and HUD timers must all freeze.
+	b._open_pause()
+	check(b.overlay_mode == "pause" and b.has_method("is_paused") and bool(b.is_paused()), "pause opens and reports the paused state")
+	check(not b.stage.can_process(), "paused: the stage stops processing (particles freeze)")
+	check(not b.fx_layer.can_process(), "paused: the FX layer stops processing (effects freeze)")
+	check(not fx0.can_process(), "paused: the live FX stops processing")
+	for i in 3:
+		b.hud._process(0.5)
+	check(is_equal_approx(b.hud.t, hud_t0), "paused: HUD clock does not advance (%.3f vs %.3f)" % [b.hud.t, hud_t0])
+	check(is_equal_approx(float(b.hud.combo_timer[0]), combo_t0), "paused 1.5s: combo timer does not drain (%.3f vs %.3f)" % [float(b.hud.combo_timer[0]), combo_t0])
+	check(int(b.hud.combo_hits[0]) == 2 and float(b.hud.combo_timer[0]) > 0.0, "paused 1.5s mid-combo: the combo counter is still visible")
+	check(is_equal_approx(float(b.hud.combo_pop[0]), pop_t0), "paused: combo pop animation does not advance")
+	check(is_equal_approx(float(b.hud.ghost_delay[1]), ghost_t0) and is_equal_approx(float(b.hud.ghost2), ghost2_t0), "paused: health ghost bar does not drain")
+	check(bool(b.hud.announce.get("active", false)) and is_equal_approx(float(b.hud.announce.get("age", 0.0)), announce_age0), "paused: announcement timer does not advance")
+	check(is_equal_approx(b.hud.flash_alpha, flash_t0), "paused: screen flash does not fade")
+	# The controls page opened from pause keeps everything frozen.
+	b._do_menu_action("controls")
+	check(b.overlay_mode == "controls" and b.has_method("is_paused") and bool(b.is_paused()), "controls opened from pause stays paused")
+	b.hud._process(0.5)
+	check(is_equal_approx(float(b.hud.combo_timer[0]), combo_t0) and not b.stage.can_process(), "paused controls page: HUD timers and stage stay frozen")
+	b._controls_back()
+	check(b.overlay_mode == "pause" and b.has_method("is_paused") and bool(b.is_paused()), "back from controls returns to the still-paused menu")
+	# Real engine frames: stage, FX and HUD must not advance while paused.
+	var stage_engine_t0: float = b.stage.t
+	var fx_age0: float = fx0.age
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(is_equal_approx(b.stage.t, stage_engine_t0), "paused engine frames: stage particle time stays still")
+	check(is_equal_approx(fx0.age, fx_age0), "paused engine frames: FX age stays still")
+	check(is_equal_approx(b.hud.t, hud_t0), "paused engine frames: HUD clock stays still")
+	# Resume: HUD timers continue, stage and FX process again.
+	b._close_overlay()
+	check(b.overlay_mode == "" and b.has_method("is_paused") and not bool(b.is_paused()), "resume clears the paused state")
+	check(b.stage.can_process() and b.fx_layer.can_process() and fx0.can_process(), "resumed: stage and FX process again")
+	b.hud._process(0.1)
+	check(absf((b.hud.t - hud_t0) - 0.1) < 0.001, "resumed: HUD clock advances again (delta %.3f)" % (b.hud.t - hud_t0))
+	check(absf((combo_t0 - float(b.hud.combo_timer[0])) - 0.1) < 0.001, "resumed: combo timer drains again (%.3f -> %.3f)" % [combo_t0, float(b.hud.combo_timer[0])])
+	check(float(b.hud.combo_pop[0]) > pop_t0, "resumed: combo pop animation advances")
+	check(float(b.hud.ghost_delay[1]) < ghost_t0, "resumed: health ghost delay counts down")
+	check(float(b.hud.announce.get("age", 0.0)) > announce_age0, "resumed: announcement timer advances")
+	check(b.hud.flash_alpha < flash_t0, "resumed: screen flash fades again")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(b.stage.t > stage_engine_t0, "resumed engine frames: stage particles move again")
+	check(fx0.age > fx_age0, "resumed engine frames: FX age advances again")
+	_free_battle(b)
+
+
+func _test_air_normal_buffer() -> void:
+	print("-- review fix: air normals do not refresh buffered attack presses")
+	var b = _battle("versus", "kaito", "volt", 0)
+	_disable_cpu(b)
+	_step_battle(b, 1.05)
+	check(b.phase == "fight", "air buffer: fight begins")
+	b.p1.reset_round(420.0, 1)
+	b.p2.reset_round(900.0, -1)
+	b._clear_all_press()
+	_step_battle(b, 0.05)
+	# Jump, start an air normal, then press HP while the air normal is still playing.
+	b._press(0, "jump")
+	_step_battle(b, 0.30)
+	check(b.p1.state == "jump" and not b.p1.grounded, "air buffer: P1 is airborne")
+	b._press(0, "lk")
+	_step_battle(b, 2.0 / 60.0)
+	check(b.p1.state == "attack" and b.p1.attack_key == "alk", "air buffer: air kick started (got %s/%s)" % [b.p1.attack_key, b.p1.state])
+	b._press(0, "hp")
+	var follow_up := ""
+	var landed_at := -1
+	for i in 150:
+		b._process(1.0 / 60.0)
+		if landed_at < 0 and b.p1.grounded and b.p1.state in ["land", "idle"]:
+			landed_at = i
+		if b.p1.state == "attack" and b.p1.attack_key != "alk":
+			follow_up = b.p1.attack_key
+			break
+	check(landed_at >= 0, "air buffer: P1 landed after the air kick (frame %d)" % landed_at)
+	check(follow_up == "", "an attack pressed during an air normal expires instead of firing on landing (got '%s')" % follow_up)
+	# A press made just before landing still comes out through the plain short buffer.
+	b.p1.reset_round(420.0, 1)
+	b.p2.reset_round(900.0, -1)
+	b._clear_all_press()
+	_step_battle(b, 0.05)
+	b._press(0, "jump")
+	_step_battle(b, 0.30)
+	b._press(0, "lk")
+	_step_battle(b, 2.0 / 60.0)
+	var late_press := false
+	var late_follow := ""
+	for i in 120:
+		b._process(1.0 / 60.0)
+		if not late_press and b.p1.state != "attack" and not b.p1.grounded and float(b.p1.air_height) < 80.0:
+			b._press(0, "hp")
+			late_press = true
+		if b.p1.state == "attack" and b.p1.attack_key == "hp":
+			late_follow = "hp"
+			break
+	check(late_press and late_follow == "hp", "an attack pressed just before landing still comes out as a ground normal (got '%s')" % late_follow)
+	_free_battle(b)
+
+
+func _test_simultaneous_supers_cutin() -> void:
+	print("-- review fix: two simultaneous supers keep one cut-in")
+	var b = _battle("versus", "kaito", "volt", 0)
+	_disable_cpu(b)
+	_step_battle(b, 1.05)
+	check(b.phase == "fight", "double super: fight begins")
+	b.p1.reset_round(480.0, 1)
+	b.p2.reset_round(760.0, -1)
+	b.p1.meter = 100.0
+	b.p2.meter = 100.0
+	b._clear_all_press()
+	_step_battle(b, 0.05)
+	b._press(0, "super")
+	b._press(1, "super")
+	b._process(1.0 / 60.0)
+	check(b.p1.state == "super" and b.p2.state == "super", "double super: both fighters start their super on the same frame (p1=%s p2=%s)" % [b.p1.state, b.p2.state])
+	check(b.p1.meter <= 0.01 and b.p2.meter <= 0.01, "double super: both supers spend their meter")
+	check(b.super_freeze > 0.5 and b.hud.super_cine_active, "double super: the freeze and one cut-in start")
+	var p1_name: String = str(b.p1.data.super.name)
+	var p2_name: String = str(b.p2.data.super.name)
+	check(p1_name != p2_name, "double super: the two supers have different names (%s / %s)" % [p1_name, p2_name])
+	check(b.hud.super_cine_owner == 0 and b.hud.super_cine_name == p1_name, "double super: the first cut-in is kept, not overwritten (owner=%d name='%s')" % [int(b.hud.super_cine_owner), str(b.hud.super_cine_name)])
+	var owner_changed := false
+	var p1_spawned := false
+	var p2_spawned := false
+	for i in 200:
+		b._process(1.0 / 60.0)
+		if b.hud.super_cine_active and int(b.hud.super_cine_owner) != 0:
+			owner_changed = true
+		if b.p1.state == "super" and bool(b.p1.attack.get("spawned", false)):
+			p1_spawned = true
+		if b.p2.state == "super" and bool(b.p2.attack.get("spawned", false)):
+			p2_spawned = true
+		if b.super_freeze <= 0.0 and b.p1.state == "idle" and b.p2.state == "idle":
+			break
+	check(not owner_changed, "double super: the cut-in owner never switches during the freeze")
+	check(p1_spawned and p2_spawned, "double super: both super projectiles still get cast (p1=%s p2=%s)" % [p1_spawned, p2_spawned])
+	check(b.p1.state == "idle" and b.p2.state == "idle", "double super: both fighters recover to idle (p1=%s p2=%s)" % [b.p1.state, b.p2.state])
+	check(not b.hud.super_cine_active and b.super_freeze <= 0.0, "double super: the freeze and cut-in end normally")
+	check(b.phase == "fight", "double super: the round continues")
+	_free_battle(b)
 
 
 func _test_game_state_ladder() -> void:
