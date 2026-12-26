@@ -39,6 +39,7 @@ const CHARACTERS := [
 		"id": "kaito", "name": "KAITO", "title": "THE RISING SUN", "archetype": "BALANCED",
 		"country": "JAPAN", "portrait": "res://assets/portraits/kaito.jpg",
 		"color": Color("ff7a1a"), "color2": Color("ffd23f"), "effect": Color("ff8a1f"), "effect2": Color("ffe45c"),
+		"aura_color": Color("ffb02e"), "aura_color2": Color("fff1a8"),
 		"health": 100.0, "walk_f": 255.0, "walk_b": 205.0, "jump_v": 805.0, "jump_x": 290.0,
 		"power": 1.0, "bulk": 1.0, "height_scale": 1.0, "atk_speed": 1.0, "reach": 1.0,
 		"push_w": 34.0, "hurt_w": 64.0, "hurt_h": 322.0, "hurt_crouch_h": 262.0,
@@ -53,6 +54,7 @@ const CHARACTERS := [
 		"id": "titan", "name": "TITAN", "title": "THE HUMAN MOUNTAIN", "archetype": "POWER",
 		"country": "SAMOA", "portrait": "res://assets/portraits/titan.jpg",
 		"color": Color("19c7c0"), "color2": Color("ffd23f"), "effect": Color("2fe6d8"), "effect2": Color("ffd23f"),
+		"aura_color": Color("2fe6d8"), "aura_color2": Color("d6fff8"),
 		"health": 112.0, "walk_f": 190.0, "walk_b": 160.0, "jump_v": 720.0, "jump_x": 235.0,
 		"power": 1.16, "bulk": 1.26, "height_scale": 1.07, "atk_speed": 0.92, "reach": 1.08,
 		"push_w": 46.0, "hurt_w": 84.0, "hurt_h": 345.0, "hurt_crouch_h": 282.0,
@@ -67,6 +69,7 @@ const CHARACTERS := [
 		"id": "reina", "name": "REINA", "title": "THE CRIMSON GALE", "archetype": "SPEED",
 		"country": "JAPAN", "portrait": "res://assets/portraits/reina.jpg",
 		"color": Color("ff3d9a"), "color2": Color("45e8f0"), "effect": Color("ff3d9a"), "effect2": Color("5ff4ff"),
+		"aura_color": Color("ff4da6"), "aura_color2": Color("ffd0ea"),
 		"health": 92.0, "walk_f": 292.0, "walk_b": 238.0, "jump_v": 865.0, "jump_x": 320.0,
 		"power": 0.89, "bulk": 0.86, "height_scale": 0.95, "atk_speed": 1.12, "reach": 1.03,
 		"push_w": 31.0, "hurt_w": 56.0, "hurt_h": 305.0, "hurt_crouch_h": 248.0,
@@ -81,6 +84,7 @@ const CHARACTERS := [
 		"id": "volt", "name": "VOLT", "title": "THE LIVE WIRE", "archetype": "RUSHDOWN",
 		"country": "USA", "portrait": "res://assets/portraits/volt.jpg",
 		"color": Color("ffd21f"), "color2": Color("4fd8ff"), "effect": Color("ffe14a"), "effect2": Color("65e8ff"),
+		"aura_color": Color("ffe14a"), "aura_color2": Color("8fefff"),
 		"health": 96.0, "walk_f": 270.0, "walk_b": 222.0, "jump_v": 835.0, "jump_x": 300.0,
 		"power": 0.94, "bulk": 0.97, "height_scale": 1.0, "atk_speed": 1.06, "reach": 1.0,
 		"push_w": 36.0, "hurt_w": 64.0, "hurt_h": 318.0, "hurt_crouch_h": 256.0,
@@ -229,6 +233,15 @@ static func get_char_index(id: String) -> int:
 		if CHARACTERS[i]["id"] == id:
 			return i
 	return 0
+
+
+static func aura_colors(data: Dictionary) -> Array:
+	# Full-meter aura colours for any character. Optional "aura_color" / "aura_color2"
+	# keys in CHARACTERS tune the glow; without them it reuses the move effect colours,
+	# so new fighters get the aura with no extra data.
+	var primary: Color = data.get("aura_color", data.get("effect", Color("ffd23f")))
+	var highlight: Color = data.get("aura_color2", data.get("effect2", Color("fff3d6")))
+	return [primary, highlight]
 
 
 static func get_stage(index: int) -> Dictionary:

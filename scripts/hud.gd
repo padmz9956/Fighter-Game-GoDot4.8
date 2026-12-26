@@ -470,14 +470,14 @@ func _draw_super_meter(anchor_right: bool) -> void:
 		UIKit.text(self, GameData.FONT_UI, Vector2(x + 2.0, label_y), "SUPER", 14, accent, 4, GameData.COL_INK)
 		if full:
 			var pulse2 := 0.5 + 0.5 * sin(t * 9.0)
-			UIKit.text_r(self, GameData.FONT_UI, x + w, label_y, "MAX!", 16, Color("fff3d6").lerp(Color("ffd23f"), pulse2), 4, GameData.COL_INK)
+			UIKit.text_r(self, GameData.FONT_UI, x + w, label_y, "AURA MAX!", 16, Color("fff3d6").lerp(Color("ffd23f"), pulse2), 4, GameData.COL_INK)
 		else:
 			UIKit.text_r(self, GameData.FONT_UI, x + w, label_y, "%d%%" % pct, 13, Color(GameData.COL_CREAM, 0.85), 3, GameData.COL_INK)
 	else:
 		UIKit.text_r(self, GameData.FONT_UI, x + w, label_y, "SUPER", 14, accent, 4, GameData.COL_INK)
 		if full:
 			var pulse3 := 0.5 + 0.5 * sin(t * 9.0)
-			UIKit.text(self, GameData.FONT_UI, Vector2(x, label_y), "MAX!", 16, Color("fff3d6").lerp(Color("ffd23f"), pulse3), 4, GameData.COL_INK)
+			UIKit.text(self, GameData.FONT_UI, Vector2(x, label_y), "AURA MAX!", 16, Color("fff3d6").lerp(Color("ffd23f"), pulse3), 4, GameData.COL_INK)
 		else:
 			UIKit.text(self, GameData.FONT_UI, Vector2(x, label_y), "%d%%" % pct, 13, Color(GameData.COL_CREAM, 0.85), 3, GameData.COL_INK)
 

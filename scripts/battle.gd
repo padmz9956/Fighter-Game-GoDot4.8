@@ -949,8 +949,10 @@ func _resolve_melee_hits() -> void:
 func _apply_hit(attacker, defender, atk: Dictionary, from_x: float, projectile, contact_hint: Vector2) -> Dictionary:
 	# Make a final-damage attack copy for projectiles.
 	var hit_atk: Dictionary = atk
+	var copied: bool = false
 	if projectile != null:
 		hit_atk = atk.duplicate(true)
+		copied = true
 		var pw: float = float(attacker.data.get("power", 1.0))
 		hit_atk["dmg"] = float(atk.get("dmg", 5.0)) * pw
 		hit_atk["chip"] = float(atk.get("chip", 0.0)) * pw
@@ -963,6 +965,19 @@ func _apply_hit(attacker, defender, atk: Dictionary, from_x: float, projectile, 
 				# instead of knocking it down and waiting for its wake-up.
 				hit_atk["air_hold"] = true
 				hit_atk["hitstun"] = maxf(float(hit_atk.get("hitstun", 0.4)), float(projectile.hit_interval) + 0.16)
+	# Full-meter aura: a small attack boost for the attacker and a small defense boost
+	# for the defender while each of them keeps a full meter.
+	var aura_mult: float = 1.0
+	if attacker != null:
+		aura_mult *= attacker.aura_attack_mult()
+	if defender != null:
+		aura_mult *= defender.aura_defense_mult()
+	if not is_equal_approx(aura_mult, 1.0):
+		if not copied:
+			hit_atk = atk.duplicate(true)
+			copied = true
+		hit_atk["dmg"] = float(hit_atk.get("dmg", 5.0)) * aura_mult
+		hit_atk["chip"] = float(hit_atk.get("chip", 0.0)) * aura_mult
 	if mode == "training" and defender == p2:
 		# The dummy never goes down: leave at least 1 HP so a combo can be repeated.
 		var cap: float = maxf(0.0, float(defender.health) - 1.0)

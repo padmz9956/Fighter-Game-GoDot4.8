@@ -5,12 +5,17 @@ extends Node2D
 const GRAV := 2050.0
 const PUSH_FRICTION := 1500.0
 const FREE_STATES := ["idle", "walk_f", "walk_b", "crouch"]
+# Full-meter aura: a small, readable reward for holding a full bar instead of spending it.
+const AURA_ATTACK_BOOST := 1.08
+const AURA_DEFENSE_BOOST := 0.92
 
 var player_index: int = 0
 var char_id: String = "kaito"
 var data: Dictionary = {}
 var battle = null
 var opponent = null
+var aura: AuraFX = null
+var aura_front: AuraFX = null
 var visual: FighterVisual
 
 var facing: int = 1
@@ -62,6 +67,21 @@ func setup(index: int, id: String, alt: bool, battle_ref) -> void:
 	health = max_health
 	height_scale = float(data.get("height_scale", 1.0))
 	z_index = 4
+	# Two aura layers wrap the fighter: a flame crown behind the body (z_index -1)
+	# and thin wisps, sparks and glow in front of it (z_index +1). Colours come from
+	# the character data, so new fighters get both layers without any extra code.
+	var aura_palette: Array = GameData.aura_colors(data)
+	var aura_h: float = float(data.get("hurt_h", 315.0)) * height_scale
+	var aura_w: float = float(data.get("hurt_w", 64.0)) * float(data.get("bulk", 1.0))
+	var aura_seed: int = (index + 1) * 17 + GameData.get_char_index(id) * 31
+	aura = AuraFX.new()
+	aura.name = "Aura"
+	aura.configure(aura_palette[0], aura_palette[1], aura_h, aura_w, aura_seed, false)
+	add_child(aura)
+	aura_front = AuraFX.new()
+	aura_front.name = "AuraFront"
+	aura_front.configure(aura_palette[0], aura_palette[1], aura_h, aura_w, aura_seed + 7, true)
+	add_child(aura_front)
 	visual = FighterVisual.new()
 	visual.setup(id, alt)
 	visual.auto_advance = false
@@ -144,10 +164,44 @@ func _reset_common(px: float, face: int) -> void:
 		visual.knock_angle = 0.0
 		visual.play("idle", 999.0)
 	sync_transform()
+	_sync_aura(0.0)
 
 
 func add_meter(amount: float) -> void:
 	meter = clampf(meter + amount, 0.0, GameData.METER_MAX)
+
+
+func has_aura() -> bool:
+	# A full meter grants the aura until the super is used: starting the super spends
+	# the whole bar, so the aura turns off by itself. KO and win poses stop the glow.
+	return meter >= GameData.METER_MAX - 0.001 and state != "super" and not ko and not won
+
+
+func aura_attack_mult() -> float:
+	return AURA_ATTACK_BOOST if has_aura() else 1.0
+
+
+func aura_defense_mult() -> float:
+	return AURA_DEFENSE_BOOST if has_aura() else 1.0
+
+
+func set_aura_colors(primary: Color, highlight: Color = Color(0, 0, 0, 0)) -> void:
+	# Runtime colour override for both aura layers; the defaults come from the character data.
+	if aura != null:
+		aura.set_colors(primary, highlight)
+	if aura_front != null:
+		aura_front.set_colors(primary, highlight)
+
+
+func _sync_aura(delta: float) -> void:
+	if aura == null:
+		return
+	var on: bool = has_aura()
+	aura.active = on
+	aura.tick(delta)
+	if aura_front != null:
+		aura_front.active = on
+		aura_front.tick(delta)
 
 
 func is_free_state() -> bool:
@@ -318,6 +372,7 @@ func update(delta: float, inp: Dictionary) -> void:
 
 	_clamp_x()
 	sync_transform()
+	_sync_aura(delta)
 
 
 func _update_ground_free(delta: float) -> void:
