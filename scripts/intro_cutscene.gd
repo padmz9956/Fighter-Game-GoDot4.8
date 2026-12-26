@@ -18,36 +18,38 @@ const TEXT_FADE := 0.45
 const ROD_H := 26.0
 const CAPTION_RECT := Rect2(110.0, 540.0, 1060.0, 116.0)
 
+# Caption text uses "\n" to set its two display lines. Keep each line under the
+# 960 px caption width (CAPTION_RECT width minus 100 px of side padding).
 const PAGES := [
 	{
 		"image": preload("res://assets/intro/01_forged.jpg"),
 		"kicker": "EONS AGO",
-		"title": "THE FORGED SCROLL",
-		"text": "Eons ago, ancient fighting gods and warlords forged a single scroll. They poured their power into it, and sent it across the ages.",
+		"title": "FORGED IN FIRE",
+		"text": "Eons ago, ancient fighting gods and warlords forged a single scroll.\nThey hammered their fury into its ink, then flung it across the ages.",
 	},
 	{
 		"image": preload("res://assets/intro/02_prophecy.jpg"),
 		"kicker": "THE PROPHECY",
-		"title": "THE TOURNAMENT FORESEEN",
-		"text": "The scroll told of a great tournament that would draw fighters from every land. Its call reached every corner of the world.",
+		"title": "THE VISION BURNS",
+		"text": "The ink had barely dried when the scroll blazed with a vision:\na roaring tournament to summon fighters from every corner of the world.",
 	},
 	{
 		"image": preload("res://assets/intro/03_world.jpg"),
 		"kicker": "THE CALL",
 		"title": "CHAMPIONS OF THE WORLD",
-		"text": "From neon harbors to mountain temples, champions answered. Each one carried a dream of glory, and a fire that would not fade.",
+		"text": "From neon harbors to mountain temples, champions answered the call.\nEach brought a new power, a new dream, and a fire that would not fade.",
 	},
 	{
 		"image": preload("res://assets/intro/04_dimensions.jpg"),
 		"kicker": "THE RIFT",
 		"title": "BEYOND TIME AND SPACE",
-		"text": "The scroll tore open the walls of time. Warriors stepped through from other timelines and dimensions, each seeking the final prize.",
+		"text": "Then the scroll tore the sky open. Warriors poured through gates of light\nfrom other timelines and dimensions, hungry for the final prize.",
 	},
 	{
 		"image": preload("res://assets/intro/05_arena.jpg"),
 		"kicker": "THE CHALLENGE",
 		"title": "THE GODS AWAIT",
-		"text": "The ancient gods seek the perfect fighter: one who can challenge them, and join their ranks. The tournament begins.",
+		"text": "On thrones above the roaring crowd, the ancient gods seek one perfect fighter:\none who can challenge them and join their ranks. The tournament begins!",
 	},
 ]
 
