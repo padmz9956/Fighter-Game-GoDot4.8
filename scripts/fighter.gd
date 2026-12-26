@@ -6,8 +6,9 @@ const GRAV := 2050.0
 const PUSH_FRICTION := 1500.0
 const FREE_STATES := ["idle", "walk_f", "walk_b", "crouch"]
 # Full-meter aura: a small, readable reward for holding a full bar instead of spending it.
+# Attack and defense both rise by 8%. A higher defense multiplier means less damage taken.
 const AURA_ATTACK_BOOST := 1.08
-const AURA_DEFENSE_BOOST := 0.92
+const AURA_DEFENSE_BOOST := 1.08
 
 var player_index: int = 0
 var char_id: String = "kaito"
@@ -182,6 +183,8 @@ func aura_attack_mult() -> float:
 
 
 func aura_defense_mult() -> float:
+	# Defense multiplier: incoming damage is divided by this value, so a higher value
+	# means a tougher defender. A full bar raises defense; it never lowers it.
 	return AURA_DEFENSE_BOOST if has_aura() else 1.0
 
 
