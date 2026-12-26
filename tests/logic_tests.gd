@@ -82,6 +82,14 @@ func _free_battle(b) -> void:
 		b.queue_free()
 
 
+func _key_event(kc: int, physical: int, pressed: bool) -> InputEventKey:
+	var ev := InputEventKey.new()
+	ev.keycode = kc
+	ev.physical_keycode = physical
+	ev.pressed = pressed
+	return ev
+
+
 func _run() -> void:
 	_test_fighter_basics()
 	_test_fighter_motion()
@@ -102,6 +110,7 @@ func _run() -> void:
 	_test_p1_physical_keys()
 	_test_ai_wall_safety()
 	_test_ai_corner_detection()
+	_test_menu_physical_keys()
 	print("LOGIC TESTS: passed=%d failed=%d" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
 
@@ -1494,3 +1503,81 @@ func _test_ai_corner_detection() -> void:
 	check(not ai._is_cornered(), "AI in the middle of the stage is not cornered")
 	me.queue_free()
 	foe.queue_free()
+
+
+func _test_menu_physical_keys() -> void:
+	print("-- review fix: menu and character select keys use physical key positions")
+	# Synthetic AZERTY keys: keycode is the printed label, physical_keycode is the US position.
+	var az_q := _key_event(KEY_Q, KEY_A, true)  # key at the physical A position
+	var az_a := _key_event(KEY_A, KEY_Q, true)  # key labelled A, at the physical Q position
+	var az_z := _key_event(KEY_Z, KEY_W, true)  # key at the physical W position
+	var az_w := _key_event(KEY_W, KEY_Z, true)  # key labelled W, at the physical Z position
+	# ---- Main menu: W / S move the cursor, F confirms, ESC closes help.
+	GameState.mode = "arcade"
+	var menu: Node = load("res://scenes/main_menu.tscn").instantiate()
+	add_child(menu)
+	check(menu._key_is(az_z, KEY_W), "menu: the key at the physical W position (AZERTY Z) matches W")
+	check(not menu._key_is(az_w, KEY_W), "menu: the key labelled W on AZERTY (physical Z) does not match W")
+	check(not menu._key_is(az_z, KEY_Z), "menu: the physical W key does not also match its Z label")
+	check(menu.index == 0, "menu: cursor starts on ARCADE")
+	menu._unhandled_input(az_w)
+	check(menu.index == 0, "menu: the key labelled W on AZERTY does not move the cursor (index=%d)" % menu.index)
+	menu._unhandled_input(az_z)
+	check(menu.index == 4, "menu: the key at the physical W position moves up and wraps to QUIT (index=%d)" % menu.index)
+	menu._unhandled_input(_key_event(KEY_S, KEY_S, true))
+	check(menu.index == 0, "menu: S still moves down and wraps to ARCADE (index=%d)" % menu.index)
+	# Move to HOW TO PLAY (ARCADE, VERSUS, TRAINING, HOW TO PLAY).
+	menu.index = 0
+	for i in 3:
+		menu._unhandled_input(_key_event(KEY_S, KEY_S, true))
+	check(menu.index == 3, "menu: three S presses reach HOW TO PLAY (index=%d)" % menu.index)
+	# Pin the cursor on HOW TO PLAY so a failure above cannot confirm a mode and change scene.
+	menu.index = 3
+	menu._unhandled_input(_key_event(KEY_F, KEY_F, true))
+	check(menu.showing_help and not menu.leaving, "menu: F opens the controls help without leaving the menu")
+	menu.help_delay = 0.0
+	menu._unhandled_input(_key_event(KEY_ESCAPE, KEY_ESCAPE, true))
+	check(not menu.showing_help and not menu.leaving, "menu: ESC closes the controls help")
+	menu.queue_free()
+	# ---- Character select: P1 uses physical WASD, F lock, G unlock, versus P2 uses arrows + J/K.
+	GameState.start_versus("kaito", "volt", 0)
+	var sel: Node = load("res://scenes/character_select.tscn").instantiate()
+	add_child(sel)
+	check(sel.mode == "versus" and sel.phase == "pick" and sel.p1_cursor == 0 and sel.p2_cursor == 3, "select: versus pick phase starts on Kaito and Volt (p1=%d p2=%d)" % [sel.p1_cursor, sel.p2_cursor])
+	check(sel._key_is(az_q, KEY_A), "select: the key at the physical A position (AZERTY Q) matches A")
+	check(not sel._key_is(az_a, KEY_A), "select: the key labelled A on AZERTY (physical Q) does not match A")
+	check(not sel._key_is(az_q, KEY_Q), "select: the physical A key does not also match its Q label")
+	check(sel._key_is(az_z, KEY_W) and not sel._key_is(az_w, KEY_W), "select: W matches the physical W position only (AZERTY Z, not the label W key)")
+	sel._unhandled_input(az_a)
+	check(sel.p1_cursor == 0 and sel.p2_cursor == 3, "select: the key labelled A on AZERTY moves neither cursor (p1=%d p2=%d)" % [sel.p1_cursor, sel.p2_cursor])
+	sel._unhandled_input(az_q)
+	check(sel.p1_cursor == 1, "select: the key at the physical A position moves the P1 cursor left (p1=%d, want 1)" % sel.p1_cursor)
+	sel._unhandled_input(az_w)
+	check(sel.p1_cursor == 1, "select: the key labelled W on AZERTY does not move the P1 cursor (p1=%d)" % sel.p1_cursor)
+	sel._unhandled_input(az_z)
+	check(sel.p1_cursor == 3, "select: the key at the physical W position moves the P1 cursor up (p1=%d, want 3)" % sel.p1_cursor)
+	sel._unhandled_input(_key_event(KEY_S, KEY_S, true))
+	check(sel.p1_cursor == 1, "select: S still moves the P1 cursor down (p1=%d, want 1)" % sel.p1_cursor)
+	sel._unhandled_input(_key_event(KEY_F, KEY_F, true))
+	check(sel.p1_locked and sel.phase == "pick", "select: F locks P1 on the highlighted card")
+	sel._unhandled_input(_key_event(KEY_G, KEY_G, true))
+	check(not sel.p1_locked, "select: G unlocks P1 before the match starts")
+	# A synthetic event without a physical key falls back to the key label.
+	sel._unhandled_input(_key_event(KEY_F, 0, true))
+	check(sel.p1_locked, "select: an event without a physical key falls back to its label (F locks P1)")
+	sel._unhandled_input(_key_event(KEY_G, 0, true))
+	check(not sel.p1_locked, "select: an event without a physical key falls back to its label (G unlocks P1)")
+	# Lock both players to reach the stage pick.
+	sel._unhandled_input(_key_event(KEY_F, KEY_F, true))
+	sel._unhandled_input(_key_event(KEY_J, KEY_J, true))
+	check(sel.phase == "stage" and sel.p1_locked and sel.p2_locked, "select: locking both players enters the stage pick (phase=%s)" % str(sel.phase))
+	var s0: int = sel.stage_cursor
+	sel._unhandled_input(az_a)
+	check(sel.stage_cursor == s0, "select stage: the key labelled A on AZERTY does not change the stage (cursor=%d)" % sel.stage_cursor)
+	sel._unhandled_input(az_q)
+	check(sel.stage_cursor == posmod(s0 - 1, GameData.STAGES.size()), "select stage: the key at the physical A position moves the stage cursor left (%d -> %d)" % [s0, sel.stage_cursor])
+	var s1: int = sel.stage_cursor
+	sel._unhandled_input(_key_event(KEY_D, KEY_D, true))
+	check(sel.stage_cursor == posmod(s1 + 1, GameData.STAGES.size()), "select stage: D still moves the stage cursor right (%d -> %d)" % [s1, sel.stage_cursor])
+	check(not sel.leaving, "select: stage navigation does not leave the scene")
+	sel.queue_free()

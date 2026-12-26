@@ -553,7 +553,7 @@ Run everything after a sprite change. Exact pass counts change as tests grow; th
 ```bash
 # Logic tests (Fighter + Battle, deterministic stepping)
 godot --headless --audio-driver Dummy --path . res://tests/logic_tests.tscn
-# expected line:  LOGIC TESTS: passed=337 failed=0
+# expected line:  LOGIC TESTS: passed=366 failed=0
 
 # End-to-end scene flow
 godot --headless --audio-driver Dummy --path . res://tests/e2e_boot.tscn
