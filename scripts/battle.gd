@@ -507,16 +507,18 @@ func _read_held(idx: int) -> Dictionary:
 	var right := false
 	var up := false
 	var down := false
+	# Read physical key positions (US layout), not key labels. The WASD cluster then stays
+	# in the same physical place on other layouts (for example ZQSD caps on AZERTY).
 	if idx == 0:
-		left = Input.is_key_pressed(KEY_A)
-		right = Input.is_key_pressed(KEY_D)
-		up = Input.is_key_pressed(KEY_W)
-		down = Input.is_key_pressed(KEY_S)
+		left = Input.is_physical_key_pressed(KEY_A)
+		right = Input.is_physical_key_pressed(KEY_D)
+		up = Input.is_physical_key_pressed(KEY_W)
+		down = Input.is_physical_key_pressed(KEY_S)
 	else:
-		left = Input.is_key_pressed(KEY_LEFT)
-		right = Input.is_key_pressed(KEY_RIGHT)
-		up = Input.is_key_pressed(KEY_UP)
-		down = Input.is_key_pressed(KEY_DOWN)
+		left = Input.is_physical_key_pressed(KEY_LEFT)
+		right = Input.is_physical_key_pressed(KEY_RIGHT)
+		up = Input.is_physical_key_pressed(KEY_UP)
+		down = Input.is_physical_key_pressed(KEY_DOWN)
 	var pad := p1_pad if idx == 0 else p2_pad
 	if pad != -1:
 		var ax := Input.get_joy_axis(pad, JOY_AXIS_LEFT_X)
@@ -552,7 +554,13 @@ func _human_input(idx: int) -> Dictionary:
 
 
 func _key_is(event: InputEventKey, kc: int) -> bool:
-	return event.keycode == kc or event.physical_keycode == kc
+	# Match the physical key position (US layout) only. Matching the key label as well
+	# would let two physical keys trigger one action on AZERTY (for example Q and A).
+	var phys := int(event.physical_keycode)
+	if phys != 0:
+		return phys == kc
+	# Synthetic events without a physical key fall back to the label.
+	return int(event.keycode) == kc
 
 
 func _unhandled_input(event: InputEvent) -> void:
