@@ -112,7 +112,13 @@ func _move(dir: int) -> void:
 
 
 func _key_is(event: InputEventKey, kc: int) -> bool:
-	return event.keycode == kc or event.physical_keycode == kc
+	# Match the physical key position (US layout) only. Matching the key label as well
+	# would let two physical keys trigger one action on AZERTY (for example Q and A).
+	var phys := int(event.physical_keycode)
+	if phys != 0:
+		return phys == kc
+	# Synthetic events without a physical key fall back to the label.
+	return int(event.keycode) == kc
 
 
 func _unhandled_input(event: InputEvent) -> void:
