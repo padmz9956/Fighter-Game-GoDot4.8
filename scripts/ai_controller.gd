@@ -76,6 +76,15 @@ func _vision_dist() -> float:
 	return absf(foe.x - me.x)
 
 
+func _is_cornered() -> bool:
+	# Cornered: a wall is right behind me and the foe is in front of me. Near the left
+	# wall the foe must be to my right (toward == 1); near the right wall, to my left.
+	if me == null or foe == null:
+		return false
+	var toward := _toward()
+	return (float(me.x) <= GameData.ARENA_LEFT + 90.0 and toward == 1) or (float(me.x) >= GameData.ARENA_RIGHT - 90.0 and toward == -1)
+
+
 func _threat() -> Dictionary:
 	# Returns {"level": "high"/"low"/"overhead", "jump": bool, "source": "melee"/"proj", "dist": float} or {}.
 	if foe == null:
@@ -224,7 +233,7 @@ func update(delta: float) -> Dictionary:
 		return inp
 
 	# --- Defense against corner: jump out or attack ---
-	var cornered: bool = (float(me.x) <= GameData.ARENA_LEFT + 90.0 and toward == -1) or (float(me.x) >= GameData.ARENA_RIGHT - 90.0 and toward == 1)
+	var cornered: bool = _is_cornered()
 	if free and cornered and dist < 150.0 and decision_cd <= 0.0 and rng.randf() < (0.35 + skill * 0.3):
 		decision_cd = 0.5
 		if rng.randf() < 0.45:
@@ -354,8 +363,10 @@ func update(delta: float) -> Dictionary:
 			inp["right"] = true
 		else:
 			inp["left"] = true
-	# Safety: never walk past the opponent into a wall forever.
-	if (me.x <= GameData.ARENA_LEFT + 40.0 and inp["left"]) or (me.x >= GameData.ARENA_RIGHT - 40.0 and inp["right"]):
+	# Safety: never walk past the opponent into a wall forever. The threshold uses the
+	# fighter's own push half-width, so big fighters like Titan (push_w 46) also reach it.
+	var wall_margin := float(me.data.get("push_w", 34.0)) + 6.0
+	if (me.x <= GameData.ARENA_LEFT + wall_margin and inp["left"]) or (me.x >= GameData.ARENA_RIGHT - wall_margin and inp["right"]):
 		inp["left"] = false
 		inp["right"] = false
 	return inp

@@ -99,6 +99,9 @@ func _run() -> void:
 	_test_air_normal_buffer()
 	_test_simultaneous_supers_cutin()
 	_test_game_state_ladder()
+	_test_p1_physical_keys()
+	_test_ai_wall_safety()
+	_test_ai_corner_detection()
 	print("LOGIC TESTS: passed=%d failed=%d" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
 
@@ -1292,3 +1295,202 @@ func _test_game_state_ladder() -> void:
 	check(not GameState.arcade_ladder.has("reina"), "ladder excludes the player character")
 	GameState.start_versus("titan", "titan", 3)
 	check(GameState.mode == "versus" and GameState.stage_index == 1 and GameState.p1_char == "titan" and GameState.p2_char == "titan", "versus state and stage wrap")
+
+
+func _test_p1_physical_keys() -> void:
+	print("-- review fix: P1 movement keys use physical key positions")
+	var b = _battle("versus", "kaito", "volt", 0)
+	_disable_cpu(b)
+	_step_battle(b, 1.05)
+	check(b.phase == "fight", "physical keys: fight begins")
+	b.p1.reset_round(520.0, 1)
+	b.p2.reset_round(860.0, -1)
+	b._clear_all_press()
+	_step_battle(b, 0.05)
+	# AZERTY: the Q key sits at the US-A position, and the A key sits at the US-Q position.
+	var az_q := InputEventKey.new()
+	az_q.keycode = KEY_Q
+	az_q.physical_keycode = KEY_A
+	az_q.pressed = true
+	var az_a := InputEventKey.new()
+	az_a.keycode = KEY_A
+	az_a.physical_keycode = KEY_Q
+	az_a.pressed = true
+	check(b._key_is(az_q, KEY_A), "_key_is matches the key at the physical A position (AZERTY Q)")
+	check(not b._key_is(az_a, KEY_A), "_key_is does not also match the label A key when it sits at physical Q")
+	check(not b._key_is(az_q, KEY_Q), "_key_is does not match the label Q of the physical A key")
+	# AZERTY: the Z key sits at the US-W position, and the W key sits at the US-Z position.
+	var az_z := InputEventKey.new()
+	az_z.keycode = KEY_Z
+	az_z.physical_keycode = KEY_W
+	az_z.pressed = true
+	var az_w := InputEventKey.new()
+	az_w.keycode = KEY_W
+	az_w.physical_keycode = KEY_Z
+	az_w.pressed = true
+	check(b._key_is(az_z, KEY_W), "_key_is matches the key at the physical W position (AZERTY Z)")
+	check(not b._key_is(az_w, KEY_W), "_key_is does not also match the label W key when it sits at physical Z")
+	# Jump press path: physical W buffers a jump, the key labelled W (at physical Z) does not.
+	b._clear_all_press()
+	b._unhandled_input(az_w)
+	check(not b.press_buffers[0].has("jump"), "the key labelled W on AZERTY (physical Z) does not buffer a jump")
+	b._unhandled_input(az_z)
+	check(b.press_buffers[0].has("jump"), "the key at physical W on AZERTY (labelled Z) buffers a jump")
+	b._clear_all_press()
+	# Held keys: holding the physical A key (AZERTY Q) walks P1 back and counts as guard.
+	var key_a_down := InputEventKey.new()
+	key_a_down.keycode = KEY_Q
+	key_a_down.physical_keycode = KEY_A
+	key_a_down.pressed = true
+	Input.parse_input_event(key_a_down)
+	Input.flush_buffered_events()
+	var held: Dictionary = b._read_held(0)
+	check(bool(held.get("left", false)) and not bool(held.get("right", false)), "holding physical A is read as left")
+	var x0: float = b.p1.x
+	_step_battle(b, 0.3)
+	check(b.p1.x < x0 - 20.0, "holding physical A walks P1 backward (x %.1f -> %.1f)" % [x0, b.p1.x])
+	check(b.p1._back_held(), "holding physical A counts as holding back (guard direction)")
+	var key_a_up := InputEventKey.new()
+	key_a_up.keycode = KEY_Q
+	key_a_up.physical_keycode = KEY_A
+	key_a_up.pressed = false
+	Input.parse_input_event(key_a_up)
+	Input.flush_buffered_events()
+	# The key labelled A on AZERTY (physical Q) must not be read as left.
+	var label_a_down := InputEventKey.new()
+	label_a_down.keycode = KEY_A
+	label_a_down.physical_keycode = KEY_Q
+	label_a_down.pressed = true
+	Input.parse_input_event(label_a_down)
+	Input.flush_buffered_events()
+	held = b._read_held(0)
+	check(not bool(held.get("left", false)), "the key labelled A on AZERTY (physical Q) is not read as left")
+	var label_a_up := InputEventKey.new()
+	label_a_up.keycode = KEY_A
+	label_a_up.physical_keycode = KEY_Q
+	label_a_up.pressed = false
+	Input.parse_input_event(label_a_up)
+	Input.flush_buffered_events()
+	# A normal D key still walks P1 forward.
+	var key_d_down := InputEventKey.new()
+	key_d_down.keycode = KEY_D
+	key_d_down.physical_keycode = KEY_D
+	key_d_down.pressed = true
+	Input.parse_input_event(key_d_down)
+	Input.flush_buffered_events()
+	var x1: float = b.p1.x
+	_step_battle(b, 0.25)
+	check(b.p1.x > x1 + 15.0, "holding D still walks P1 forward (x %.1f -> %.1f)" % [x1, b.p1.x])
+	var key_d_up := InputEventKey.new()
+	key_d_up.keycode = KEY_D
+	key_d_up.physical_keycode = KEY_D
+	key_d_up.pressed = false
+	Input.parse_input_event(key_d_up)
+	Input.flush_buffered_events()
+	check(not Input.is_physical_key_pressed(KEY_A) and not Input.is_physical_key_pressed(KEY_D), "test keys are released after the physical key test")
+	_free_battle(b)
+
+
+func _test_ai_wall_safety() -> void:
+	print("-- review fix: AI wall safety uses the fighter's push width")
+	# Titan's push_w is 46, so the wall clamp holds it at x=196 on the left and x=1084 on the right.
+	var titan := _make_fighter(0, "titan", 196.0, 1, 320.0)
+	var foe := _make_fighter(1, "kaito", 320.0, -1, 196.0)
+	var ai := AIController.new()
+	ai.setup(titan, foe, 0.6, 7)
+	ai.decision_cd = 100.0
+	ai.move_dir = -1
+	ai.move_timer = 1.0
+	var left_inp: Dictionary = ai.update(1.0 / 60.0)
+	check(not bool(left_inp.get("left", false)), "Titan at the left wall stops holding left into the wall")
+	check(not bool(left_inp.get("right", false)), "Titan at the left wall does not walk right instead")
+	titan.reset_match(640.0, 1)
+	foe.reset_match(500.0, -1)
+	ai.decision_cd = 100.0
+	ai.move_dir = -1
+	ai.move_timer = 1.0
+	left_inp = ai.update(1.0 / 60.0)
+	check(bool(left_inp.get("left", false)), "Titan in mid-stage still holds left when the AI wants to walk left")
+	titan.reset_match(1084.0, -1)
+	foe.reset_match(900.0, 1)
+	ai.decision_cd = 100.0
+	ai.move_dir = 1
+	ai.move_timer = 1.0
+	var right_inp: Dictionary = ai.update(1.0 / 60.0)
+	check(not bool(right_inp.get("right", false)), "Titan at the right wall stops holding right into the wall")
+	# Kaito's old threshold must keep working (push_w 34, clamped at x=184 on the left).
+	var kaito := _make_fighter(0, "kaito", 184.0, 1, 320.0)
+	var foe2 := _make_fighter(1, "volt", 320.0, -1, 184.0)
+	var ai2 := AIController.new()
+	ai2.setup(kaito, foe2, 0.6, 7)
+	ai2.decision_cd = 100.0
+	ai2.move_dir = -1
+	ai2.move_timer = 1.0
+	var k_inp: Dictionary = ai2.update(1.0 / 60.0)
+	check(not bool(k_inp.get("left", false)), "Kaito at the left wall still stops holding left into the wall")
+	titan.queue_free()
+	foe.queue_free()
+	kaito.queue_free()
+	foe2.queue_free()
+
+
+func _test_ai_corner_detection() -> void:
+	print("-- review fix: AI corner detection")
+	var me := _make_fighter(0, "kaito", 190.0, 1, 300.0)
+	var foe := _make_fighter(1, "volt", 300.0, -1, 190.0)
+	var ai := AIController.new()
+	# Seeded behavior: pressed against the left wall, the AI jumps out toward the foe.
+	ai.setup(me, foe, 1.0, 5)
+	var left_jump := false
+	var left_dir_ok := false
+	for i in 900:
+		me.x = 190.0
+		foe.x = 300.0
+		var inp: Dictionary = ai.update(1.0 / 60.0)
+		if bool(inp.get("jump", false)):
+			left_jump = true
+			left_dir_ok = bool(inp.get("right", false)) and not bool(inp.get("left", false))
+			break
+	check(left_jump and left_dir_ok, "seeded AI jumps out of the left corner toward the foe (jump=%s dir=%s)" % [left_jump, left_dir_ok])
+	# Seeded behavior: pressed against the right wall, the AI jumps out toward the foe.
+	ai.setup(me, foe, 1.0, 6)
+	var right_jump := false
+	var right_dir_ok := false
+	for i in 900:
+		me.x = 1090.0
+		foe.x = 980.0
+		var inp_r: Dictionary = ai.update(1.0 / 60.0)
+		if bool(inp_r.get("jump", false)):
+			right_jump = true
+			right_dir_ok = bool(inp_r.get("left", false)) and not bool(inp_r.get("right", false))
+			break
+	check(right_jump and right_dir_ok, "seeded AI jumps out of the right corner toward the foe (jump=%s dir=%s)" % [right_jump, right_dir_ok])
+	# With the foe between the AI and the wall, the AI is not cornered and does not corner-jump.
+	ai.setup(me, foe, 1.0, 9)
+	var false_jump := false
+	for i in 900:
+		me.x = 200.0
+		foe.x = 180.0
+		var inp_f: Dictionary = ai.update(1.0 / 60.0)
+		if bool(inp_f.get("jump", false)):
+			false_jump = true
+			break
+	check(not false_jump, "AI with the foe between itself and the left wall does not corner-jump")
+	# Direct corner checks for all four wall sides.
+	me.x = 200.0
+	foe.x = 400.0
+	check(ai._is_cornered(), "AI near the left wall with the foe to its right is cornered")
+	me.x = 200.0
+	foe.x = 180.0
+	check(not ai._is_cornered(), "AI near the left wall with the foe on the wall side is not cornered")
+	me.x = 1080.0
+	foe.x = 880.0
+	check(ai._is_cornered(), "AI near the right wall with the foe to its left is cornered")
+	me.x = 1080.0
+	foe.x = 1100.0
+	check(not ai._is_cornered(), "AI near the right wall with the foe on the wall side is not cornered")
+	me.x = 640.0
+	foe.x = 700.0
+	check(not ai._is_cornered(), "AI in the middle of the stage is not cornered")
+	me.queue_free()
+	foe.queue_free()
