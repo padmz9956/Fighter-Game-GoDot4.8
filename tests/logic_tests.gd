@@ -112,6 +112,7 @@ func _run() -> void:
 	_test_ai_corner_detection()
 	_test_menu_physical_keys()
 	_test_full_meter_aura()
+	_test_ai_aura_super_policy()
 	print("LOGIC TESTS: passed=%d failed=%d" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
 
@@ -1732,3 +1733,132 @@ func _test_full_meter_aura() -> void:
 	_step_battle(tb, 1.05)
 	check(tb.phase == "fight" and tb.p1.meter >= 99.99 and tb.p1.has_aura() and not tb.p2.has_aura(), "aura: the full training meter gives the player the aura, not the dummy")
 	_free_battle(tb)
+
+
+func _test_ai_aura_super_policy() -> void:
+	print("-- ai: full-meter aura hold vs super")
+	var me := _make_fighter(0, "kaito", 420.0, 1, 900.0)
+	var foe := _make_fighter(1, "volt", 900.0, -1, 420.0)
+	var ai := AIController.new()
+	# Health lead: the AI holds a full bar (and its aura) and never presses super.
+	ai.setup(me, foe, 0.9, 23)
+	me.reset_match(420.0, 1)
+	foe.reset_match(900.0, -1)
+	me.meter = GameData.METER_MAX
+	me.health = 80.0
+	foe.health = 55.0
+	check(ai.has_health_lead(), "ai aura: 80 HP vs 55 HP is a health lead")
+	var held_ticks := 0
+	for i in 1500:
+		# Mix long range (where the AI often fires the super) and close range.
+		me.x = 420.0 if i < 750 else 720.0
+		foe.x = 900.0 if i < 750 else 880.0
+		me.state = "idle"
+		me.attack = {}
+		me.meter = GameData.METER_MAX
+		var inp: Dictionary = ai.update(1.0 / 60.0)
+		if bool(inp.get("super", false)) or not me.has_aura():
+			break
+		held_ticks += 1
+	check(held_ticks == 1500, "ai aura: with a health lead and a full meter the AI holds the bar for 25 s and never presses super (ticks %d/1500)" % held_ticks)
+	# Behind in health: the AI still spends the full bar on the super.
+	ai.setup(me, foe, 0.9, 29)
+	me.reset_match(420.0, 1)
+	foe.reset_match(900.0, -1)
+	me.meter = GameData.METER_MAX
+	me.health = 35.0
+	foe.health = 80.0
+	check(not ai.has_health_lead(), "ai aura: 35 HP vs 80 HP is not a health lead")
+	var fired_behind := false
+	for i in 1500:
+		me.x = 420.0 if i < 750 else 720.0
+		foe.x = 900.0 if i < 750 else 880.0
+		me.state = "idle"
+		me.attack = {}
+		me.meter = GameData.METER_MAX
+		var inp2: Dictionary = ai.update(1.0 / 60.0)
+		if bool(inp2.get("super", false)):
+			fired_behind = true
+			break
+	check(fired_behind, "ai aura: behind in health the AI still spends the full bar on the super")
+	# Level health is not a lead: the super stays an option as before.
+	ai.setup(me, foe, 0.9, 31)
+	me.reset_match(420.0, 1)
+	foe.reset_match(900.0, -1)
+	me.meter = GameData.METER_MAX
+	me.health = 60.0
+	foe.health = 60.0
+	check(not ai.has_health_lead(), "ai aura: level health (60 vs 60) is not a lead")
+	var fired_level := false
+	for i in 1500:
+		me.x = 420.0 if i < 750 else 720.0
+		foe.x = 900.0 if i < 750 else 880.0
+		me.state = "idle"
+		me.attack = {}
+		me.meter = GameData.METER_MAX
+		var inp3: Dictionary = ai.update(1.0 / 60.0)
+		if bool(inp3.get("super", false)):
+			fired_level = true
+			break
+	check(fired_level, "ai aura: level health keeps the old super option (spends within 25 s)")
+	# The lead compares health percentages, not raw HP (fighters can have different max health).
+	me.max_health = 120.0
+	me.health = 80.0
+	foe.max_health = 100.0
+	foe.health = 70.0
+	check(not ai.has_health_lead(), "ai aura: 80/120 HP vs 70/100 HP is not a lead (67%% vs 70%%)")
+	me.max_health = 100.0
+	me.health = 70.0
+	foe.health = 70.0
+	check(not ai.has_health_lead(), "ai aura: equal health is not a lead")
+	me.health = 71.0
+	check(ai.has_health_lead(), "ai aura: one HP more is a health lead")
+	me.queue_free()
+	foe.queue_free()
+
+	# Real arcade battle: the CPU keeps the full bar and the aura while ahead,
+	# then spends the bar on the super when it falls behind.
+	var b = _battle("arcade", "kaito", "volt", 0)
+	_step_battle(b, 1.05)
+	check(b.phase == "fight" and b.ai != null, "ai aura: arcade battle creates the CPU controller")
+	if b.ai != null and b.p2 != null:
+		b._clear_all_press()
+		b.p1.input = {}
+		b.p2.input = {}
+		b.p1.health = 70.0
+		b.p2.health = 92.0
+		b.p2.meter = GameData.METER_MAX
+		var cpu_acted := false
+		var super_shot := false
+		for i in 120:
+			b._process(1.0 / 60.0)
+			if b.phase != "fight":
+				break
+			if b.p2.state in ["walk_f", "walk_b", "attack", "jump", "dp", "block", "block_crouch"]:
+				cpu_acted = true
+			if b.p2.state == "super":
+				super_shot = true
+			for p in b.projectiles:
+				if p != null and is_instance_valid(p) and p.is_super:
+					super_shot = true
+		check(cpu_acted and not super_shot and b.p2.meter >= GameData.METER_MAX - 0.001 and b.p2.has_aura(), "ai aura: CPU with a lead (92 vs 70 HP) fights for 2 s, keeps its full bar and aura, and fires no super (acted=%s super=%s meter=%.1f)" % [str(cpu_acted), str(super_shot), b.p2.meter])
+		b.p1.reset_round(420.0, 1)
+		b.p2.reset_round(860.0, -1)
+		b.ai.reset_round()
+		b._clear_all_press()
+		b.p1.health = 95.0
+		b.p2.health = 25.0
+		b.p2.meter = GameData.METER_MAX
+		var spent := false
+		var aura_off := false
+		for i in 900:
+			b._process(1.0 / 60.0)
+			if b.phase != "fight":
+				break
+			if b.p2.state == "super" or b.p2.meter < GameData.METER_MAX - 0.001:
+				spent = true
+			if spent and not b.p2.has_aura():
+				aura_off = true
+				break
+		check(spent and aura_off, "ai aura: CPU behind in health (25 vs 95 HP) spends the full bar on the super and its aura turns off (spent=%s aura_off=%s meter=%.1f)" % [str(spent), str(aura_off), b.p2.meter])
+	_free_battle(b)

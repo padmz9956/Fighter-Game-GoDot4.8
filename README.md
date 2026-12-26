@@ -78,6 +78,8 @@ A draw (equal percentage or a double KO) replays the round with no point awarded
   lives in `scripts/aura_fx.gd` (`AuraFX`) as two additive light layers: a flame crown behind the fighter
   and thin wisps, sparks and glow in front of it, so the stage shows through and the fighter stands
   inside the energy. It is driven by `Fighter.update()`, so it freezes in pause, hitstop and super freeze.
+  The Arcade CPU also knows about the aura: while it leads on health percentage it holds a full bar for
+  the boost, and when it is behind or level it still spends the bar on its super.
 
 Hold **back** (away from your opponent) while standing or crouching to block. Crouch-block stops lows;
 stand-block stops overheads and jump attacks. You cannot block while attacking or in hit-stun.

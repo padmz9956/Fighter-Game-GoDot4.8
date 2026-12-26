@@ -85,6 +85,18 @@ func _is_cornered() -> bool:
 	return (float(me.x) <= GameData.ARENA_LEFT + 90.0 and toward == 1) or (float(me.x) >= GameData.ARENA_RIGHT - 90.0 and toward == -1)
 
 
+func _health_frac(f) -> float:
+	return float(f.health) / maxf(1.0, float(f.max_health))
+
+
+func has_health_lead() -> bool:
+	# True when the AI's health percentage is higher than the foe's. With the lead a
+	# full meter is worth more as the held full-meter aura than as a super.
+	if me == null or foe == null:
+		return false
+	return _health_frac(me) > _health_frac(foe) + 0.0001
+
+
 func _threat() -> Dictionary:
 	# Returns {"level": "high"/"low"/"overhead", "jump": bool, "source": "melee"/"proj", "dist": float} or {}.
 	if foe == null:
@@ -251,7 +263,10 @@ func update(delta: float) -> Dictionary:
 		backoff_timer = 0.0
 
 	# --- Super usage ---
-	if free and me.meter >= GameData.METER_MAX - 0.001 and super_cd <= 0.0:
+	# A full bar keeps the full-meter aura (attack and defense boost). With the health
+	# lead the AI holds the bar; when it is behind (or level) it still spends the meter
+	# on the super as before.
+	if free and me.meter >= GameData.METER_MAX - 0.001 and super_cd <= 0.0 and not has_health_lead():
 		var use_super := false
 		if dist > 240.0 and rng.randf() < (0.35 + skill * 0.5) and decision_cd <= 0.0:
 			use_super = true
