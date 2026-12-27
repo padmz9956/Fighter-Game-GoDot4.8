@@ -112,7 +112,7 @@ const STAGES := [
 	},
 	{
 		"id": "colosseum", "name": "ASTRAL COLOSSEUM", "subtitle": "RING OF THE GODS · STARLIGHT",
-		"background": "res://assets/backgrounds/colosseum.jpg", "music": "temple", "ambient": "colosseum",
+		"background": "res://assets/backgrounds/colosseum.jpg", "music": "colosseum", "ambient": "colosseum",
 		"accent": Color("ffd35a"), "accent2": Color("56f0f5")
 	}
 ]

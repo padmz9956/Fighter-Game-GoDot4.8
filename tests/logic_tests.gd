@@ -2532,15 +2532,20 @@ func _test_stages() -> void:
 	check(GameData.STAGES.size() == 3, "stages: three arenas are listed (got %d)" % GameData.STAGES.size())
 	var ids: Array = []
 	var ambients: Array = []
+	var tracks: Array = []
 	for st in GameData.STAGES:
 		ids.append(str(st.get("id", "")))
 		ambients.append(str(st.get("ambient", "")))
 		var bg_path := str(st.get("background", ""))
 		var mus := str(st.get("music", ""))
+		tracks.append(mus)
 		check(bg_path.begins_with("res://assets/backgrounds/") and ResourceLoader.exists(bg_path), "stages: %s background exists (%s)" % [str(st.get("id", "")), bg_path])
 		check(mus != "" and ResourceLoader.exists("res://assets/audio/music/%s.ogg" % mus), "stages: %s music track exists (%s)" % [str(st.get("id", "")), mus])
 	check(ids == ["harbor", "temple", "colosseum"], "stages: ids are harbor, temple and colosseum (got %s)" % str(ids))
 	check(ambients == ["harbor", "temple", "colosseum"], "stages: each arena has its own ambient drawer (%s)" % str(ambients))
+	check(tracks == ["harbor", "temple", "colosseum"], "stages: each arena has its own music track (%s)" % str(tracks))
+	var col_track: AudioStream = load("res://assets/audio/music/colosseum.ogg")
+	check(col_track is AudioStreamOggVorbis and col_track.get_length() >= 30.0, "stages: colosseum has its own full-length battle theme (%.1f s)" % (col_track.get_length() if col_track != null else 0.0))
 	var col := GameData.get_stage(2)
 	check(str(col.get("name", "")) == "ASTRAL COLOSSEUM" and str(col.get("ambient", "")) == "colosseum", "stages: third arena is the Astral Colosseum")
 	check(str(GameData.get_stage(3).get("id", "")) == "harbor" and str(GameData.get_stage(-1).get("id", "")) == "colosseum", "stages: stage lookup wraps around")
@@ -2557,6 +2562,7 @@ func _test_stages() -> void:
 	# A real battle on the third arena.
 	var b = _battle("versus", "kaito", "volt", 2)
 	check(b.stage.stage_index == 2 and b.stage.bg != null and b.stage.ambient == "colosseum", "stages: versus battle loads the colosseum stage")
+	check(AudioDirector.current_music == "colosseum", "stages: versus battle at the colosseum plays its own theme (playing %s)" % AudioDirector.current_music)
 	_free_battle(b)
 	# Arena select: three cards fit inside the panel, do not overlap and cycle through all arenas.
 	GameState.start_versus("kaito", "volt", 0)

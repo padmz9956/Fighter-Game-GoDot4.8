@@ -182,8 +182,9 @@ fighter id to its frames resource (`kaito`, `titan`); a missing sheet falls back
 | Arena 03 | **Astral Colosseum** (Ring of the Gods) | Cosmic colosseum ring from the story intro: a glowing rune seal, two giant statue keepers, cheering stands and a nebula sky |
 
 Each stage has its own painted background and animated effects (`scripts/stage.gd`): moonlit water, falling
-petals, or twin god auras with glints circling the rune seal and rising stardust. Each stage picks its music
-track in `GameData.STAGES`; the Astral Colosseum currently shares the Crimson Temple track (`temple.ogg`).
+petals, or twin god auras with glints circling the rune seal and rising stardust. Each stage also has its own
+music track in `GameData.STAGES`: `harbor.ogg` for Neon Harbor, `temple.ogg` for Crimson Temple and
+`colosseum.ogg` for the Astral Colosseum.
 In Arcade and Time Attack, the three-bout run goes Neon Harbor, Crimson Temple, then the Astral Colosseum
 for the final bout (`ARCADE_STAGES` in `autoload/game_state.gd`). Survival cycles through all three arenas.
 
@@ -226,7 +227,7 @@ assets/
   fighters/kaito/        kaito_sheet.png (atlas), kaito_frames.tres (SpriteFrames), kaito_manifest.json
   fighters/titan/        titan_sheet.png (atlas), titan_frames.tres (SpriteFrames), titan_manifest.json
   fonts/                 Bangers, Russo One, Press Start 2P (+ OFL license files)
-  audio/music/           intro, menu, select, harbor, temple, victory, defeat (.ogg)
+  audio/music/           intro, menu, select, harbor, temple, colosseum, victory, defeat (.ogg)
   audio/sfx/             22 synthesized effects (.wav)
 ```
 
@@ -241,8 +242,8 @@ assets/
   the timing constants (`OPEN_TIME`, `ROLL_TIME`, `PAGE_HOLD`, `LAST_PAGE_HOLD`) and the page-skip and
   skip-all controls are in the same script. Put new stills in `assets/intro/`. The cutscene's song is
   `assets/audio/music/intro.ogg` (selected by `MUSIC_TRACK`); the menu and stage music tracks live in the
-  same folder. `tools/make_audio.py` rebuilds the menu, select, stage and sting tracks, but it does not
-  rebuild `intro.ogg`.
+  same folder. `tools/make_audio.py` rebuilds the menu, select, harbor, temple and sting tracks, but it does
+  not rebuild `intro.ogg` or `colosseum.ogg`.
 - **Round count / timer / meter cap**: `ROUNDS_TO_WIN`, `ROUND_TIME`, `METER_MAX` in `scripts/game_data.gd`.
 - **Settings**: defaults and the saved file paths (`SETTINGS_PATH`, `RECORDS_PATH`) are in `autoload/game_state.gd`
   (`load_settings`, `save_settings`, `reset_settings`); the Music and SFX buses and `apply_volume_settings()` are in
@@ -293,8 +294,9 @@ and the menu scripts, so update those too if you remap menu keys.
   `assets/ui`, `assets/portraits`, `assets/intro`, `assets/fighters/kaito`, `assets/fighters/titan`).
 - **Fonts**: *Bangers*, *Russo One* and *Press Start 2P*, all under the SIL Open Font License 1.1.
   License texts are included in `assets/fonts/OFL-*.txt`.
-- **Music and sound effects**: synthesized for this project, except the intro theme, which was AI-generated
-  for this project; free to use with the project.
+- **Music and sound effects**: synthesized for this project, except the intro theme (`intro.ogg`) and the
+  Astral Colosseum battle theme (`colosseum.ogg`), which were AI-generated for this project; free to use with
+  the project.
 - **Engine**: Godot Engine 4.8 (MIT license, not included in this archive; download it from godotengine.org).
 
 You can use, edit and extend this project for your own games.
