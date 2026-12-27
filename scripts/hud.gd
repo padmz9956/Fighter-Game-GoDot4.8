@@ -255,10 +255,10 @@ func _draw() -> void:
 
 
 func _p2_accent() -> Color:
-	if mode == "arcade":
-		return Color("ff6a7a")
 	if mode == "training":
 		return Color("b6a6ff")
+	if bool(battle.p2_is_cpu):
+		return Color("ff6a7a")
 	return Color("4fd9f2")
 
 
@@ -282,12 +282,14 @@ func _draw_base_hud() -> void:
 	_draw_combo(true)
 	if mode == "training":
 		_draw_training_hud()
+	elif mode in GameState.SCORE_MODES:
+		_draw_score_hud()
 	# Control hint strip.
 	if hint_a > 0.01:
 		var hint := ""
 		if mode == "training":
 			hint = "1-4: DUMMY MODE   ·   5: HITBOXES   ·   6: INPUTS   ·   R: RESET   ·   ESC: PAUSE"
-		elif mode == "arcade":
+		elif bool(battle.p2_is_cpu):
 			hint = "QCF + ATTACK: SPECIAL   ·   DP + ATTACK: RISING   ·   H: SUPER   ·   ESC: PAUSE"
 		else:
 			hint = "P1  F G C V / H     ·     P2  J K N M / L     ·     HOLD BACK: BLOCK     ·     ESC: PAUSE"
@@ -386,7 +388,8 @@ func _draw_name_row(anchor_right: bool) -> void:
 	var name_col: Color = cdata.get("color", GameData.COL_GOLD)
 	name_col = name_col.lightened(0.18)
 	var accent := Color("ffc247") if not anchor_right else _p2_accent()
-	var tag := "P1" if not anchor_right else ("CPU" if mode == "arcade" else ("DUMMY" if mode == "training" else "P2"))
+	var tag := "P1" if not anchor_right else ("DUMMY" if mode == "training" else ("CPU" if bool(battle.p2_is_cpu) else "P2"))
+	var pip_count: int = int(battle.rounds_to_win)
 	var nw := UIKit.text_w(GameData.FONT_DISPLAY, name_txt, 28)
 	var tw := UIKit.text_w(GameData.FONT_UI, tag, 14)
 	var wins := int(battle.round_wins[0 if not anchor_right else 1])
@@ -399,7 +402,7 @@ func _draw_name_row(anchor_right: bool) -> void:
 		UIKit.text_c(self, GameData.FONT_UI, x + (tw + 18.0) * 0.5, 25.5, tag, 14, Color("140f20"))
 		x += tw + 18.0 + 14.0
 		# Round pips.
-		for i in GameData.ROUNDS_TO_WIN:
+		for i in pip_count:
 			UIKit.diamond(self, Vector2(x + 8.0 + i * 20.0, 21.0), 8.0, 8.0, GameData.COL_GOLD if i < wins else Color("231a33"), Color("0d0a16"), 2.0)
 	else:
 		var x := 1238.0
@@ -408,7 +411,7 @@ func _draw_name_row(anchor_right: bool) -> void:
 		UIKit.round_rect(self, Rect2(x - tw - 18.0, 10.0, tw + 18.0, 21.0), Color(accent, 0.95), 4)
 		UIKit.text_c(self, GameData.FONT_UI, x - (tw + 18.0) * 0.5, 25.5, tag, 14, Color("140f20"))
 		x -= tw + 18.0 + 14.0
-		for i in GameData.ROUNDS_TO_WIN:
+		for i in pip_count:
 			UIKit.diamond(self, Vector2(x - 8.0 - i * 20.0, 21.0), 8.0, 8.0, GameData.COL_GOLD if i < wins else Color("231a33"), Color("0d0a16"), 2.0)
 
 
@@ -589,6 +592,23 @@ func _draw_training_history() -> void:
 		UIKit.text(self, GameData.FONT_UI, Vector2(x + 16.0, row_y + 16.0), txt, 13, Color(col.lightened(0.18), alpha), 2, Color(0.04, 0.03, 0.08, alpha))
 
 
+func _draw_score_hud() -> void:
+	# Score strip under the timer for Survival and Time Attack.
+	var txt := ""
+	if mode == "survival":
+		txt = "SCORE %d   ·   RIVALS %d   ·   BEST %d" % [GameState.survival_score, GameState.survival_wins, GameState.best_survival_score]
+	else:
+		var cur: float = GameState.time_attack_total
+		if str(battle.phase) != "match_end":
+			cur += float(battle.round_time)
+		var best_txt := "--:--.--" if GameState.best_time_attack_time <= 0.0 else GameState.format_time(GameState.best_time_attack_time)
+		txt = "TIME %s   ·   BEST %s" % [GameState.format_time(cur), best_txt]
+	var sw := UIKit.text_w(GameData.FONT_UI, txt, 12)
+	var pill := Rect2(640.0 - (sw + 34.0) * 0.5, 116.0, sw + 34.0, 26.0)
+	UIKit.round_rect(self, pill, Color(0.043, 0.063, 0.141, 0.8), 6, Color(GameData.COL_GOLD, 0.45), 1.5)
+	UIKit.text_c(self, GameData.FONT_UI, 640.0, 134.0, txt, 12, GameData.COL_CREAM, 3, Color(0.04, 0.03, 0.08))
+
+
 func _draw_big_text(txt: String, cx: float, cy: float, base_size: int, max_w: float, color: Color, accent: Color, alpha: float = 1.0, outline: int = 10, drop: Vector2 = Vector2(5, 6)) -> void:
 	var size := base_size
 	var w := UIKit.text_w(GameData.FONT_DISPLAY, txt, size)
@@ -755,7 +775,18 @@ func _draw_pause_overlay() -> void:
 	UIKit.round_rect(self, Rect2(px + 6.0, py + 8.0, pw, ph), Color(0, 0, 0, 0.45), 20)
 	UIKit.round_rect(self, Rect2(px, py, pw, ph), Color("10152d"), 20, Color(GameData.COL_GOLD, 0.8), 3)
 	UIKit.gradient_h(self, Rect2(px + 3.0, py + 3.0, pw - 6.0, 118.0), Color(0.38, 0.13, 0.08, 0.5), Color(0.08, 0.12, 0.3, 0.2))
-	var mode_name := "ARCADE MODE" if mode == "arcade" else ("TRAINING MODE" if mode == "training" else "VERSUS MODE")
+	var mode_name := "VERSUS MODE"
+	match mode:
+		"arcade":
+			mode_name = "ARCADE MODE  ·  %s" % GameState.difficulty_label(GameState.arcade_difficulty)
+		"training":
+			mode_name = "TRAINING MODE"
+		"survival":
+			mode_name = "SURVIVAL MODE"
+		"time_attack":
+			mode_name = "TIME ATTACK"
+		"versus_cpu":
+			mode_name = "VERSUS CPU  ·  %s" % GameState.difficulty_label(GameState.versus_cpu_difficulty)
 	UIKit.text_c(self, GameData.FONT_UI, 640.0, py + 34.0, "NEON RIVALS  ·  %s" % mode_name, 14, Color(GameData.COL_MUTED, 0.95))
 	_draw_big_text("PAUSED", 640.0, py + 84.0, 82, 520.0, GameData.COL_GOLD, GameData.COL_ORANGE, 1.0, 9, Vector2(4, 5))
 	UIKit.text_c(self, GameData.FONT_UI, 640.0, py + 138.0, "TAKE A BREATH — THE FIGHT WAITS.", 14, GameData.COL_MUTED)
@@ -836,7 +867,8 @@ func _draw_match_overlay() -> void:
 	UIKit.gradient_v(self, Rect2(rx, 198.0, rw, 4.0), Color(accent, 0.85), Color(accent, 0.15))
 	UIKit.wrap_text(self, GameData.FONT_UI, Vector2(rx + 2.0, 232.0), overlay_sub, 17, GameData.COL_CREAM, rw - 8.0, 1.4)
 	if overlay_score != "":
-		UIKit.slanted_rect(self, Rect2(rx, 318.0, 260.0, 44.0), Color(accent, 0.16), 8.0)
+		var score_w := clampf(UIKit.text_w(GameData.FONT_UI, overlay_score, 22) + 32.0, 260.0, rw)
+		UIKit.slanted_rect(self, Rect2(rx, 318.0, score_w, 44.0), Color(accent, 0.16), 8.0)
 		UIKit.text(self, GameData.FONT_UI, Vector2(rx + 16.0, 347.0), overlay_score, 22, GameData.COL_GOLD, 4, GameData.COL_INK)
 	var rects := _match_rects(overlay_options.size())
 	for i in rects.size():

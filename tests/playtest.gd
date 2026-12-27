@@ -388,10 +388,9 @@ func _run() -> void:
 	await _wait(1.0)
 	await _shot("play_menu.png")
 
-	# HOW TO PLAY overlay (menu option 4).
-	await _tap(KEY_S)
-	await _tap(KEY_S)
-	await _tap(KEY_S)
+	# HOW TO PLAY overlay (menu option 6: ARCADE, VERSUS, TRAINING, SURVIVAL, TIME ATTACK, HOW TO PLAY).
+	for i in 5:
+		await _tap(KEY_S)
 	await _tap(KEY_F)
 	await _wait(0.55)
 	check(str(menu.showing_help) == "true" or bool(menu.showing_help), "HOW TO PLAY overlay opens from the menu")
@@ -400,7 +399,8 @@ func _run() -> void:
 	await _wait(0.35)
 	check(not bool(menu.showing_help), "ESC closes HOW TO PLAY")
 	# Back up to TRAINING (option 3).
-	await _tap(KEY_W)
+	for i in 3:
+		await _tap(KEY_W)
 	await _tap(KEY_F)
 	var sel = await _await_scene(menu, "CharacterSelect", 10.0)
 	check(sel != null and str(GameState.mode) == "training", "TRAINING opens character select")
@@ -513,7 +513,10 @@ func _run() -> void:
 	await _wait(0.5)
 
 	# --- ARCADE with live CPU.
-	await _tap(KEY_F)  # ARCADE is the first option
+	await _tap(KEY_F)  # ARCADE is the first option: opens the difficulty select
+	await _wait(0.3)
+	check(is_instance_valid(menu2) and str(menu2.submenu) == "arcade_diff", "ARCADE opens the difficulty select")
+	await _tap(KEY_F)  # keep NORMAL difficulty
 	var sel2 = await _await_scene(menu2, "CharacterSelect", 10.0)
 	check(sel2 != null and str(GameState.mode) == "arcade", "ARCADE opens character select")
 	if sel2 == null:

@@ -2,6 +2,7 @@ extends Node
 ## Headless logic verification for Fighter and Battle. Drives updates manually for speed.
 
 const IntroScript := preload("res://scripts/intro_cutscene.gd")
+const MainMenuScript := preload("res://scripts/main_menu.gd")
 
 class FoeStub:
 	extends RefCounted
@@ -65,6 +66,12 @@ func _battle(mode: String, p1c: String, p2c: String, stage: int) -> Node:
 		GameState.start_arcade(p1c)
 	elif mode == "training":
 		GameState.start_training(p1c)
+	elif mode == "survival":
+		GameState.start_survival(p1c)
+	elif mode == "time_attack":
+		GameState.start_time_attack(p1c)
+	elif mode == "versus_cpu":
+		GameState.start_versus_cpu(p1c, p2c, stage)
 	else:
 		GameState.start_versus(p1c, p2c, stage)
 	var b: Node = load("res://scenes/battle.tscn").instantiate()
@@ -111,6 +118,7 @@ func _run() -> void:
 	_test_air_normal_buffer()
 	_test_simultaneous_supers_cutin()
 	_test_game_state_ladder()
+	_test_extra_modes()
 	_test_p1_physical_keys()
 	_test_ai_wall_safety()
 	_test_ai_corner_detection()
@@ -1821,6 +1829,319 @@ func _test_game_state_ladder() -> void:
 	check(GameState.mode == "versus" and GameState.stage_index == 1 and GameState.p1_char == "titan" and GameState.p2_char == "titan", "versus state and stage wrap")
 
 
+func _test_extra_modes() -> void:
+	print("-- extra modes: arcade difficulty, versus CPU, survival, time attack, records")
+	# Keep test records away from the real user file.
+	var real_records_path: String = GameState.records_path
+	GameState.records_path = "user://test_records.cfg"
+	GameState.reset_records(true)
+	GameState.set_arcade_difficulty("normal")
+	GameState.set_versus_cpu_difficulty("normal")
+
+	# ---- Arcade difficulty tables.
+	GameState.start_arcade("kaito")
+	check(GameState.arcade_difficulty == "normal" and absf(GameState.current_difficulty() - 0.46) < 0.001, "difficulty: normal is the default and keeps bout 1 at 0.46")
+	GameState.set_arcade_difficulty("easy")
+	check(absf(GameState.current_difficulty() - 0.30) < 0.001, "difficulty: easy bout 1 skill is 0.30 (got %.2f)" % GameState.current_difficulty())
+	GameState.next_bout()
+	check(absf(GameState.current_difficulty() - 0.40) < 0.001, "difficulty: easy bout 2 skill is 0.40")
+	GameState.next_bout()
+	check(absf(GameState.current_difficulty() - 0.50) < 0.001, "difficulty: easy final bout skill is 0.50")
+	GameState.retry_bout()
+	check(GameState.arcade_difficulty == "easy" and absf(GameState.current_difficulty() - 0.50) < 0.001, "difficulty: retry keeps the selected difficulty")
+	GameState.start_arcade("titan")
+	check(GameState.arcade_difficulty == "easy" and GameState.arcade_index == 0 and absf(GameState.current_difficulty() - 0.30) < 0.001, "difficulty: a new run keeps the selected difficulty")
+	GameState.set_arcade_difficulty("hard")
+	check(absf(GameState.current_difficulty() - 0.62) < 0.001, "difficulty: hard bout 1 skill is 0.62")
+	GameState.set_arcade_difficulty("bogus")
+	check(GameState.arcade_difficulty == "hard", "difficulty: an unknown difficulty is ignored")
+	GameState.set_arcade_difficulty("normal")
+	check(GameState.difficulty_label("easy") == "EASY" and GameState.difficulty_label("normal") == "NORMAL" and GameState.difficulty_label("hard") == "HARD" and GameState.arcade_difficulty_index() == 1, "difficulty: labels and Normal index")
+
+	# ---- Arcade battle uses the selected difficulty for the AI.
+	GameState.set_arcade_difficulty("hard")
+	var hb = _battle("arcade", "kaito", "volt", 0)
+	check(hb.p2_is_cpu and hb.ai != null, "difficulty: hard arcade battle has the CPU AI")
+	check(absf(float(hb.difficulty) - 0.62) < 0.001 and absf(float(hb.ai.skill) - 0.62) < 0.001, "difficulty: hard arcade battle uses skill 0.62 (battle %.2f, ai %.2f)" % [float(hb.difficulty), float(hb.ai.skill)])
+	_free_battle(hb)
+	GameState.set_arcade_difficulty("normal")
+
+	# ---- Versus CPU: any matchup, best of three, difficulty skill.
+	GameState.set_versus_cpu_difficulty("hard")
+	check(absf(GameState.versus_cpu_skill() - 0.84) < 0.001, "versus cpu: hard skill is 0.84")
+	GameState.set_versus_cpu_difficulty("easy")
+	check(absf(GameState.versus_cpu_skill() - 0.30) < 0.001, "versus cpu: easy skill is 0.30")
+	GameState.set_versus_cpu_difficulty("normal")
+	check(absf(GameState.versus_cpu_skill() - 0.60) < 0.001, "versus cpu: normal skill is 0.60")
+	GameState.set_versus_cpu_difficulty("hard")
+	var vc = _battle("versus_cpu", "reina", "titan", 1)
+	check(vc.mode == "versus_cpu" and vc.p2_is_cpu and vc.ai != null, "versus cpu: battle is CPU controlled")
+	check(vc.p1.char_id == "reina" and vc.p2.char_id == "titan" and vc.stage.stage_index == 1, "versus cpu: uses the chosen fighters and stage")
+	check(int(vc.rounds_to_win) == GameData.ROUNDS_TO_WIN, "versus cpu: best of three rounds")
+	check(absf(float(vc.ai.skill) - 0.84) < 0.001, "versus cpu: AI uses the chosen difficulty (%.2f)" % float(vc.ai.skill))
+	check(str(vc.bout_label) == "VERSUS  ·  VS CPU  ·  HARD" and str(vc.hud.bout_label) == "VERSUS  ·  VS CPU  ·  HARD", "versus cpu: bout label shows the difficulty (got '%s')" % str(vc.bout_label))
+	_step_battle(vc, 1.05)
+	_disable_cpu(vc)
+	check(vc.phase == "fight", "versus cpu: fight begins")
+	for round_i in 2:
+		if round_i > 0:
+			_step_battle(vc, 1.1)
+			_disable_cpu(vc)
+			check(vc.phase == "fight", "versus cpu: round %d fight running" % (round_i + 1))
+		vc.p1.reset_round(560.0, 1)
+		vc.p2.reset_round(630.0, -1)
+		vc.p2.health = 4.0
+		vc._clear_all_press()
+		_step_battle(vc, 0.05)
+		vc._press(0, "hk")
+		_step_battle(vc, 0.35)
+		check(vc.round_winner == 0 and vc.round_end_reason == "ko", "versus cpu: P1 KOs round %d" % (round_i + 1))
+		_step_battle(vc, 2.8 if round_i == 0 else 3.8)
+	check(vc.round_wins == [2, 0], "versus cpu: 2 - 0 final score (wins=%s)" % str(vc.round_wins))
+	check(vc.phase == "match_end" and vc.overlay_mode == "match_over", "versus cpu: match over overlay opens")
+	check(vc.menu_options_ids == ["rematch", "character_select", "main_menu"], "versus cpu: offers REMATCH / CHARACTER SELECT / MAIN MENU (got %s)" % str(vc.menu_options_ids))
+	check(str(vc.hud.overlay_title).begins_with("REINA WINS"), "versus cpu: title names the winner (%s)" % str(vc.hud.overlay_title))
+	check(str(vc.hud.overlay_tag).begins_with("VERSUS CPU") and str(vc.hud.overlay_tag).contains("HARD"), "versus cpu: tag shows the difficulty (%s)" % str(vc.hud.overlay_tag))
+	_free_battle(vc)
+	GameState.set_versus_cpu_difficulty("normal")
+
+	# ---- Versus CPU character select: one player picks P1, then the CPU rival, then the stage.
+	GameState.mode = "versus_cpu"
+	GameState.p1_char = "kaito"
+	GameState.p2_char = "volt"
+	var sel: Node = load("res://scenes/character_select.tscn").instantiate()
+	add_child(sel)
+	check(sel.mode == "versus_cpu" and sel._cpu_versus() and sel.p2_pad == -1, "versus cpu select: mode and no second pad")
+	check(sel.p1_cursor == 0 and sel.p2_cursor == 3 and sel.phase == "pick", "versus cpu select: starts on Kaito and Volt (p1=%d p2=%d)" % [sel.p1_cursor, sel.p2_cursor])
+	sel._unhandled_input(_key_event(KEY_F, KEY_F, true))
+	check(sel.p1_locked and not sel.p2_locked and sel.phase == "pick", "versus cpu select: F locks P1 first")
+	check(sel._detail_cursor_index() == sel.p2_cursor and sel._detail_cursor_index() != sel.p1_cursor, "versus cpu select: detail panel follows the CPU rival cursor after P1 locks (detail=%d p2=%d)" % [sel._detail_cursor_index(), sel.p2_cursor])
+	var p2_before: int = sel.p2_cursor
+	sel._unhandled_input(_key_event(KEY_A, KEY_A, true))
+	check(sel.p2_cursor != p2_before and sel.p1_cursor == 0 and sel.display_owner == 1, "versus cpu select: P1 input moves the CPU rival cursor (p2 %d -> %d)" % [p2_before, sel.p2_cursor])
+	check(sel._detail_cursor_index() == sel.p2_cursor, "versus cpu select: detail panel follows the moved CPU rival cursor")
+	sel._unhandled_input(_key_event(KEY_G, KEY_G, true))
+	check(not sel.p1_locked and sel.p1_cursor == 0, "versus cpu select: G unlocks P1")
+	check(sel._detail_cursor_index() == sel.p1_cursor, "versus cpu select: detail panel returns to P1 after unlock")
+	sel._unhandled_input(_key_event(KEY_F, KEY_F, true))
+	sel._unhandled_input(_key_event(KEY_F, KEY_F, true))
+	check(sel.phase == "stage" and sel.p1_locked and sel.p2_locked, "versus cpu select: a second lock enters the stage pick")
+	sel._unhandled_input(_key_event(KEY_ESCAPE, KEY_ESCAPE, true))
+	check(sel.phase == "pick" and not sel.p1_locked and not sel.p2_locked, "versus cpu select: ESC returns from the stage pick")
+	sel.queue_free()
+
+	# ---- Mouse pick flow in Versus CPU and local Versus.
+	GameState.mode = "versus_cpu"
+	GameState.p1_char = "kaito"
+	GameState.p2_char = "volt"
+	var msel: Node = load("res://scenes/character_select.tscn").instantiate()
+	add_child(msel)
+	var hover := InputEventMouseMotion.new()
+	hover.position = msel._card_rect(1).get_center()
+	msel._unhandled_input(hover)
+	check(msel.p1_cursor == 1 and not msel.p1_locked, "versus cpu select mouse: hover moves the P1 cursor (p1=%d)" % msel.p1_cursor)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = hover.position
+	msel._unhandled_input(click)
+	check(msel.p1_locked and not msel.p2_locked and msel.phase == "pick", "versus cpu select mouse: click locks P1")
+	hover.position = msel._card_rect(0).get_center()
+	msel._unhandled_input(hover)
+	check(msel.p2_cursor == 0 and msel.p1_cursor == 1 and msel.display_owner == 1, "versus cpu select mouse: hover moves the CPU rival cursor (p2=%d)" % msel.p2_cursor)
+	check(msel._detail_cursor_index() == msel.p2_cursor, "versus cpu select mouse: detail panel follows the rival cursor")
+	click.position = hover.position
+	msel._unhandled_input(click)
+	check(msel.phase == "stage" and msel.p1_locked and msel.p2_locked, "versus cpu select mouse: click on the rival card locks the rival and opens the stage pick (phase=%s)" % str(msel.phase))
+	msel.queue_free()
+
+	GameState.start_versus("kaito", "volt", 0)
+	var vsel: Node = load("res://scenes/character_select.tscn").instantiate()
+	add_child(vsel)
+	click.position = vsel._card_rect(0).get_center()
+	vsel._unhandled_input(click)
+	check(vsel.p1_locked and not vsel.p2_locked and vsel.phase == "pick", "local versus mouse: click locks P1 only")
+	hover.position = vsel._card_rect(2).get_center()
+	vsel._unhandled_input(hover)
+	check(vsel.p1_cursor == 0 and vsel.p2_cursor == 3 and vsel.display_owner == 0, "local versus mouse: hover after the P1 lock leaves both cursors alone (p1=%d p2=%d)" % [vsel.p1_cursor, vsel.p2_cursor])
+	click.position = hover.position
+	vsel._unhandled_input(click)
+	check(vsel.p1_cursor == 0 and vsel.p2_cursor == 3 and not vsel.p2_locked and vsel.phase == "pick", "local versus mouse: click after the P1 lock does not move or lock P2")
+	vsel.queue_free()
+
+	# ---- Survival state and scoring.
+	check(GameState.survival_rival_for("kaito", 0) == "reina" and GameState.survival_rival_for("kaito", 1) == "titan" and GameState.survival_rival_for("kaito", 3) == "reina", "survival: rivals cycle through the roster without repeating the player")
+	GameState.start_survival("kaito")
+	check(GameState.mode == "survival" and GameState.p1_char == "kaito" and GameState.p2_char == "reina" and GameState.survival_wins == 0 and GameState.survival_score == 0 and GameState.survival_carry_health < 0.0, "survival: start state")
+	check(absf(GameState.survival_skill() - 0.42) < 0.001 and GameState.stage_index == 0, "survival: first rival skill and stage")
+	var gain1: int = GameState.advance_survival(80.0, 40.0)
+	check(gain1 == 900 and GameState.survival_wins == 1 and GameState.survival_score == 900, "survival: first KO score is 500 + 80*5 = 900 (got %d, total %d)" % [gain1, GameState.survival_score])
+	check(GameState.survival_carry_health == 80.0 and absf(GameState.survival_carry_meter - 40.0) < 0.001, "survival: health and meter carry over")
+	check(GameState.p2_char == "titan" and GameState.stage_index == 1 and absf(GameState.survival_skill() - 0.465) < 0.001, "survival: next rival and skill rise")
+	check(GameState.survival_record_beaten and GameState.best_survival_score == 900 and GameState.best_survival_rivals == 1, "survival: first score sets the best record")
+	var gain2: int = GameState.advance_survival(100.0, 75.0)
+	check(gain2 == 500 + 250 + 500 and GameState.survival_score == 2150 and GameState.p2_char == "volt" and GameState.stage_index == 0, "survival: second KO score adds the streak bonus (got %d, total %d)" % [gain2, GameState.survival_score])
+	check(GameState.best_survival_score == 2150 and GameState.survival_record_beaten, "survival: best score follows the run")
+
+	# ---- Survival battle: first rival, intro, loss overlay.
+	GameState.start_survival("kaito")
+	var sb = _battle("survival", "kaito", "reina", 0)
+	check(sb.mode == "survival" and sb.p2_is_cpu and sb.ai != null and sb.p2.char_id == "reina" and sb.stage.stage_index == 0, "survival battle: loads the first rival with the CPU AI")
+	check(int(sb.rounds_to_win) == 1 and absf(float(sb.ai.skill) - 0.42) < 0.001, "survival battle: one round per rival and base skill")
+	check(str(sb.bout_label) == "SURVIVAL  ·  RIVAL 1" and str(sb.hud.bout_label) == "SURVIVAL  ·  RIVAL 1", "survival battle: bout label (got '%s')" % str(sb.bout_label))
+	check(str(sb.hud.announce.get("text", "")) == "RIVAL 1", "survival battle: intro announces RIVAL 1 (got '%s')" % str(sb.hud.announce.get("text", "")))
+	_step_battle(sb, 1.05)
+	_disable_cpu(sb)
+	check(sb.phase == "fight", "survival battle: fight begins")
+	sb.p1.reset_round(630.0, 1)
+	sb.p2.reset_round(560.0, -1)
+	sb.p1.health = 4.0
+	sb._clear_all_press()
+	_step_battle(sb, 0.05)
+	sb.p2.start_attack("hp")
+	_step_battle(sb, 0.35)
+	check(sb.round_winner == 1 and sb.round_end_reason == "ko", "survival battle: CPU KO ends the run")
+	_step_battle(sb, 3.8)
+	check(sb.phase == "match_end" and sb.overlay_mode == "match_over", "survival battle: result overlay opens on a loss")
+	check(sb.menu_options_ids == ["play_again", "main_menu"] and str(sb.hud.overlay_title) == "SURVIVAL OVER", "survival battle: SURVIVAL OVER offers PLAY AGAIN / MAIN MENU (title '%s')" % str(sb.hud.overlay_title))
+	check(str(sb.hud.overlay_score).contains("SCORE") and str(sb.hud.overlay_tag).contains("SURVIVAL"), "survival battle: overlay shows the score")
+	_free_battle(sb)
+
+	# ---- Survival draw: the same rival is replayed and health/meter are kept.
+	GameState.start_survival("kaito")
+	var sd = _battle("survival", "kaito", "reina", 0)
+	_step_battle(sd, 1.05)
+	_disable_cpu(sd)
+	check(sd.phase == "fight" and sd.round_number == 1, "survival draw: fight begins")
+	sd.p1.reset_round(630.0, 1)
+	sd.p2.reset_round(560.0, -1)
+	sd.p1.health = 20.0
+	sd.p1.meter = 40.0
+	sd.p2.health = sd.p2.max_health * (sd.p1.health / sd.p1.max_health)
+	sd.timer_left = 0.02
+	_step_battle(sd, 0.1)
+	check(sd.round_winner < 0 and sd.round_end_reason == "time", "survival draw: equal health at time-up is a draw (winner=%d reason=%s)" % [int(sd.round_winner), str(sd.round_end_reason)])
+	_step_battle(sd, 2.3)
+	check(sd.round_number == 1 and sd.round_wins == [0, 0] and sd.phase == "intro", "survival draw: the same rival is replayed (round=%d phase=%s)" % [int(sd.round_number), str(sd.phase)])
+	check(absf(float(sd.p1.health) - 20.0) < 0.01 and absf(float(sd.p1.meter) - 40.0) < 0.01 and absf(float(sd.hud.ghost1) - 20.0) < 0.01, "survival draw: replay keeps health 20 and meter 40 (hp %.1f meter %.1f ghost %.1f)" % [float(sd.p1.health), float(sd.p1.meter), float(sd.hud.ghost1)])
+	check(absf(float(sd.p2.health) - float(sd.p2.max_health)) < 0.01, "survival draw: rival health refills for the replay")
+	_step_battle(sd, 1.05)
+	_disable_cpu(sd)
+	sd.p1.reset_round(630.0, 1)
+	sd.p2.reset_round(560.0, -1)
+	sd.p1.health = 0.0
+	sd.p2.health = 0.0
+	sd.p1.ko = true
+	sd.p2.ko = true
+	sd.p1.state = "ko"
+	sd.p2.state = "ko"
+	sd.p1.meter = 25.0
+	sd._clear_all_press()
+	sd._end_round(-1, "double_ko")
+	_step_battle(sd, 2.6)
+	check(sd.round_number == 1 and sd.phase == "intro" and not sd.p1.ko and not sd.p2.ko, "survival draw: double KO also replays the same rival (round=%d phase=%s p1ko=%s p2ko=%s reason=%s)" % [int(sd.round_number), str(sd.phase), str(sd.p1.ko), str(sd.p2.ko), str(sd.round_end_reason)])
+	check(absf(float(sd.p1.health) - 1.0) < 0.01 and absf(float(sd.p1.meter) - 25.0) < 0.01, "survival draw: double KO replay leaves 1 HP and keeps meter 25 (hp %.1f meter %.1f)" % [float(sd.p1.health), float(sd.p1.meter)])
+	_free_battle(sd)
+
+	# ---- Time Attack draw: the replay is the same bout, so its fight time keeps counting.
+	GameState.start_time_attack("kaito")
+	var td = _battle("time_attack", "kaito", "reina", 0)
+	_step_battle(td, 1.05)
+	_disable_cpu(td)
+	check(td.phase == "fight" and td.round_number == 1, "time attack draw: fight begins")
+	var spent: float = float(td.round_time)
+	td.p1.reset_round(630.0, 1)
+	td.p2.reset_round(560.0, -1)
+	td.p1.health = 30.0
+	td.p2.health = td.p2.max_health * (td.p1.health / td.p1.max_health)
+	td.timer_left = 0.5
+	_step_battle(td, 0.65)
+	check(td.round_winner < 0 and td.round_end_reason == "time", "time attack draw: equal health at time-up is a draw (winner=%d reason=%s)" % [int(td.round_winner), str(td.round_end_reason)])
+	var time_at_draw: float = float(td.round_time)
+	check(time_at_draw > spent + 0.3, "time attack draw: fight clock counts up to the draw (spent %.2f at draw %.2f)" % [spent, time_at_draw])
+	_step_battle(td, 2.3)
+	check(td.round_number == 1 and td.round_wins == [0, 0] and td.phase == "intro", "time attack draw: the same bout is replayed (round=%d phase=%s)" % [int(td.round_number), str(td.phase)])
+	check(absf(float(td.round_time) - time_at_draw) < 0.01 and td.round_time > spent + 0.3, "time attack draw: replay keeps the drawn round's fight time (at draw %.2f after %.2f)" % [time_at_draw, float(td.round_time)])
+	_free_battle(td)
+
+	# ---- Survival carry into the next rival scene.
+	GameState.start_survival("kaito")
+	GameState.survival_wins = 2
+	GameState.survival_score = 2150
+	GameState.survival_carry_health = 70.0
+	GameState.survival_carry_meter = 55.0
+	GameState._apply_survival_rival()
+	var sb2: Node = load("res://scenes/battle.tscn").instantiate()
+	add_child(sb2)
+	sb2.set_process(false)
+	check(str(sb2.p2.char_id) == "volt" and sb2.stage.stage_index == 0 and absf(float(sb2.ai.skill) - 0.51) < 0.001, "survival carry: rival 3 is Volt on Harbor with skill 0.51")
+	check(absf(float(sb2.p1.health) - 95.0) < 0.01 and absf(float(sb2.p1.meter) - 55.0) < 0.01 and absf(float(sb2.hud.ghost1) - 95.0) < 0.01, "survival carry: health heals by 25 to 95 and meter stays 55 (hp %.1f meter %.1f ghost %.1f)" % [float(sb2.p1.health), float(sb2.p1.meter), float(sb2.hud.ghost1)])
+	check(str(sb2.bout_label) == "SURVIVAL  ·  RIVAL 3" and str(sb2.hud.announce.get("text", "")) == "RIVAL 3", "survival carry: rival 3 labels")
+	_free_battle(sb2)
+
+	# ---- Time Attack state, timing and records.
+	GameState.start_time_attack("kaito")
+	check(GameState.mode == "time_attack" and GameState.p1_char == "kaito" and GameState.p2_char == "reina" and GameState.stage_index == 0 and GameState.time_attack_index == 0 and absf(GameState.time_attack_total) < 0.001, "time attack: starts on bout 1 vs the first ladder rival")
+	check(GameState.finish_time_attack_bout(12.5) and GameState.time_attack_index == 1 and GameState.p2_char == "titan" and GameState.stage_index == 1 and absf(GameState.time_attack_total - 12.5) < 0.001, "time attack: first bout adds time and sets up bout 2")
+	check(GameState.finish_time_attack_bout(15.25) and GameState.time_attack_index == 2 and GameState.p2_char == "volt" and GameState.stage_index == 0, "time attack: second bout sets up bout 3")
+	check(not GameState.finish_time_attack_bout(9.75) and GameState.time_attack_index == 3 and absf(GameState.time_attack_total - 37.5) < 0.001, "time attack: third bout ends the run at 37.5s (total %.2f)" % GameState.time_attack_total)
+	check(GameState.submit_time_attack_record() and absf(GameState.best_time_attack_time - 37.5) < 0.001, "time attack: first clear sets the best time")
+	check(not GameState.submit_time_attack_record(), "time attack: the same time does not beat the record")
+	GameState.start_time_attack("kaito")
+	GameState.finish_time_attack_bout(10.0)
+	GameState.finish_time_attack_bout(10.0)
+	GameState.finish_time_attack_bout(10.0)
+	check(GameState.submit_time_attack_record() and absf(GameState.best_time_attack_time - 30.0) < 0.001, "time attack: a faster run sets a new best time")
+	GameState.start_time_attack("kaito")
+	GameState.finish_time_attack_bout(20.0)
+	GameState.finish_time_attack_bout(20.0)
+	GameState.finish_time_attack_bout(20.0)
+	check(not GameState.submit_time_attack_record() and absf(GameState.best_time_attack_time - 30.0) < 0.001, "time attack: a slower run keeps the best time")
+	check(GameState.format_time(62.5) == "01:02.50" and GameState.format_time(0.0) == "00:00.00" and GameState.format_time(59.999) == "01:00.00", "time attack: time formatting")
+	GameState.start_time_attack("kaito")
+	GameState.abandon_time_attack_bout(3.25)
+	check(absf(GameState.time_attack_total - 3.25) < 0.001 and GameState.time_attack_index == 0, "time attack: a failed bout adds its fight time and keeps the bout index (total %.2f)" % GameState.time_attack_total)
+
+	# ---- Time Attack battle: first bout and failure overlay.
+	GameState.start_time_attack("kaito")
+	var tab = _battle("time_attack", "kaito", "reina", 0)
+	check(tab.mode == "time_attack" and tab.p2_is_cpu and tab.ai != null and tab.p2.char_id == "reina" and int(tab.rounds_to_win) == 1, "time attack battle: first bout loads with the CPU AI and one round")
+	check(absf(float(tab.ai.skill) - 0.55) < 0.001 and str(tab.bout_label) == "TIME ATTACK  ·  BOUT 1 / 3", "time attack battle: skill 0.55 and bout label (got '%s')" % str(tab.bout_label))
+	check(str(tab.hud.announce.get("text", "")) == "BOUT 1", "time attack battle: intro announces BOUT 1 (got '%s')" % str(tab.hud.announce.get("text", "")))
+	_step_battle(tab, 1.05)
+	_disable_cpu(tab)
+	tab.p1.reset_round(630.0, 1)
+	tab.p2.reset_round(560.0, -1)
+	tab.p1.health = 4.0
+	tab._clear_all_press()
+	_step_battle(tab, 0.05)
+	tab.p2.start_attack("hp")
+	_step_battle(tab, 0.35)
+	check(tab.round_winner == 1, "time attack battle: CPU KO ends the bout")
+	_step_battle(tab, 3.8)
+	check(tab.overlay_mode == "match_over" and str(tab.hud.overlay_title) == "TIME ATTACK FAILED", "time attack battle: failure overlay (title '%s')" % str(tab.hud.overlay_title))
+	check(tab.menu_options_ids == ["play_again", "main_menu"] and str(tab.hud.overlay_options[0]) == "RETRY RUN", "time attack battle: RETRY RUN / MAIN MENU")
+	check(str(tab.hud.overlay_score) == "TIME  " + GameState.format_time(GameState.time_attack_total) and float(GameState.time_attack_total) > 0.05, "time attack battle: failure score shows the real time including the lost bout (%s, total %.2f)" % [str(tab.hud.overlay_score), float(GameState.time_attack_total)])
+	check(str(tab.hud.overlay_sub).contains("bout 1 of 3"), "time attack battle: overlay names the failed bout (%s)" % str(tab.hud.overlay_sub))
+	_free_battle(tab)
+
+	# ---- Records are saved and loaded from the records file.
+	GameState.reset_records(true)
+	GameState.best_survival_score = 4300
+	GameState.best_survival_rivals = 5
+	GameState.best_time_attack_time = 28.75
+	GameState.save_records()
+	check(FileAccess.file_exists("user://test_records.cfg"), "records: save writes the records file")
+	GameState.reset_records(false)
+	GameState.load_records()
+	check(GameState.best_survival_score == 4300 and GameState.best_survival_rivals == 5 and absf(GameState.best_time_attack_time - 28.75) < 0.001, "records: load restores best scores and times")
+
+	# Cleanup: remove the test file and restore the real records state.
+	GameState.reset_records(true)
+	GameState.records_path = real_records_path
+	GameState.load_records()
+
+
 func _test_p1_physical_keys() -> void:
 	print("-- review fix: P1 movement keys use physical key positions")
 	var b = _battle("versus", "kaito", "volt", 0)
@@ -2038,21 +2359,85 @@ func _test_menu_physical_keys() -> void:
 	menu._unhandled_input(az_w)
 	check(menu.index == 0, "menu: the key labelled W on AZERTY does not move the cursor (index=%d)" % menu.index)
 	menu._unhandled_input(az_z)
-	check(menu.index == 4, "menu: the key at the physical W position moves up and wraps to QUIT (index=%d)" % menu.index)
+	check(menu.index == 6, "menu: the key at the physical W position moves up and wraps to QUIT (index=%d)" % menu.index)
 	menu._unhandled_input(_key_event(KEY_S, KEY_S, true))
 	check(menu.index == 0, "menu: S still moves down and wraps to ARCADE (index=%d)" % menu.index)
-	# Move to HOW TO PLAY (ARCADE, VERSUS, TRAINING, HOW TO PLAY).
+	check(MainMenuScript.OPTIONS.size() == 7 and str(MainMenuScript.OPTIONS[3]["id"]) == "survival" and str(MainMenuScript.OPTIONS[4]["id"]) == "time_attack", "menu: lists Survival and Time Attack before HOW TO PLAY and QUIT")
+	# Move to HOW TO PLAY (ARCADE, VERSUS, TRAINING, SURVIVAL, TIME ATTACK, HOW TO PLAY).
 	menu.index = 0
-	for i in 3:
+	for i in 5:
 		menu._unhandled_input(_key_event(KEY_S, KEY_S, true))
-	check(menu.index == 3, "menu: three S presses reach HOW TO PLAY (index=%d)" % menu.index)
+	check(menu.index == 5, "menu: five S presses reach HOW TO PLAY (index=%d)" % menu.index)
 	# Pin the cursor on HOW TO PLAY so a failure above cannot confirm a mode and change scene.
-	menu.index = 3
+	menu.index = 5
 	menu._unhandled_input(_key_event(KEY_F, KEY_F, true))
 	check(menu.showing_help and not menu.leaving, "menu: F opens the controls help without leaving the menu")
 	menu.help_delay = 0.0
 	menu._unhandled_input(_key_event(KEY_ESCAPE, KEY_ESCAPE, true))
 	check(not menu.showing_help and not menu.leaving, "menu: ESC closes the controls help")
+	# Arcade difficulty select: ARCADE opens it on the current difficulty, BACK closes it.
+	GameState.set_arcade_difficulty("normal")
+	menu.index = 0
+	menu._unhandled_input(_key_event(KEY_F, KEY_F, true))
+	check(menu.submenu == "arcade_diff" and menu.sub_index == GameState.arcade_difficulty_index() and not menu.leaving, "menu: ARCADE opens the difficulty select on the current difficulty (submenu=%s index=%d)" % [str(menu.submenu), menu.sub_index])
+	check(menu._choice_list().size() == 4 and str(menu._choice_list()[0]["label"]) == "EASY" and str(menu._choice_list()[2]["label"]) == "HARD" and str(menu._choice_list()[3]["id"]) == "back", "menu: difficulty select lists EASY, NORMAL, HARD and BACK")
+	menu.sub_delay = 0.0
+	var sub_start: int = menu.sub_index
+	menu._unhandled_input(_key_event(KEY_S, KEY_S, true))
+	check(menu.sub_index == posmod(sub_start + 1, 4), "menu: S moves down the difficulty select (%d -> %d)" % [sub_start, menu.sub_index])
+	menu._unhandled_input(_key_event(KEY_W, KEY_W, true))
+	check(menu.sub_index == sub_start, "menu: W moves back up the difficulty select")
+	menu.sub_index = 3
+	menu._unhandled_input(_key_event(KEY_F, KEY_F, true))
+	check(menu.submenu == "" and not menu.leaving and menu.index == 0, "menu: BACK closes the difficulty select without leaving the menu")
+	# Gamepad on the difficulty select.
+	menu._unhandled_input(_key_event(KEY_F, KEY_F, true))
+	menu.sub_delay = 0.0
+	menu.sub_index = 0
+	menu._unhandled_input(_joy_button(JOY_BUTTON_DPAD_DOWN, true))
+	check(menu.sub_index == 1, "menu: gamepad D-pad down moves the difficulty select")
+	menu._unhandled_input(_joy_button(JOY_BUTTON_B, true))
+	check(menu.submenu == "" and not menu.leaving, "menu: gamepad B closes the difficulty select")
+	# Versus select: 2 players local or VS CPU on any difficulty.
+	GameState.set_versus_cpu_difficulty("normal")
+	menu.index = 1
+	menu._unhandled_input(_key_event(KEY_F, KEY_F, true))
+	check(menu.submenu == "versus_type" and menu.sub_index == 0 and not menu.leaving, "menu: VERSUS opens the opponent select")
+	check(menu._choice_list().size() == 5 and str(menu._choice_list()[0]["id"]) == "local" and str(menu._choice_list()[1]["id"]) == "cpu_easy" and str(menu._choice_list()[3]["id"]) == "cpu_hard" and str(menu._choice_list()[4]["id"]) == "back", "menu: versus select lists local, three VS CPU difficulties and BACK")
+	menu.sub_delay = 0.0
+	var move_hover := InputEventMouseMotion.new()
+	move_hover.position = menu._choice_rect(2).get_center()
+	menu._unhandled_input(move_hover)
+	check(menu.sub_index == 2, "menu: mouse hover selects a versus choice (index=%d)" % menu.sub_index)
+	menu._unhandled_input(_mouse_button(MOUSE_BUTTON_RIGHT, true))
+	check(menu.submenu == "" and not menu.leaving and menu.index == 1, "menu: right-click closes the versus select")
+	# Analog stick moves the open submenu, not the hidden main list.
+	menu._unhandled_input(_key_event(KEY_F, KEY_F, true))
+	menu.sub_delay = 0.0
+	menu.sub_index = 0
+	menu.stick_dir = 0
+	menu.p1_pad = 0
+	var stick := InputEventJoypadMotion.new()
+	stick.device = 0
+	stick.axis = JOY_AXIS_LEFT_Y
+	stick.axis_value = 1.0
+	Input.parse_input_event(stick)
+	Input.flush_buffered_events()
+	menu._poll_stick()
+	check(menu.submenu == "versus_type" and menu.sub_index == 1 and menu.index == 1, "menu: gamepad stick down moves the open versus select and not the hidden main list (sub=%d main=%d)" % [menu.sub_index, menu.index])
+	menu.stick_dir = 0
+	stick.axis_value = -1.0
+	Input.parse_input_event(stick)
+	Input.flush_buffered_events()
+	menu._poll_stick()
+	check(menu.sub_index == 0, "menu: gamepad stick up moves the versus select back (sub=%d)" % menu.sub_index)
+	stick.axis_value = 0.0
+	Input.parse_input_event(stick)
+	Input.flush_buffered_events()
+	menu._poll_stick()
+	menu.p1_pad = -1
+	menu.stick_dir = 0
+	menu._close_sub()
 	menu.queue_free()
 	# ---- Character select: P1 uses physical WASD, F lock, G unlock, versus P2 uses arrows + J/K.
 	GameState.start_versus("kaito", "volt", 0)

@@ -2,7 +2,8 @@
 
 A classic arcade-style 2D fighting game base for **Godot 4.8** (GL Compatibility renderer, 1280x720).
 Four original fighters, two stages, best-of-three matches, motion specials, super arts, an arcade ladder
-and a Training practice room with selectable dummy behavior, hitboxes, input history and combo readout.
+with three difficulty levels, Survival and Time Attack score modes, local or CPU Versus, and a Training
+practice room with selectable dummy behavior, hitboxes, input history and combo readout.
 
 ---
 
@@ -39,14 +40,20 @@ of `scripts/intro_cutscene.gd`, and `MUSIC_TRACK` in the same script selects the
 
 | Mode | Description |
 | --- | --- |
-| **ARCADE** | Pick a fighter, then beat three CPU rivals (3 bouts, first to 2 rounds each). Stages go Harbor Clash -> Crimson Temple -> Harbor Clash. CPU speed rises each bout. Clear all three to become **ARCADE CHAMPION**; lose and you can retry the same bout. |
-| **VERSUS** | Local 2-player. Both players pick fighters, then choose one of the two arenas. Rematch or return to character select from the result screen. |
+| **ARCADE** | Pick **EASY**, **NORMAL** or **HARD** difficulty, pick a fighter, then beat three CPU rivals (3 bouts, first to 2 rounds each). Stages go Harbor Clash -> Crimson Temple -> Harbor Clash. CPU skill rises each bout and scales with the chosen difficulty (EASY 0.30 / 0.40 / 0.50, NORMAL 0.46 / 0.60 / 0.74, HARD 0.62 / 0.76 / 0.90), and the chosen difficulty is kept for retries and new runs. Clear all three to become **ARCADE CHAMPION**; lose and you can retry the same bout. |
+| **VERSUS** | Choose **2 PLAYERS · LOCAL** for two players on one keyboard or two gamepads, or **VS CPU · EASY / NORMAL / HARD** to fight the CPU with any fighter matchup and either arena. In VS CPU one player picks their fighter, then the CPU rival, then the arena. Rematch, return to character select or go to the main menu from the result screen. |
+| **SURVIVAL** | Solo score mode. Pick a fighter and fight an endless line of CPU rivals, one round each, cycling through the other fighters in roster order. Your health and meter carry over to the next rival (health heals 25 between rivals) and every rival is a little tougher than the last. Each defeated rival scores `500 + 250 × rivals already beaten + 5 × remaining health`. Lose a round and the run ends. The result screen shows your score and rivals beaten, and your best score is saved. |
+| **TIME ATTACK** | Solo time mode. Pick a fighter and beat three CPU rivals (one round each, same rivals and stages as the Arcade ladder) as fast as you can. Only fight time counts, including the bout you lose. Clear all three to set a total time; lose a round and the run ends. The best total time is saved. |
 | **TRAINING** | Single player practice on the Harbor stage. Pick a fighter and fight the next fighter in the roster as a practice dummy. Choose the dummy's behavior with keys `1`-`4` or from pause -> **TRAINING OPTIONS**: **STAND** (never attacks or blocks), **BLOCK LOW** (crouch-blocks lows and mids, loses to overheads), **BLOCK HIGH** (standing-blocks mids and overheads, loses to lows) or **LIGHT CPU** (a low-skill opponent that fights back). There is no round timer and no K.O.; both fighters stop at 1 HP and the dummy heals when it is not stunned, so you can repeat specials and combos. Your super meter starts full and refills over time. Practice tools: key `5` toggles the hitbox view (hurtboxes, pushboxes, active hitboxes and projectile boxes), key `6` toggles the input history, `R` (or gamepad `Back`) resets positions, health and projectiles and keeps your best combo, and a combo damage readout shows the last and best combo. Pause and choose QUIT TO MENU to leave. |
 | **HOW TO PLAY** | In-game controls and rules reference from the main menu. |
 
-In Arcade and Versus, every match is **best of three rounds** (first fighter to win 2 rounds takes the match).
-If the 99-second timer runs out, the fighter with the higher remaining health percentage wins the round.
-A draw (equal percentage or a double KO) replays the round with no point awarded.
+In Arcade, Versus and Versus CPU, every match is **best of three rounds** (first fighter to win 2 rounds takes the match).
+Survival and Time Attack use **one round per rival** instead. If the 99-second timer runs out, the fighter with
+the higher remaining health percentage wins the round. A draw (equal percentage or a double KO) replays the
+round with no point awarded. Versus CPU uses a fixed AI skill per difficulty (EASY 0.30, NORMAL 0.60,
+HARD 0.84), Survival starts at 0.42 and rises 0.045 per rival up to 0.92, and Time Attack uses a fixed 0.55.
+Best Survival score and best Time Attack time are saved to `user://records.cfg` and shown on the result
+screen and in the score strip under the timer.
 
 ---
 
@@ -107,6 +114,10 @@ D-pad or left stick to move, `A` light punch, `B` heavy punch, `X` light kick, `
 
 ### Menus
 
+- Main menu order: **ARCADE, VERSUS, TRAINING, SURVIVAL, TIME ATTACK, HOW TO PLAY, QUIT**. `ARCADE` opens the
+difficulty select (`EASY / NORMAL / HARD / BACK`). `VERSUS` opens the opponent select
+(`2 PLAYERS · LOCAL / VS CPU · EASY / VS CPU · NORMAL / VS CPU · HARD / BACK`). Both selects work with the
+same keys as the menu, and `Esc`, gamepad `B` or a right-click closes them.
 - Move: `W`/`S`, arrow keys, gamepad D-pad, or mouse hover.
 - Confirm: `Enter`, `F`, gamepad `A`, or mouse click (`J` also confirms on the main menu, pause and result overlays).
   On character select, Player 1 locks in with `F`, `Enter` or `Space`; in local Versus, Player 2 locks in with `J`.
@@ -171,24 +182,24 @@ project.godot            Engine config (1280x720, gl_compatibility, autoloads, m
 icon.svg                 Project icon
 README.md                This file
 autoload/
-  game_state.gd          Global session state, arcade ladders, training setup, scene switching
+  game_state.gd          Global session state, mode setup, arcade ladders and difficulty tables, Survival/Time Attack state, saved records, scene switching
   audio_director.gd      Music crossfades, stings, pooled SFX playback and a Master bus limiter
 scenes/
   intro_cutscene.tscn    Story intro cutscene (skippable scroll pages before the main menu)
-  main_menu.tscn         Title screen (ARCADE / VERSUS / TRAINING / HOW TO PLAY / QUIT)
+  main_menu.tscn         Title screen (ARCADE / VERSUS / TRAINING / SURVIVAL / TIME ATTACK / HOW TO PLAY / QUIT)
   character_select.tscn  Fighter select, arcade CPU roulette, versus stage select overlay
-  battle.tscn            Battle scene for Arcade, Versus and Training (built from code by scripts/battle.gd)
+  battle.tscn            Battle scene for Arcade, Versus, Versus CPU, Survival, Time Attack and Training (built from code by scripts/battle.gd)
 scripts/
   game_data.gd           Fighters, stages, attack data, specials, supers, constants
   ui_kit.gd              Shared drawing helpers, fonts and colors
   intro_cutscene.gd      Story intro cutscene logic, page text and scroll drawing
   main_menu.gd           Main menu logic and overlays
-  character_select.gd    Character select and stage select logic (also starts Training)
+  character_select.gd    Character select and stage select logic (also starts Training, Survival, Time Attack and Versus CPU)
   battle.gd              Match controller: rounds, timer, KO flow, overlays, scene navigation, training rules
   fighter.gd             Fighter physics, states, input motions, hitboxes, blocking, meter
   fighter_visual.gd      Fighter renderer: AnimatedSprite2D sprite sheets (Kaito, Titan) + vector rig fallback
   training_overlay.gd    Training box viewer: hurtboxes, pushboxes, hitboxes and projectile boxes
-  ai_controller.gd       CPU opponent for Arcade mode (difficulty-scaled)
+  ai_controller.gd       CPU opponent for Arcade, Versus CPU, Survival and Time Attack (difficulty-scaled)
   hud.gd                 Health bars, timer, round pips, super meters, combos, announcements, overlays
   projectile.gd          Special and super projectiles (four styles, multi-hit supers)
   fx.gd                  Hit sparks, dust, guard sparks and impact bursts
@@ -208,8 +219,10 @@ assets/
 ### Where to change things
 
 - **Fighter stats, new attacks, specials, supers, stage data**: `scripts/game_data.gd`.
-- **Arcade ladder, opponents, stages per bout, AI difficulty**: `GameState.ARCADE_LADDERS`,
-  `ARCADE_STAGES`, `ARCADE_DIFFICULTY`, `ARCADE_BOUT_NAMES` in `autoload/game_state.gd`.
+- **Arcade difficulty, ladder, opponents, stages per bout**: `GameState.ARCADE_DIFFICULTY` (the EASY, NORMAL
+  and HARD skill tables), `ARCADE_LADDERS`, `ARCADE_STAGES`, `ARCADE_BOUT_NAMES` in `autoload/game_state.gd`.
+  `VERSUS_CPU_DIFFICULTY`, `TIME_ATTACK_SKILL`, `TIME_ATTACK_BOUTS` and the `SURVIVAL_*` score, skill and heal
+  constants live in the same file; saved best records go to `user://records.cfg`.
 - **Story intro pages**: the images, titles and text are in `PAGES` at the top of `scripts/intro_cutscene.gd`;
   the timing constants (`OPEN_TIME`, `ROLL_TIME`, `PAGE_HOLD`, `LAST_PAGE_HOLD`) and the page-skip and
   skip-all controls are in the same script. Put new stills in `assets/intro/`. The cutscene's song is

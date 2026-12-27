@@ -54,7 +54,7 @@ func _run() -> void:
 	await _shot("menu.png")
 	_say("current scene: " + str(get_tree().current_scene.name if get_tree().current_scene != null else "null"))
 
-	# Training mode: third menu option (ARCADE, VERSUS, TRAINING, HOW TO PLAY, QUIT).
+	# Training mode: third menu option (ARCADE, VERSUS, TRAINING, SURVIVAL, TIME ATTACK, HOW TO PLAY, QUIT).
 	await _tap(KEY_S)
 	await _tap(KEY_S)
 	await _wait(0.25)
@@ -102,20 +102,21 @@ func _run() -> void:
 	_say("after training quit: " + str(get_tree().current_scene.name))
 	await _wait(0.3)
 
-	# How to play overlay (fourth option).
-	await _tap(KEY_S)
-	await _tap(KEY_S)
-	await _tap(KEY_S)
+	# How to play overlay (sixth option: ARCADE, VERSUS, TRAINING, SURVIVAL, TIME ATTACK, HOW TO PLAY, QUIT).
+	for i in 5:
+		await _tap(KEY_S)
 	await _tap(KEY_F)
 	await _wait(0.35)
 	await _shot("menu_help.png")
 	await _tap(KEY_ESCAPE)
 	await _wait(0.25)
 
-	# Arcade: move from HOW TO PLAY up to ARCADE and lock in.
-	await _tap(KEY_W)
-	await _tap(KEY_W)
-	await _tap(KEY_W)
+	# Arcade: move from HOW TO PLAY up to ARCADE, open the difficulty select and keep NORMAL.
+	for i in 5:
+		await _tap(KEY_W)
+	await _tap(KEY_F)
+	await _wait(0.3)
+	await _shot("menu_arcade_difficulty.png")
 	await _tap(KEY_F)
 	await _wait(1.0)
 	_say("after arcade confirm: " + str(get_tree().current_scene.name))

@@ -2,22 +2,52 @@ extends Control
 ## Neon Rivals title screen: key art, animated logo, main menu, controls overlay.
 
 const OPTIONS := [
-	{"id": "arcade", "label": "ARCADE", "desc": "Climb a 3-bout ladder vs CPU"},
-	{"id": "versus", "label": "VERSUS", "desc": "Local 2-player showdown"},
+	{"id": "arcade", "label": "ARCADE", "desc": "Climb a 3-bout ladder vs CPU — pick Easy, Normal or Hard"},
+	{"id": "versus", "label": "VERSUS", "desc": "Local 2 players, or fight the CPU with any matchup"},
 	{"id": "training", "label": "TRAINING", "desc": "Practice specials and combos on a dummy"},
+	{"id": "survival", "label": "SURVIVAL", "desc": "Endless CPU gauntlet — one round per rival, chase a high score"},
+	{"id": "time_attack", "label": "TIME ATTACK", "desc": "Beat three rivals as fast as you can — set a best time"},
 	{"id": "howto", "label": "HOW TO PLAY", "desc": "Controls, moves and rules"},
 	{"id": "quit", "label": "QUIT", "desc": "Leave the arena"},
 ]
+const SUBMENUS := {
+	"arcade_diff": {
+		"tag": "NEON RIVALS  ·  ARCADE MODE",
+		"title": "ARCADE DIFFICULTY",
+		"sub": "CHOOSE THE CPU DIFFICULTY FOR THE THREE-BOUT LADDER",
+		"choices": [
+			{"id": "easy", "label": "EASY", "desc": "Relaxed rivals: slower reactions and fewer guards."},
+			{"id": "normal", "label": "NORMAL", "desc": "The standard three-bout arcade ladder."},
+			{"id": "hard", "label": "HARD", "desc": "Fast rivals that block, punish and use supers."},
+			{"id": "back", "label": "BACK", "desc": "Return to the main menu."},
+		],
+	},
+	"versus_type": {
+		"tag": "NEON RIVALS  ·  VERSUS MODE",
+		"title": "VERSUS MODE",
+		"sub": "CHOOSE LOCAL TWO PLAYERS OR A CPU RIVAL",
+		"choices": [
+			{"id": "local", "label": "2 PLAYERS  ·  LOCAL", "desc": "Two players on one keyboard or two gamepads."},
+			{"id": "cpu_easy", "label": "VS CPU  ·  EASY", "desc": "Pick any fighter, rival and stage against a relaxed CPU."},
+			{"id": "cpu_normal", "label": "VS CPU  ·  NORMAL", "desc": "Pick any fighter, rival and stage against a solid CPU."},
+			{"id": "cpu_hard", "label": "VS CPU  ·  HARD", "desc": "Pick any fighter, rival and stage against a fierce CPU."},
+			{"id": "back", "label": "BACK", "desc": "Return to the main menu."},
+		],
+	},
+}
 const OPT_X := 66.0
-const OPT_Y := 410.0
+const OPT_Y := 406.0
 const OPT_W := 360.0
-const OPT_H := 48.0
-const OPT_STEP := 56.0
+const OPT_H := 34.0
+const OPT_STEP := 39.0
 
 var t: float = 0.0
 var index: int = 0
 var showing_help: bool = false
 var help_delay: float = 0.0
+var submenu: String = ""
+var sub_index: int = 0
+var sub_delay: float = 0.0
 var leaving: bool = false
 var bg: Texture2D = null
 var motes: Array = []
@@ -67,6 +97,8 @@ func _process(delta: float) -> void:
 	_poll_stick()
 	if showing_help:
 		help_delay = maxf(0.0, help_delay - dt)
+	if submenu != "":
+		sub_delay = maxf(0.0, sub_delay - dt)
 	for m in motes:
 		m["x"] = float(m.x) + (float(m.vx) + sin(t * 1.1 + float(m.ph)) * 9.0) * dt
 		m["y"] = float(m.y) + float(m.vy) * dt
@@ -90,8 +122,8 @@ func _poll_stick() -> void:
 		d = -1
 	elif ay > 0.55:
 		d = 1
-	if d != 0 and d != stick_dir and not showing_help:
-		_move(d)
+	if d != 0 and d != stick_dir and not showing_help and not (submenu != "" and sub_delay > 0.0):
+		_move_active(d)
 	stick_dir = d
 
 
@@ -104,11 +136,6 @@ func _option_at(pos: Vector2) -> int:
 		if _option_rect(i).has_point(pos):
 			return i
 	return -1
-
-
-func _move(dir: int) -> void:
-	index = posmod(index + dir, OPTIONS.size())
-	AudioDirector.sfx("ui_move", 1.0, -6.0)
 
 
 func _key_is(event: InputEventKey, kc: int) -> bool:
@@ -127,70 +154,166 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and not event.pressed:
 		return
 	if showing_help:
-		if help_delay > 0.0:
-			return
-		var close := false
-		if event is InputEventKey and event.pressed and not event.echo:
-			if _key_is(event, KEY_ESCAPE) or _key_is(event, KEY_BACKSPACE) or _key_is(event, KEY_ENTER) or _key_is(event, KEY_SPACE) or _key_is(event, KEY_F):
-				close = true
-		elif event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_START]:
-			close = true
-		elif event is InputEventMouseButton and event.pressed:
-			close = true
-		if close:
-			showing_help = false
-			AudioDirector.sfx("ui_back", 1.0, -4.0)
+		_help_input(event)
+		return
+	if submenu != "" and sub_delay > 0.0:
 		return
 	if event is InputEventKey and event.pressed:
 		if event.echo:
 			return
 		if _key_is(event, KEY_UP) or _key_is(event, KEY_W):
-			_move(-1)
+			_move_active(-1)
 		elif _key_is(event, KEY_DOWN) or _key_is(event, KEY_S):
-			_move(1)
+			_move_active(1)
 		elif _key_is(event, KEY_ENTER) or _key_is(event, KEY_KP_ENTER) or _key_is(event, KEY_SPACE) or _key_is(event, KEY_F) or _key_is(event, KEY_J):
-			_confirm()
+			_confirm_active()
 		elif _key_is(event, KEY_ESCAPE) or _key_is(event, KEY_BACKSPACE):
-			_back()
+			_back_active()
 	elif event is InputEventJoypadButton and event.pressed:
 		match event.button_index:
 			JOY_BUTTON_DPAD_UP:
-				_move(-1)
+				_move_active(-1)
 			JOY_BUTTON_DPAD_DOWN:
-				_move(1)
+				_move_active(1)
 			JOY_BUTTON_A, JOY_BUTTON_START:
-				_confirm()
+				_confirm_active()
 			JOY_BUTTON_B:
-				_back()
+				_back_active()
 	elif event is InputEventMouseMotion:
-		var mi := _option_at(event.position)
-		if mi >= 0 and mi != index:
-			index = mi
-			AudioDirector.sfx("ui_move", 1.0, -8.0)
+		_hover_active(event.position)
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT:
-			var mi2 := _option_at(event.position)
-			if mi2 >= 0:
-				index = mi2
-				_confirm()
+			if _hover_active(event.position, true) >= 0:
+				_confirm_active()
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
-			_back()
+			_back_active()
+
+
+func _help_input(event: InputEvent) -> void:
+	if help_delay > 0.0:
+		return
+	var close := false
+	if event is InputEventKey and event.pressed and not event.echo:
+		if _key_is(event, KEY_ESCAPE) or _key_is(event, KEY_BACKSPACE) or _key_is(event, KEY_ENTER) or _key_is(event, KEY_SPACE) or _key_is(event, KEY_F):
+			close = true
+	elif event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_START]:
+		close = true
+	elif event is InputEventMouseButton and event.pressed:
+		close = true
+	if close:
+		showing_help = false
+		AudioDirector.sfx("ui_back", 1.0, -4.0)
 
 
 func _confirm() -> void:
 	AudioDirector.sfx("ui_confirm", 1.0, -2.0)
 	match str(OPTIONS[index]["id"]):
 		"arcade":
-			_start_mode("arcade")
+			_open_submenu("arcade_diff", GameState.arcade_difficulty_index())
 		"versus":
-			_start_mode("versus")
+			_open_submenu("versus_type", 0)
 		"training":
 			_start_mode("training")
+		"survival":
+			_start_mode("survival")
+		"time_attack":
+			_start_mode("time_attack")
 		"howto":
 			showing_help = true
 			help_delay = 0.14
 		"quit":
 			get_tree().quit()
+
+
+# The main menu and the submenus share hover, movement, confirm and back handling.
+func _choice_list() -> Array:
+	if SUBMENUS.has(submenu):
+		return SUBMENUS[submenu]["choices"]
+	return []
+
+
+func _choice_rect(i: int) -> Rect2:
+	return Rect2(380.0, 246.0 + float(i) * 46.0, 520.0, 42.0)
+
+
+func _active_index() -> int:
+	return sub_index if submenu != "" else index
+
+
+func _move_active(dir: int) -> void:
+	if submenu != "":
+		sub_index = posmod(sub_index + dir, _choice_list().size())
+	else:
+		index = posmod(index + dir, OPTIONS.size())
+	AudioDirector.sfx("ui_move", 1.0, -6.0)
+
+
+func _hover_active(pos: Vector2, silent: bool = false) -> int:
+	var hit := -1
+	if submenu != "":
+		for i in _choice_list().size():
+			if _choice_rect(i).has_point(pos):
+				hit = i
+				break
+	else:
+		hit = _option_at(pos)
+	if hit >= 0 and hit != _active_index():
+		if submenu != "":
+			sub_index = hit
+		else:
+			index = hit
+		if not silent:
+			AudioDirector.sfx("ui_move", 1.0, -8.0)
+	return hit
+
+
+func _confirm_active() -> void:
+	if submenu != "":
+		_confirm_sub()
+	else:
+		_confirm()
+
+
+func _back_active() -> void:
+	if submenu != "":
+		_close_sub()
+	else:
+		_back()
+
+
+func _open_submenu(kind: String, start: int) -> void:
+	submenu = kind
+	sub_index = clampi(start, 0, _choice_list().size() - 1)
+	sub_delay = 0.14
+
+
+func _close_sub() -> void:
+	submenu = ""
+	sub_delay = 0.0
+	AudioDirector.sfx("ui_back", 1.0, -4.0)
+
+
+func _confirm_sub() -> void:
+	var list := _choice_list()
+	if list.is_empty():
+		return
+	var cid := str(list[sub_index]["id"])
+	if cid == "back":
+		_close_sub()
+		return
+	AudioDirector.sfx("ui_confirm", 1.0, -2.0)
+	match submenu:
+		"arcade_diff":
+			GameState.set_arcade_difficulty(cid)
+			submenu = ""
+			_start_mode("arcade")
+		"versus_type":
+			submenu = ""
+			if cid == "local":
+				_start_mode("versus")
+			else:
+				GameState.set_versus_cpu_difficulty(cid.trim_prefix("cpu_"))
+				_start_mode("versus_cpu")
 
 
 func _start_mode(m: String) -> void:
@@ -246,7 +369,7 @@ func _draw() -> void:
 	# Subtitle row.
 	UIKit.slanted_rect(self, Rect2(68.0, 356.0, 92.0, 8.0), Color("ff8a1f"), 5.0)
 	UIKit.text(self, GameData.FONT_UI, Vector2(178.0, 371.0), "ARCADE FIGHTING", 26, GameData.COL_CREAM, 6, GameData.COL_INK, 2)
-	UIKit.text(self, GameData.FONT_UI, Vector2(68.0, 400.0), "BEST OF THREE  ·  FOUR FIGHTERS  ·  TWO ARENAS", 14, Color("c4cdf0"), 4, GameData.COL_INK)
+	UIKit.text(self, GameData.FONT_UI, Vector2(68.0, 396.0), "BEST OF THREE  ·  FOUR FIGHTERS  ·  TWO ARENAS", 14, Color("c4cdf0"), 4, GameData.COL_INK)
 
 	# Menu options.
 	for i in OPTIONS.size():
@@ -254,7 +377,7 @@ func _draw() -> void:
 	var sel: Dictionary = OPTIONS[index]
 	var desc: String = str(sel["desc"])
 	UIKit.diamond(self, Vector2(440.0, OPT_Y + float(index) * OPT_STEP + OPT_H * 0.5), 5.0, 5.0, Color("ffd23f"))
-	UIKit.text(self, GameData.FONT_UI, Vector2(454.0, OPT_Y + float(index) * OPT_STEP + OPT_H * 0.5 + 6.0), desc, 15, Color(GameData.COL_CREAM, 0.88), 4, Color(0.04, 0.04, 0.09, 0.95))
+	UIKit.text(self, GameData.FONT_UI, Vector2(454.0, OPT_Y + float(index) * OPT_STEP + OPT_H * 0.5 + 5.0), desc, 15, Color(GameData.COL_CREAM, 0.88), 4, Color(0.04, 0.04, 0.09, 0.95))
 
 	# Corner badges.
 	UIKit.text_r(self, GameData.FONT_UI, 1238.0, 36.0, "GODOT 4.8  ·  v1.0", 13, Color(GameData.COL_CREAM, 0.7), 4, GameData.COL_INK)
@@ -267,6 +390,31 @@ func _draw() -> void:
 
 	if showing_help:
 		UIKit.draw_controls_overlay(self, [], "ESC / B / CLICK  —  BACK TO MENU")
+	elif submenu != "":
+		_draw_submenu()
+
+
+func _draw_submenu() -> void:
+	draw_rect(Rect2(0, 0, GameData.VIEW_W, GameData.VIEW_H), Color(0.02, 0.025, 0.06, 0.78))
+	UIKit.vignette(self, Rect2(0, 0, GameData.VIEW_W, GameData.VIEW_H), 0.55)
+	var px := 340.0
+	var py := 120.0
+	var pw := 600.0
+	var ph := 436.0
+	UIKit.round_rect(self, Rect2(px + 6.0, py + 8.0, pw, ph), Color(0, 0, 0, 0.45), 20)
+	UIKit.round_rect(self, Rect2(px, py, pw, ph), Color("10152d"), 20, Color(GameData.COL_GOLD, 0.8), 3)
+	UIKit.gradient_h(self, Rect2(px + 3.0, py + 3.0, pw - 6.0, 104.0), Color(0.38, 0.13, 0.08, 0.5), Color(0.08, 0.12, 0.3, 0.2))
+	var meta: Dictionary = SUBMENUS[submenu]
+	UIKit.text_c(self, GameData.FONT_UI, 640.0, py + 28.0, str(meta["tag"]), 14, Color(GameData.COL_MUTED, 0.95))
+	UIKit.text_c(self, GameData.FONT_DISPLAY, 640.0, py + 82.0, str(meta["title"]), 58, Color("ffd23f"), 8, GameData.COL_INK, 3)
+	UIKit.text_c(self, GameData.FONT_UI, 640.0, py + 110.0, str(meta["sub"]), 12, Color(GameData.COL_CREAM, 0.75))
+	var list := _choice_list()
+	for i in list.size():
+		_draw_row(_choice_rect(i), str(list[i]["label"]), "", i == sub_index)
+	if list.size() > 0:
+		var desc := str(list[clampi(sub_index, 0, list.size() - 1)]["desc"])
+		UIKit.text_c(self, GameData.FONT_UI, 640.0, 504.0, desc, 14, Color(GameData.COL_CREAM, 0.9), 3, Color(0.04, 0.03, 0.08))
+	UIKit.text_c(self, GameData.FONT_UI, 640.0, py + ph - 24.0, "W / S or ARROWS — SELECT     ENTER / F — CONFIRM     ESC — BACK", 12, Color(GameData.COL_CREAM, 0.78), 4, Color(0.04, 0.03, 0.08))
 
 
 func _logo(text: String, x: float, baseline: float, fsize: int, fill: Color, accent: Color) -> void:
@@ -280,23 +428,27 @@ func _logo(text: String, x: float, baseline: float, fsize: int, fill: Color, acc
 	draw_string(font, Vector2(x - 2.0, baseline - 3.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, Color(1, 1, 1, 0.16))
 
 
-func _draw_option(i: int) -> void:
-	var rect := _option_rect(i)
-	var cy := rect.position.y + OPT_H * 0.5
-	var opt: Dictionary = OPTIONS[i]
-	var label := str(opt["label"])
-	var num := "0%d" % (i + 1)
-	if i == index:
+func _draw_row(rect: Rect2, label: String, num: String, selected: bool) -> void:
+	# One row style for the main menu (with number) and the submenus (no number).
+	var cy := rect.position.y + rect.size.y * 0.5
+	var lx := rect.position.x + (74.0 if num != "" else 44.0)
+	if selected:
 		var pulse: float = 0.5 + 0.5 * sin(t * 6.0)
 		var fill := Color("ffb52e").lerp(Color("ffd23f"), 0.3 + 0.25 * pulse)
-		UIKit.round_rect(self, Rect2(rect.position.x + 4.0, rect.position.y + 6.0, OPT_W, OPT_H), Color(0, 0, 0, 0.35), 8)
-		UIKit.slanted_frame(self, rect.grow(2.0), fill, Color("fff3d6"), 12.0, 3.0)
-		UIKit.slanted_rect(self, Rect2(rect.position.x + 5.0, rect.position.y + 5.0, OPT_W - 12.0, 13.0), Color(1, 1, 1, 0.22), 9.0)
-		UIKit.text(self, GameData.FONT_UI, Vector2(rect.position.x + 27.0, cy + 9.0), num, 21, Color(0.16, 0.09, 0.05, 0.75))
-		UIKit.text(self, GameData.FONT_UI, Vector2(rect.position.x + 74.0, cy + 9.0), label, 26, Color("140f20"))
-		UIKit.diamond(self, Vector2(rect.position.x + OPT_W - 30.0, cy), 8.5, 8.5, Color("140f20"))
+		UIKit.round_rect(self, Rect2(rect.position.x + 4.0, rect.position.y + 5.0, rect.size.x, rect.size.y), Color(0, 0, 0, 0.35), 8)
+		UIKit.slanted_frame(self, rect.grow(2.0), fill, Color(1, 1, 1, 0.85), 12.0, 3.0)
+		UIKit.slanted_rect(self, Rect2(rect.position.x + 5.0, rect.position.y + 4.0, rect.size.x - 12.0, 10.0), Color(1, 1, 1, 0.22), 9.0)
+		if num != "":
+			UIKit.text(self, GameData.FONT_UI, Vector2(rect.position.x + 27.0, cy + 6.0), num, 16, Color(0.16, 0.09, 0.05, 0.75))
+		UIKit.text(self, GameData.FONT_UI, Vector2(lx, cy + 6.5), label, 21, Color("140f20"))
+		UIKit.diamond(self, Vector2(rect.end.x - 30.0, cy), 7.0, 7.0, Color("140f20"))
 	else:
 		UIKit.slanted_frame(self, rect, Color(0.04, 0.05, 0.12, 0.82), Color(GameData.COL_CREAM, 0.26), 12.0, 2.0)
-		UIKit.text(self, GameData.FONT_UI, Vector2(rect.position.x + 27.0, cy + 8.0), num, 19, Color(GameData.COL_GOLD, 0.78), 3, GameData.COL_INK)
-		UIKit.text(self, GameData.FONT_UI, Vector2(rect.position.x + 74.0, cy + 8.0), label, 24, GameData.COL_CREAM, 4, GameData.COL_INK)
-		UIKit.diamond(self, Vector2(rect.position.x + OPT_W - 30.0, cy), 5.5, 5.5, Color(GameData.COL_CREAM, 0.32))
+		if num != "":
+			UIKit.text(self, GameData.FONT_UI, Vector2(rect.position.x + 27.0, cy + 5.5), num, 15, Color(GameData.COL_GOLD, 0.78), 3, GameData.COL_INK)
+		UIKit.text(self, GameData.FONT_UI, Vector2(lx, cy + 6.0), label, 20, GameData.COL_CREAM, 4, GameData.COL_INK)
+		UIKit.diamond(self, Vector2(rect.end.x - 30.0, cy), 5.0, 5.0, Color(GameData.COL_CREAM, 0.32))
+
+
+func _draw_option(i: int) -> void:
+	_draw_row(_option_rect(i), str(OPTIONS[i]["label"]), "0%d" % (i + 1), i == index)

@@ -2,6 +2,7 @@ extends Node2D
 ## Battle controller: intro -> fight -> KO/time-up -> next round -> match result.
 ## Builds the whole arena, fighters, HUD and pause/result overlays from code.
 
+const BATTLE_SCENE := "res://scenes/battle.tscn"
 const SUPER_FREEZE_TIME := 0.66
 const INTRO_ROUND_TIME := 0.95
 const PRESS_BUFFER_TIME := 0.45
@@ -40,6 +41,7 @@ var stage_info: Dictionary = {}
 var mode: String = "arcade"
 var p2_is_cpu: bool = false
 var difficulty: float = 0.5
+var rounds_to_win: int = GameData.ROUNDS_TO_WIN
 var bout_label: String = ""
 
 var round_number: int = 1
@@ -75,6 +77,8 @@ var winner_posed: bool = false
 var perfect_shown: bool = false
 var match_winner_idx: int = 0
 var match_overlay_opened: bool = false
+var run_cleared: bool = false
+var run_new_record: bool = false
 
 var overlay_mode: String = ""
 var overlay_delay: float = 0.0
@@ -105,15 +109,11 @@ func _ready() -> void:
 	mode = str(GameState.mode)
 	if mode == "arcade" and GameState.arcade_ladder.is_empty():
 		GameState.start_arcade(GameState.p1_char)
-	p2_is_cpu = mode == "arcade"
-	difficulty = GameState.current_difficulty() if p2_is_cpu else 0.6
+	p2_is_cpu = mode in GameState.CPU_MODES
+	difficulty = GameState.mode_skill_for(mode)
+	rounds_to_win = 1 if mode in GameState.SCORE_MODES else GameData.ROUNDS_TO_WIN
 	stage_info = GameData.get_stage(GameState.stage_index)
-	if p2_is_cpu:
-		bout_label = GameState.current_bout_label()
-	elif mode == "training":
-		bout_label = _training_bout_label()
-	else:
-		bout_label = "VERSUS  ·  LOCAL 2P"
+	bout_label = _make_bout_label()
 	_refresh_pads()
 
 	world = Node2D.new()
@@ -165,10 +165,12 @@ func _ready() -> void:
 
 	if p2_is_cpu:
 		ai = AIController.new()
-		ai.setup(p2, p1, difficulty, GameState.arcade_index * 137 + GameData.get_char_index(GameState.p2_char) * 29 + 7)
+		ai.setup(p2, p1, difficulty, GameState.ai_seed_for(mode))
 
 	AudioDirector.play_music(str(stage_info.get("music", "harbor")), true, 0.25)
 	_start_match()
+	if mode == "survival":
+		_apply_survival_carry()
 
 
 # ----------------------------------------------------------------------------
@@ -180,6 +182,8 @@ func _start_match() -> void:
 	elapsed_match = 0.0
 	match_overlay_opened = false
 	match_winner_idx = 0
+	run_cleared = false
+	run_new_record = false
 	overlay_mode = ""
 	menu_options_ids = []
 	match_overlay_args = {}
@@ -205,6 +209,36 @@ func _round_sub() -> String:
 	if p2_is_cpu or mode == "training":
 		return bout_label
 	return "%s  ·  %s" % [str(stage_info.get("name", "")), str(stage_info.get("subtitle", ""))]
+
+
+func _make_bout_label() -> String:
+	match mode:
+		"arcade":
+			return GameState.current_bout_label()
+		"versus_cpu":
+			return "VERSUS  ·  VS CPU  ·  %s" % GameState.difficulty_label(GameState.versus_cpu_difficulty)
+		"survival":
+			return "SURVIVAL  ·  RIVAL %d" % GameState.survival_rival_number()
+		"time_attack":
+			return "TIME ATTACK  ·  BOUT %d / %d" % [GameState.time_attack_bout_number(), GameState.TIME_ATTACK_BOUTS]
+		"training":
+			return _training_bout_label()
+	return "VERSUS  ·  LOCAL 2P"
+
+
+func _apply_survival_vitals(health: float, meter: float) -> void:
+	p1.health = clampf(health, 1.0, p1.max_health)
+	p1.meter = clampf(meter, 0.0, GameData.METER_MAX)
+	hud.ghost1 = p1.health
+	hud.ghost_delay[0] = 0.0
+	hud.queue_redraw()
+
+
+func _apply_survival_carry() -> void:
+	# Survival keeps the player's health (plus a small heal) and meter between rivals.
+	if GameState.survival_carry_health <= 0.0:
+		return
+	_apply_survival_vitals(GameState.survival_carry_health + GameState.SURVIVAL_HEAL_BETWEEN, GameState.survival_carry_meter)
 
 
 func _start_round(n: int) -> void:
@@ -238,10 +272,21 @@ func _start_round(n: int) -> void:
 	if ai != null:
 		ai.reset_round()
 	_clear_all_press()
-	if mode == "training":
-		hud.show_announce("TRAINING", "DUMMY: %s  ·  PRACTICE SPECIALS AND COMBOS" % training_dummy_label(), GameData.COL_GOLD, 0.95, "round", Color("ff8a1f"))
-	else:
-		hud.show_announce("ROUND %d" % n, _round_sub(), GameData.COL_GOLD, 0.82, "round", Color("ff8a1f"))
+	var headline := "ROUND %d" % n
+	var subtitle := _round_sub()
+	var hold := 0.82
+	match mode:
+		"training":
+			headline = "TRAINING"
+			subtitle = "DUMMY: %s  ·  PRACTICE SPECIALS AND COMBOS" % training_dummy_label()
+			hold = 0.95
+		"survival":
+			headline = "RIVAL %d" % GameState.survival_rival_number()
+			subtitle = "%s  ·  %s" % [bout_label, str(stage_info.get("name", ""))]
+		"time_attack":
+			headline = "BOUT %d" % GameState.time_attack_bout_number()
+			subtitle = "%s  ·  ONE ROUND TO WIN" % bout_label
+	hud.show_announce(headline, subtitle, GameData.COL_GOLD, hold, "round", Color("ff8a1f"))
 	AudioDirector.sfx("round_start", 1.0, -2.0)
 
 
@@ -568,14 +613,44 @@ func _resolve_round() -> void:
 		return
 	round_wins[round_winner] = int(round_wins[round_winner]) + 1
 	AudioDirector.sfx("ui_confirm", 1.0, -4.0)
-	if int(round_wins[round_winner]) >= GameData.ROUNDS_TO_WIN:
+	if mode == "survival":
+		if round_winner == 0:
+			GameState.advance_survival(float(p1.health), float(p1.meter))
+			_go_scene(BATTLE_SCENE)
+		else:
+			_start_match_end()
+		return
+	if mode == "time_attack":
+		if round_winner == 0:
+			var more_bouts: bool = GameState.finish_time_attack_bout(round_time)
+			if more_bouts:
+				_go_scene(BATTLE_SCENE)
+			else:
+				run_cleared = true
+				run_new_record = GameState.submit_time_attack_record()
+				_start_match_end()
+		else:
+			GameState.abandon_time_attack_bout(round_time)
+			_start_match_end()
+		return
+	if int(round_wins[round_winner]) >= rounds_to_win:
 		_start_match_end()
 	else:
 		_start_round(round_number + 1)
 
 
 func _replay_round() -> void:
+	# A Survival draw replays the same rival with the health and meter the player had
+	# (at least 1 HP after a double KO), so a draw cannot be used as a free full heal.
+	# A Time Attack draw replays the same bout and keeps the fight time already spent.
+	var keep_health: float = float(p1.health)
+	var keep_meter: float = float(p1.meter)
+	var keep_time: float = float(round_time)
 	_start_round(round_number)
+	if mode == "survival":
+		_apply_survival_vitals(maxf(keep_health, 1.0), keep_meter)
+	elif mode == "time_attack":
+		round_time = keep_time
 
 
 func _start_match_end() -> void:
@@ -995,6 +1070,9 @@ func _restore_match_menu() -> void:
 
 
 func _open_match_menu() -> void:
+	if mode in GameState.SCORE_MODES:
+		_open_score_menu()
+		return
 	var winner = p1 if match_winner_idx == 0 else p2
 	var wd: Dictionary = winner.data
 	var title := ""
@@ -1005,27 +1083,33 @@ func _open_match_menu() -> void:
 	var labels: Array = []
 	var ids: Array = []
 	var st_name := str(stage_info.get("name", ""))
-	if p2_is_cpu:
+	if mode == "versus_cpu":
+		title = "%s WINS!" % str(wd.get("name", ""))
+		tag = "VERSUS CPU  ·  %s  ·  %s" % [GameState.difficulty_label(GameState.versus_cpu_difficulty), st_name]
+		sub = "\"%s\"\nA clean best-of-three set on %s." % [str(wd.get("win_quote", "")), st_name]
+		labels = ["REMATCH", "CHARACTER SELECT", "MAIN MENU"]
+		ids = ["rematch", "character_select", "main_menu"]
+	elif mode == "arcade":
 		if match_winner_idx == 0:
 			if GameState.has_next_bout():
 				var next_idx: int = GameState.arcade_index + 1
 				var next_opp: String = str(GameState.arcade_ladder[next_idx])
 				var next_data: Dictionary = GameData.get_char(next_opp)
 				title = "%s WINS!" % str(wd.get("name", ""))
-				tag = "ARCADE MODE  ·  %s" % GameState.current_bout_label()
+				tag = "ARCADE MODE  ·  %s  ·  %s" % [GameState.difficulty_label(GameState.arcade_difficulty), GameState.current_bout_label()]
 				sub = "Bout cleared! Next up: %s at %s.\nThe ladder continues — keep your meter hot." % [str(next_data.get("name", "")), str(GameData.get_stage(int(GameState.ARCADE_STAGES[next_idx])).get("name", ""))]
 				labels = ["NEXT FIGHT", "MAIN MENU"]
 				ids = ["next", "main_menu"]
 			else:
 				title = "ARCADE CHAMPION!"
-				tag = "NEON RIVALS  ·  ARCADE MODE"
+				tag = "NEON RIVALS  ·  ARCADE MODE  ·  %s" % GameState.difficulty_label(GameState.arcade_difficulty)
 				sub = "You conquered all three bouts of the ladder with %s!\n\"%s\"" % [str(wd.get("name", "")), str(wd.get("win_quote", ""))]
 				labels = ["PLAY AGAIN", "MAIN MENU"]
 				ids = ["play_again", "main_menu"]
 				col = Color("ffd23f")
 		else:
 			title = "%s WINS!" % str(wd.get("name", ""))
-			tag = "ARCADE MODE  ·  %s" % GameState.current_bout_label()
+			tag = "ARCADE MODE  ·  %s  ·  %s" % [GameState.difficulty_label(GameState.arcade_difficulty), GameState.current_bout_label()]
 			sub = "Your run ends here.\n\"%s\"\nShake it off and step back into the ring." % str(wd.get("win_quote", ""))
 			labels = ["RETRY FIGHT", "MAIN MENU"]
 			ids = ["retry", "main_menu"]
@@ -1040,6 +1124,55 @@ func _open_match_menu() -> void:
 		"options": labels, "ids": ids, "title": title, "sub": sub, "tag": tag, "color": col,
 		"score": score, "portrait": ptex, "char_name": str(wd.get("name", "")),
 		"char_title": "%s  ·  %s" % [str(wd.get("title", "")), str(wd.get("country", ""))]
+	}
+	_restore_match_menu()
+
+
+func _open_score_menu() -> void:
+	# Result overlay for the two score modes: Survival and Time Attack.
+	var me: Dictionary = p1.data
+	var col: Color = Color("ffd23f")
+	var title := ""
+	var sub := ""
+	var tag := ""
+	var score := ""
+	var labels: Array = ["PLAY AGAIN", "MAIN MENU"]
+	var ids: Array = ["play_again", "main_menu"]
+	if mode == "survival":
+		var wins: int = GameState.survival_wins
+		tag = "NEON RIVALS  ·  SURVIVAL MODE"
+		title = "SURVIVAL OVER"
+		score = "SCORE  %d  ·  RIVALS  %d" % [GameState.survival_score, wins]
+		sub = "You beat %d rival%s for %d points." % [wins, "" if wins == 1 else "s", GameState.survival_score]
+		if bool(GameState.survival_record_beaten):
+			sub += "\nNEW BEST SCORE!"
+		elif GameState.best_survival_score > 0:
+			sub += "\nBest: %d points  ·  %d rivals" % [GameState.best_survival_score, GameState.best_survival_rivals]
+		else:
+			sub += "\nBest score: 0"
+		col = Color("ff7a1a")
+	elif mode == "time_attack":
+		tag = "NEON RIVALS  ·  TIME ATTACK"
+		var time_txt := GameState.format_time(GameState.time_attack_total)
+		score = "TIME  %s" % time_txt
+		if run_cleared:
+			title = "TIME ATTACK CLEAR!"
+			sub = "You cleared all three rivals in %s." % time_txt
+			if run_new_record:
+				sub += "\nNEW BEST TIME!"
+			else:
+				sub += "\nBest time: %s" % GameState.format_time(GameState.best_time_attack_time)
+			col = Color("4de8f0")
+		else:
+			title = "TIME ATTACK FAILED"
+			var lost_on: int = GameState.time_attack_bout_number()
+			sub = "Your run ended on bout %d of %d.\nBeat all three rivals to set a time." % [lost_on, GameState.TIME_ATTACK_BOUTS]
+			labels = ["RETRY RUN", "MAIN MENU"]
+			col = Color("ff5e7a")
+	match_overlay_args = {
+		"options": labels, "ids": ids, "title": title, "sub": sub, "tag": tag, "color": col,
+		"score": score, "portrait": hud.p1_portrait, "char_name": str(me.get("name", "")),
+		"char_title": "%s  ·  %s" % [str(me.get("title", "")), str(me.get("country", ""))]
 	}
 	_restore_match_menu()
 
@@ -1064,18 +1197,24 @@ func _do_menu_action(id: String) -> void:
 			_go_scene("res://scenes/main_menu.tscn")
 		"next":
 			if GameState.next_bout():
-				_go_scene("res://scenes/battle.tscn")
+				_go_scene(BATTLE_SCENE)
 			else:
 				GameState.start_arcade(GameState.arcade_player_char)
-				_go_scene("res://scenes/battle.tscn")
+				_go_scene(BATTLE_SCENE)
 		"retry":
 			GameState.retry_bout()
-			_go_scene("res://scenes/battle.tscn")
+			_go_scene(BATTLE_SCENE)
 		"play_again":
-			GameState.start_arcade(GameState.arcade_player_char)
-			_go_scene("res://scenes/battle.tscn")
+			match mode:
+				"survival":
+					GameState.start_survival(GameState.p1_char)
+				"time_attack":
+					GameState.start_time_attack(GameState.p1_char)
+				_:
+					GameState.start_arcade(GameState.arcade_player_char)
+			_go_scene(BATTLE_SCENE)
 		"rematch":
-			_go_scene("res://scenes/battle.tscn")
+			_go_scene(BATTLE_SCENE)
 		"character_select":
 			_go_scene("res://scenes/character_select.tscn")
 		_:

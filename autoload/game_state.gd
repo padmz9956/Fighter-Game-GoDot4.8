@@ -9,21 +9,66 @@ const ARCADE_LADDERS := {
 }
 const ARCADE_STAGES := [0, 1, 0]
 const ARCADE_BOUT_NAMES := ["BOUT 1 · HARBOR CLASH", "BOUT 2 · TEMPLE TRIAL", "FINAL BOUT · MIDNIGHT SHOWDOWN"]
-const ARCADE_DIFFICULTY := [0.46, 0.6, 0.74]
+# AI skill per bout for each Arcade difficulty. Normal keeps the original ladder values.
+const ARCADE_DIFFICULTY := {
+	"easy": [0.30, 0.40, 0.50],
+	"normal": [0.46, 0.6, 0.74],
+	"hard": [0.62, 0.76, 0.9],
+}
+const DIFFICULTY_ORDER := ["easy", "normal", "hard"]
+const DIFFICULTY_LABELS := {"easy": "EASY", "normal": "NORMAL", "hard": "HARD"}
+const VERSUS_CPU_DIFFICULTY := {"easy": 0.30, "normal": 0.60, "hard": 0.84}
+const VERSUS_CPU_SEED := 23
+# Survival: an endless line of rivals, one round each. Rivals get tougher and score rises.
+const SURVIVAL_BASE_SKILL := 0.42
+const SURVIVAL_SKILL_STEP := 0.045
+const SURVIVAL_MAX_SKILL := 0.92
+const SURVIVAL_KO_BASE := 500
+const SURVIVAL_KO_STREAK_BONUS := 250
+const SURVIVAL_HEALTH_BONUS := 5
+const SURVIVAL_HEAL_BETWEEN := 25.0
+# Time Attack: clear three rivals (one round each) as fast as possible.
+const TIME_ATTACK_SKILL := 0.55
+const TIME_ATTACK_BOUTS := 3
+const RECORDS_PATH := "user://records.cfg"
+# Modes with a CPU opponent, and the score modes (one round per rival, result shows score/time).
+const MODES := ["arcade", "versus", "versus_cpu", "training", "survival", "time_attack"]
+const CPU_MODES := ["arcade", "versus_cpu", "survival", "time_attack"]
+const SCORE_MODES := ["survival", "time_attack"]
 
-var mode: String = "arcade"          # "arcade" or "versus"
+var mode: String = "arcade"          # arcade, versus, versus_cpu, training, survival, time_attack
 var p1_char: String = "kaito"
 var p2_char: String = "volt"
 var stage_index: int = 0
 var arcade_index: int = 0
 var arcade_ladder: Array = []        # opponent char ids
 var arcade_player_char: String = "kaito"
+var arcade_difficulty: String = "normal"
+var versus_cpu_difficulty: String = "normal"
 var last_match_winner: int = 0       # 1 or 2
 var audio_enabled: bool = true
+
+# Survival run state.
+var survival_wins: int = 0
+var survival_score: int = 0
+var survival_carry_health: float = -1.0
+var survival_carry_meter: float = 0.0
+var survival_record_beaten: bool = false
+
+# Time Attack run state.
+var time_attack_index: int = 0
+var time_attack_total: float = 0.0
+
+# Best records, saved to records_path.
+var best_survival_score: int = 0
+var best_survival_rivals: int = 0
+var best_time_attack_time: float = 0.0
+var records_path: String = RECORDS_PATH
 
 
 func _ready() -> void:
 	randomize()
+	load_records()
 
 
 func build_ladder(player_char: String) -> Array:
@@ -34,6 +79,28 @@ func build_ladder(player_char: String) -> Array:
 		if c["id"] != player_char:
 			pool.append(c["id"])
 	return pool
+
+
+func difficulty_label(id: String) -> String:
+	return str(DIFFICULTY_LABELS.get(id, "NORMAL"))
+
+
+func set_arcade_difficulty(id: String) -> void:
+	if ARCADE_DIFFICULTY.has(id):
+		arcade_difficulty = id
+
+
+func arcade_difficulty_index() -> int:
+	return maxi(0, DIFFICULTY_ORDER.find(arcade_difficulty))
+
+
+func set_versus_cpu_difficulty(id: String) -> void:
+	if VERSUS_CPU_DIFFICULTY.has(id):
+		versus_cpu_difficulty = id
+
+
+func versus_cpu_skill() -> float:
+	return float(VERSUS_CPU_DIFFICULTY.get(versus_cpu_difficulty, 0.6))
 
 
 func start_arcade(player_char: String) -> void:
@@ -59,7 +126,35 @@ func current_bout_label() -> String:
 
 
 func current_difficulty() -> float:
-	return ARCADE_DIFFICULTY[clampi(arcade_index, 0, ARCADE_DIFFICULTY.size() - 1)]
+	var table: Array = ARCADE_DIFFICULTY.get(arcade_difficulty, ARCADE_DIFFICULTY["normal"])
+	return float(table[clampi(arcade_index, 0, table.size() - 1)])
+
+
+func mode_skill_for(mode_id: String) -> float:
+	# CPU skill for the current fight of a mode.
+	match mode_id:
+		"arcade":
+			return current_difficulty()
+		"versus_cpu":
+			return versus_cpu_skill()
+		"survival":
+			return survival_skill()
+		"time_attack":
+			return TIME_ATTACK_SKILL
+	return 0.6
+
+
+func ai_seed_for(mode_id: String) -> int:
+	# Fixed AI seed per fight, so each rival of a mode plays out the same way.
+	var p2i := GameData.get_char_index(p2_char)
+	match mode_id:
+		"survival":
+			return survival_wins * 131 + p2i * 29 + 11
+		"time_attack":
+			return time_attack_index * 137 + p2i * 29 + 3
+		"versus_cpu":
+			return GameData.get_char_index(p1_char) * 53 + p2i * 29 + VERSUS_CPU_SEED
+	return arcade_index * 137 + p2i * 29 + 7
 
 
 func has_next_bout() -> bool:
@@ -85,6 +180,13 @@ func start_versus(c1: String, c2: String, stage: int) -> void:
 	stage_index = posmod(stage, GameData.STAGES.size())
 
 
+func start_versus_cpu(c1: String, c2: String, stage: int) -> void:
+	mode = "versus_cpu"
+	p1_char = c1
+	p2_char = c2
+	stage_index = posmod(stage, GameData.STAGES.size())
+
+
 func training_dummy_for(player_char: String) -> String:
 	# The dummy is simply the next fighter in the roster (never the player's own pick).
 	var n := GameData.CHARACTERS.size()
@@ -103,6 +205,151 @@ func start_training(player_char: String) -> void:
 	stage_index = 0
 	arcade_index = 0
 	arcade_ladder = []
+
+
+# ----------------------------------------------------------------------------
+# Survival / Time Attack
+# ----------------------------------------------------------------------------
+func survival_rival_for(player_char: String, wins: int) -> String:
+	# Deterministic cycle through the other fighters in roster order, so every run
+	# with the same fighter sees the same rivals.
+	var pool := build_ladder(player_char)
+	if pool.is_empty():
+		return player_char
+	return str(pool[posmod(wins, pool.size())])
+
+
+func survival_skill() -> float:
+	return minf(SURVIVAL_MAX_SKILL, SURVIVAL_BASE_SKILL + SURVIVAL_SKILL_STEP * float(survival_wins))
+
+
+func start_survival(player_char: String) -> void:
+	mode = "survival"
+	p1_char = player_char
+	arcade_index = 0
+	arcade_ladder = []
+	survival_wins = 0
+	survival_score = 0
+	survival_carry_health = -1.0
+	survival_carry_meter = 0.0
+	survival_record_beaten = false
+	_apply_survival_rival()
+
+
+func _apply_survival_rival() -> void:
+	p2_char = survival_rival_for(p1_char, survival_wins)
+	stage_index = survival_wins % GameData.STAGES.size()
+
+
+func survival_rival_number() -> int:
+	return survival_wins + 1
+
+
+func advance_survival(health: float, meter: float) -> int:
+	# Score the defeated rival, keep the player's health and meter for the next fight,
+	# save a new best score and set up the next rival.
+	var hp: float = maxf(0.0, health)
+	var gain: int = SURVIVAL_KO_BASE + SURVIVAL_KO_STREAK_BONUS * survival_wins + int(round(hp)) * SURVIVAL_HEALTH_BONUS
+	survival_wins += 1
+	survival_score += gain
+	survival_carry_health = health
+	survival_carry_meter = clampf(meter, 0.0, GameData.METER_MAX)
+	if submit_survival_record():
+		survival_record_beaten = true
+	_apply_survival_rival()
+	return gain
+
+
+func submit_survival_record() -> bool:
+	if survival_score > best_survival_score:
+		best_survival_score = survival_score
+		best_survival_rivals = survival_wins
+		save_records()
+		return true
+	return false
+
+
+func start_time_attack(player_char: String) -> void:
+	mode = "time_attack"
+	p1_char = player_char
+	arcade_index = 0
+	arcade_ladder = []
+	time_attack_index = 0
+	time_attack_total = 0.0
+	_apply_time_attack_bout()
+
+
+func _apply_time_attack_bout() -> void:
+	var lad := build_ladder(p1_char)
+	p2_char = str(lad[clampi(time_attack_index, 0, lad.size() - 1)])
+	stage_index = int(ARCADE_STAGES[clampi(time_attack_index, 0, ARCADE_STAGES.size() - 1)])
+
+
+func time_attack_bout_number() -> int:
+	return mini(time_attack_index + 1, TIME_ATTACK_BOUTS)
+
+
+func finish_time_attack_bout(round_elapsed: float) -> bool:
+	# Adds the finished bout time. Returns true when another bout remains.
+	time_attack_total += maxf(0.0, round_elapsed)
+	time_attack_index += 1
+	if time_attack_index >= TIME_ATTACK_BOUTS:
+		return false
+	_apply_time_attack_bout()
+	return true
+
+
+func abandon_time_attack_bout(round_elapsed: float) -> void:
+	# A lost bout still adds its fight time so the failure screen shows the real time.
+	time_attack_total += maxf(0.0, round_elapsed)
+
+
+func submit_time_attack_record() -> bool:
+	if best_time_attack_time <= 0.0 or time_attack_total < best_time_attack_time - 0.0001:
+		best_time_attack_time = time_attack_total
+		save_records()
+		return true
+	return false
+
+
+func format_time(sec: float) -> String:
+	var total: float = maxf(0.0, sec)
+	var mins := int(total / 60.0)
+	var rem: float = total - float(mins) * 60.0
+	if rem >= 59.995:
+		mins += 1
+		rem = 0.0
+	return "%02d:%05.2f" % [mins, rem]
+
+
+# ----------------------------------------------------------------------------
+# Saved records
+# ----------------------------------------------------------------------------
+func load_records() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(records_path) != OK:
+		return
+	best_survival_score = int(cfg.get_value("records", "best_survival_score", 0))
+	best_survival_rivals = int(cfg.get_value("records", "best_survival_rivals", 0))
+	best_time_attack_time = float(cfg.get_value("records", "best_time_attack_time", 0.0))
+
+
+func save_records() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("records", "best_survival_score", best_survival_score)
+	cfg.set_value("records", "best_survival_rivals", best_survival_rivals)
+	cfg.set_value("records", "best_time_attack_time", best_time_attack_time)
+	cfg.save(records_path)
+
+
+func reset_records(erase_file: bool = false) -> void:
+	best_survival_score = 0
+	best_survival_rivals = 0
+	best_time_attack_time = 0.0
+	if erase_file:
+		var abs_path := ProjectSettings.globalize_path(records_path)
+		if FileAccess.file_exists(records_path):
+			DirAccess.remove_absolute(abs_path)
 
 
 func goto_scene(path: String) -> void:

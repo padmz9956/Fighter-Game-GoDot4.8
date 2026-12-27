@@ -11,6 +11,21 @@ const PANEL_X := 620.0
 const PANEL_Y := 134.0
 const PANEL_W := 606.0
 const PANEL_H := 484.0
+const HEADERS := {
+	"arcade": ["NEON RIVALS  ·  ARCADE MODE", "ARCADE LADDER  ·  %s  ·  3 BOUTS"],
+	"versus": ["NEON RIVALS  ·  VERSUS MODE", "VERSUS  ·  LOCAL 2 PLAYERS"],
+	"versus_cpu": ["NEON RIVALS  ·  VERSUS CPU", "VERSUS CPU  ·  %s"],
+	"training": ["NEON RIVALS  ·  TRAINING MODE", "TRAINING  ·  PRACTICE ROOM"],
+	"survival": ["NEON RIVALS  ·  SURVIVAL MODE", "SURVIVAL  ·  ENDLESS GAUNTLET"],
+	"time_attack": ["NEON RIVALS  ·  TIME ATTACK", "TIME ATTACK  ·  THREE RIVALS  ·  ONE ROUND EACH"],
+}
+const PICK_HINTS := {
+	"arcade": "WASD / ARROWS: MOVE  ·  F / ENTER / CLICK: LOCK IN  ·  ESC: BACK",
+	"versus": "P1: WASD + F   ·   P2: ARROWS + J   ·   G / K: UNLOCK",
+	"training": "WASD / ARROWS: MOVE  ·  F / ENTER / CLICK: START TRAINING  ·  ESC: BACK",
+	"survival": "WASD / ARROWS: MOVE  ·  F / ENTER / CLICK: START SURVIVAL  ·  ESC: BACK",
+	"time_attack": "WASD / ARROWS: MOVE  ·  F / ENTER / CLICK: START TIME ATTACK  ·  ESC: BACK",
+}
 
 var mode: String = "arcade"
 var phase: String = "pick"  # pick / roulette / roulette_hold / stage
@@ -44,7 +59,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	roster = GameData.CHARACTERS
 	mode = str(GameState.mode)
-	if mode != "versus" and mode != "training":
+	if mode not in GameState.MODES:
 		mode = "arcade"
 	for c in roster:
 		var cid := str((c as Dictionary).get("id", ""))
@@ -93,6 +108,22 @@ func _refresh_pads() -> void:
 	pads.sort()
 	p1_pad = int(pads[0]) if pads.size() >= 1 else -1
 	p2_pad = int(pads[1]) if (mode == "versus" and pads.size() >= 2) else -1
+
+
+func _cpu_versus() -> bool:
+	return mode == "versus_cpu"
+
+
+func _cpu_preview_id() -> String:
+	# First CPU rival for the solo modes shown on the second chip before the fight.
+	var cid := str((roster[p1_cursor] as Dictionary).get("id", "kaito"))
+	if mode == "survival":
+		return GameState.survival_rival_for(cid, 0)
+	if mode == "time_attack":
+		var lad: Array = GameState.build_ladder(cid)
+		if lad.size() > 0:
+			return str(lad[0])
+	return cid
 
 
 func _process(delta: float) -> void:
@@ -161,7 +192,7 @@ func _poll_stick() -> void:
 			var dx := -1 if d == 1 else (1 if d == 2 else 0)
 			var dy := -1 if d == 3 else (1 if d == 4 else 0)
 			if phase == "pick":
-				if owner_idx == 0 and not p1_locked:
+				if owner_idx == 0 and (not p1_locked or (_cpu_versus() and not p2_locked)):
 					_move_cursor(0, dx, dy)
 				elif owner_idx == 1 and mode == "versus" and not p2_locked:
 					_move_cursor(1, dx, dy)
@@ -174,6 +205,8 @@ func _update_preview(force: bool = false) -> void:
 	var want_owner := 0
 	if mode == "versus" and phase == "pick":
 		want_owner = display_owner
+	elif _cpu_versus() and phase == "pick":
+		want_owner = 1 if (p1_locked and not p2_locked) else 0
 	var idx: int = p1_cursor if want_owner == 0 else p2_cursor
 	if idx == display_idx and not force:
 		if preview != null and is_instance_valid(preview):
@@ -239,7 +272,19 @@ func _key_is(event: InputEventKey, kc: int) -> bool:
 func _move_cursor(player: int, dx: int, dy: int) -> void:
 	if phase != "pick":
 		return
-	if player == 0:
+	if player == 0 or _cpu_versus():
+		# In Versus CPU one player picks both sides: first P1, then the CPU rival.
+		if _cpu_versus() and p1_locked:
+			if p2_locked:
+				return
+			var row2 := 0 if p2_cursor < 2 else 1
+			var col2 := p2_cursor - row2 * 2
+			col2 = posmod(col2 + dx, 2)
+			row2 = posmod(row2 + dy, 2)
+			p2_cursor = row2 * 2 + col2
+			display_owner = 1
+			AudioDirector.sfx("select_tick", 1.0, -4.0)
+			return
 		if p1_locked:
 			return
 		var row := 0 if p1_cursor < 2 else 1
@@ -248,20 +293,33 @@ func _move_cursor(player: int, dx: int, dy: int) -> void:
 		row = posmod(row + dy, 2)
 		p1_cursor = row * 2 + col
 		display_owner = 0
-	else:
-		if mode != "versus" or p2_locked:
-			return
-		var row2 := 0 if p2_cursor < 2 else 1
-		var col2 := p2_cursor - row2 * 2
-		col2 = posmod(col2 + dx, 2)
-		row2 = posmod(row2 + dy, 2)
-		p2_cursor = row2 * 2 + col2
-		display_owner = 1
-	AudioDirector.sfx("select_tick", 1.0 + 0.07 * float(player), -4.0)
+		AudioDirector.sfx("select_tick", 1.0, -4.0)
+		return
+	if mode != "versus" or p2_locked:
+		return
+	var row_b := 0 if p2_cursor < 2 else 1
+	var col_b := p2_cursor - row_b * 2
+	col_b = posmod(col_b + dx, 2)
+	row_b = posmod(row_b + dy, 2)
+	p2_cursor = row_b * 2 + col_b
+	display_owner = 1
+	AudioDirector.sfx("select_tick", 1.07, -4.0)
 
 
 func _lock(player: int) -> void:
 	if phase != "pick":
+		return
+	if _cpu_versus():
+		# One player picks both sides: first P1, then the CPU rival, then the stage.
+		if player != 0:
+			return
+		if not p1_locked:
+			p1_locked = true
+			AudioDirector.sfx("ui_confirm", 1.0, -2.0)
+		elif not p2_locked:
+			p2_locked = true
+			AudioDirector.sfx("ui_confirm", 1.0, -2.0)
+			_enter_stage()
 		return
 	if player == 0:
 		if p1_locked:
@@ -274,24 +332,28 @@ func _lock(player: int) -> void:
 	else:
 		return
 	AudioDirector.sfx("ui_confirm", 1.0, -2.0)
-	if mode == "arcade":
-		if p1_locked:
-			var cid := str((roster[p1_cursor] as Dictionary).get("id", "kaito"))
-			GameState.start_arcade(cid)
-			roulette_order = GameState.arcade_ladder.duplicate()
-			phase = "roulette"
-			phase_time = 0.0
-			display_owner = 0
-			p2_locked = false
-			AudioDirector.sfx("round_start", 0.9, -5.0)
-	elif mode == "training":
-		if p1_locked:
-			var tid := str((roster[p1_cursor] as Dictionary).get("id", "kaito"))
-			GameState.start_training(tid)
-			_go_battle()
-	else:
+	if mode == "versus":
 		if p1_locked and p2_locked:
 			_enter_stage()
+		return
+	var cid := str((roster[p1_cursor] as Dictionary).get("id", "kaito"))
+	if mode == "arcade":
+		GameState.start_arcade(cid)
+		roulette_order = GameState.arcade_ladder.duplicate()
+		phase = "roulette"
+		phase_time = 0.0
+		display_owner = 0
+		p2_locked = false
+		AudioDirector.sfx("round_start", 0.9, -5.0)
+		return
+	match mode:
+		"training":
+			GameState.start_training(cid)
+		"survival":
+			GameState.start_survival(cid)
+		"time_attack":
+			GameState.start_time_attack(cid)
+	_go_battle()
 
 
 func _unlock(player: int) -> void:
@@ -340,7 +402,10 @@ func _confirm_stage() -> void:
 	var p1_id := str((roster[p1_cursor] as Dictionary).get("id", "kaito"))
 	var p2_id := str((roster[p2_cursor] as Dictionary).get("id", "volt"))
 	AudioDirector.sfx("ui_confirm", 0.95, 0.0)
-	GameState.start_versus(p1_id, p2_id, stage_cursor)
+	if _cpu_versus():
+		GameState.start_versus_cpu(p1_id, p2_id, stage_cursor)
+	else:
+		GameState.start_versus(p1_id, p2_id, stage_cursor)
 	_go_battle()
 
 
@@ -362,12 +427,36 @@ func _go_menu() -> void:
 func _escape() -> void:
 	if phase == "stage":
 		_back_from_stage()
-	elif mode == "versus" and (p1_locked or p2_locked):
+	elif mode in ["versus", "versus_cpu"] and (p1_locked or p2_locked):
 		p1_locked = false
 		p2_locked = false
 		AudioDirector.sfx("ui_back", 1.0, -4.0)
 	else:
 		_go_menu()
+
+
+func _mouse_target() -> int:
+	# Pick cursor the mouse controls, or -1 when both sides are locked.
+	if _cpu_versus() and p1_locked:
+		return -1 if p2_locked else 1
+	return -1 if p1_locked else 0
+
+
+func _mouse_card(ci: int) -> bool:
+	# Moves the mouse-controlled cursor to card ci. Returns true when it was already there.
+	var who := _mouse_target()
+	if who < 0:
+		return false
+	if who == 0 and ci != p1_cursor:
+		p1_cursor = ci
+		display_owner = 0
+	elif who == 1 and ci != p2_cursor:
+		p2_cursor = ci
+		display_owner = 1
+	else:
+		return true
+	AudioDirector.sfx("select_tick", 1.0, -6.0)
+	return false
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -381,25 +470,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		_stage_input(event)
 		return
 	if event is InputEventMouseMotion:
-		if not p1_locked:
-			var ci := _card_at(event.position)
-			if ci >= 0 and ci != p1_cursor:
-				p1_cursor = ci
-				display_owner = 0
-				AudioDirector.sfx("select_tick", 1.0, -6.0)
+		var ci := _card_at(event.position)
+		if ci >= 0:
+			_mouse_card(ci)
 		return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT:
-			if p1_locked:
-				return
 			var ci2 := _card_at(event.position)
-			if ci2 >= 0:
-				if ci2 != p1_cursor:
-					p1_cursor = ci2
-					display_owner = 0
-					AudioDirector.sfx("select_tick", 1.0, -6.0)
-				else:
-					_lock(0)
+			if ci2 >= 0 and _mouse_card(ci2):
+				_lock(0)
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			_escape()
 		return
@@ -562,14 +641,13 @@ func _training_dummy_idx() -> int:
 
 func _draw_header() -> void:
 	UIKit.slanted_rect(self, Rect2(46.0, 22.0, 30.0, 6.0), Color("ff8a1f"), 3.0)
-	var left_txt := "NEON RIVALS  ·  ARCADE MODE"
-	var right_txt := "ARCADE LADDER  ·  3 BOUTS"
-	if mode == "versus":
-		left_txt = "NEON RIVALS  ·  VERSUS MODE"
-		right_txt = "VERSUS  ·  LOCAL 2 PLAYERS"
-	elif mode == "training":
-		left_txt = "NEON RIVALS  ·  TRAINING MODE"
-		right_txt = "TRAINING  ·  PRACTICE ROOM"
+	var hdr: Array = HEADERS.get(mode, HEADERS["arcade"])
+	var left_txt := str(hdr[0])
+	var right_txt := str(hdr[1])
+	if mode == "arcade":
+		right_txt = right_txt % GameState.difficulty_label(GameState.arcade_difficulty)
+	elif mode == "versus_cpu":
+		right_txt = right_txt % GameState.difficulty_label(GameState.versus_cpu_difficulty)
 	UIKit.text(self, GameData.FONT_UI, Vector2(86.0, 33.0), left_txt, 14, Color(GameData.COL_GOLD, 0.95), 4, GameData.COL_INK)
 	UIKit.text_r(self, GameData.FONT_UI, 1234.0, 33.0, right_txt, 14, Color(GameData.COL_CREAM, 0.8), 4, GameData.COL_INK)
 	# Title.
@@ -590,7 +668,7 @@ func _draw_card(i: int) -> void:
 	var re := rect.end
 	var p1_here := i == p1_cursor
 	var p2_here := i == p2_cursor and mode == "versus"
-	var cpu_here := i == p2_cursor and mode == "arcade" and (phase == "roulette" or phase == "roulette_hold" or p2_locked)
+	var cpu_here := i == p2_cursor and ((mode == "arcade" and phase in ["roulette", "roulette_hold"]) or (_cpu_versus() and (p1_locked or p2_locked)))
 	var active_here := (p1_here and not p1_locked) or (p2_here and not p2_locked) or cpu_here
 	# Shadow, card fill, portrait.
 	UIKit.round_rect(self, Rect2(rp.x + 3.0, rp.y + 5.0, CARD_W, CARD_H), Color(0, 0, 0, 0.46), 10)
@@ -611,7 +689,8 @@ func _draw_card(i: int) -> void:
 	UIKit.text(self, GameData.FONT_DISPLAY, Vector2(rp.x + 12.0, re.y - 14.0), str(c.get("name", "")), 40, ccol.lightened(0.24), 6, GameData.COL_INK, 2)
 
 	# Cursor borders.
-	if active_here or (p1_here and p1_locked and mode == "versus") or (p2_here and p2_locked and mode == "versus") or (p1_here and p1_locked and mode == "arcade"):
+	var p1_ready := p1_here and p1_locked and mode != "training"
+	if active_here or p1_ready or (p2_here and p2_locked and mode == "versus"):
 		var pulse: float = 0.5 + 0.5 * sin(t * 6.0)
 		var glow_a: float = 0.18 + 0.16 * pulse
 		if p2_here or cpu_here:
@@ -652,8 +731,16 @@ func _draw_card(i: int) -> void:
 		bx -= 6.0
 
 
+func _detail_cursor_index() -> int:
+	if mode == "versus" and display_owner == 1:
+		return p2_cursor
+	if _cpu_versus() and p1_locked:
+		return p2_cursor
+	return p1_cursor
+
+
 func _draw_detail() -> void:
-	var idx: int = p1_cursor if (mode != "versus" or display_owner == 0) else p2_cursor
+	var idx: int = _detail_cursor_index()
 	if idx < 0 or idx >= roster.size():
 		return
 	var c: Dictionary = roster[idx]
@@ -710,39 +797,57 @@ func _draw_detail() -> void:
 
 
 func _draw_footer() -> void:
-	# P1 status chip.
-	_draw_chip(Rect2(54.0, 640.0, 252.0, 30.0), "P1", Color("ffc247"), str((roster[p1_cursor] as Dictionary).get("name", "")), "READY!" if p1_locked else "CHOOSING", p1_locked, Color((roster[p1_cursor] as Dictionary).get("color", Color("ffd23f"))))
-	# P2 / CPU / dummy status chip.
-	if mode == "versus":
-		_draw_chip(Rect2(318.0, 640.0, 252.0, 30.0), "P2", Color("4de8f0"), str((roster[p2_cursor] as Dictionary).get("name", "")), "READY!" if p2_locked else "CHOOSING", p2_locked, Color((roster[p2_cursor] as Dictionary).get("color", Color("ffd23f"))))
-	elif mode == "training":
-		var dummy_idx := _training_dummy_idx()
-		_draw_chip(Rect2(318.0, 640.0, 252.0, 30.0), "DUMMY", Color("9fb0e6"), str((roster[dummy_idx] as Dictionary).get("name", "")), "PASSIVE", false, Color((roster[dummy_idx] as Dictionary).get("color", Color("ffd23f"))))
-	else:
-		var cpu_label := "WAITING"
-		var cpu_state := "STANDBY"
-		var cpu_ready := false
-		if phase == "roulette":
-			cpu_label = str((roster[p2_cursor] as Dictionary).get("name", ""))
-			cpu_state = "SCANNING..."
-		elif phase == "roulette_hold" or p2_locked:
-			cpu_label = str((roster[p2_cursor] as Dictionary).get("name", ""))
-			cpu_state = "RIVAL FOUND!"
-			cpu_ready = true
-		_draw_chip(Rect2(318.0, 640.0, 252.0, 30.0), "CPU", Color("ff5e7a"), cpu_label, cpu_state, cpu_ready, Color((roster[p2_cursor] as Dictionary).get("color", Color("ffd23f"))))
+	# P1 chip, then the P2 / CPU / dummy chip.
+	_draw_roster_chip(Rect2(54.0, 640.0, 252.0, 30.0), "P1", Color("ffc247"), p1_cursor, "READY!" if p1_locked else "CHOOSING", p1_locked)
+	_draw_second_chip()
 	# Context hint (right side).
 	var hint := ""
 	if phase == "pick":
-		if mode == "arcade":
-			hint = "WASD / ARROWS: MOVE  ·  F / ENTER / CLICK: LOCK IN  ·  ESC: BACK"
-		elif mode == "training":
-			hint = "WASD / ARROWS: MOVE  ·  F / ENTER / CLICK: START TRAINING  ·  ESC: BACK"
+		if mode == "versus_cpu":
+			hint = "WASD / ARROWS: MOVE  ·  F / ENTER / CLICK: %s  ·  G: UNLOCK  ·  ESC: BACK" % ("PICK CPU RIVAL" if p1_locked else "LOCK IN")
 		else:
-			hint = "P1: WASD + F   ·   P2: ARROWS + J   ·   G / K: UNLOCK"
+			hint = str(PICK_HINTS.get(mode, PICK_HINTS["arcade"]))
 	elif phase == "roulette" or phase == "roulette_hold":
 		hint = "SCANNING THE LADDER FOR YOUR FIRST RIVAL..."
 	UIKit.text_r(self, GameData.FONT_UI, 1226.0, 662.0, hint, 13, Color(GameData.COL_CREAM, 0.84), 4, GameData.COL_INK)
 	UIKit.text_c(self, GameData.FONT_UI, 640.0, 702.0, "GAMEPAD: D-PAD / STICK + A TO LOCK IN   ·   B TO GO BACK   ·   MOUSE: HOVER + CLICK TO SELECT & LOCK", 12, Color(GameData.COL_CREAM, 0.62), 4, GameData.COL_INK)
+
+
+func _draw_second_chip() -> void:
+	var rect := Rect2(318.0, 640.0, 252.0, 30.0)
+	if mode == "versus":
+		_draw_roster_chip(rect, "P2", Color("4de8f0"), p2_cursor, "READY!" if p2_locked else "CHOOSING", p2_locked)
+		return
+	if mode == "training":
+		_draw_roster_chip(rect, "DUMMY", Color("9fb0e6"), _training_dummy_idx(), "PASSIVE", false)
+		return
+	if mode in GameState.SCORE_MODES:
+		var first_idx := clampi(GameData.get_char_index(_cpu_preview_id()), 0, roster.size() - 1)
+		_draw_roster_chip(rect, "CPU", Color("ff5e7a"), first_idx, "FIRST RIVAL" if mode == "survival" else "RIVAL 1 / 3", false)
+		return
+	# CPU chip: Arcade ladder roulette or Versus CPU.
+	var state := "STANDBY"
+	var ready := false
+	var show_name := _cpu_versus()
+	if _cpu_versus():
+		if p2_locked:
+			state = "RIVAL READY!"
+			ready = true
+		elif p1_locked:
+			state = "CHOOSE RIVAL"
+	elif phase == "roulette":
+		show_name = true
+		state = "SCANNING..."
+	elif phase == "roulette_hold" or p2_locked:
+		show_name = true
+		state = "RIVAL FOUND!"
+		ready = true
+	_draw_roster_chip(rect, "CPU", Color("ff5e7a"), p2_cursor, state, ready, show_name)
+
+
+func _draw_roster_chip(rect: Rect2, tag: String, accent: Color, idx: int, status: String, ready: bool, show_name: bool = true) -> void:
+	var c: Dictionary = roster[clampi(idx, 0, roster.size() - 1)]
+	_draw_chip(rect, tag, accent, str(c.get("name", "")) if show_name else "WAITING", status, ready, Color(c.get("color", Color("ffd23f"))))
 
 
 func _draw_chip(rect: Rect2, tag: String, accent: Color, cname: String, status: String, ready: bool, name_col: Color) -> void:
@@ -766,7 +871,8 @@ func _draw_stage_overlay() -> void:
 	UIKit.round_rect(self, Rect2(px + 6.0, py + 8.0, pw, ph), Color(0, 0, 0, 0.45), 20)
 	UIKit.round_rect(self, Rect2(px, py, pw, ph), Color("10152d"), 20, Color(GameData.COL_GOLD, 0.8), 3)
 	UIKit.gradient_h(self, Rect2(px + 3.0, py + 3.0, pw - 6.0, 128.0), Color(0.36, 0.13, 0.08, 0.5), Color(0.08, 0.12, 0.3, 0.15))
-	UIKit.text_c(self, GameData.FONT_UI, 640.0, py + 34.0, "VERSUS MODE  ·  FINAL STEP", 14, Color(GameData.COL_GOLD, 0.95))
+	var stage_tag := "VERSUS CPU (%s)  ·  FINAL STEP" % GameState.difficulty_label(GameState.versus_cpu_difficulty) if _cpu_versus() else "VERSUS MODE  ·  FINAL STEP"
+	UIKit.text_c(self, GameData.FONT_UI, 640.0, py + 34.0, stage_tag, 14, Color(GameData.COL_GOLD, 0.95))
 	UIKit.text_c(self, GameData.FONT_DISPLAY, 640.0, py + 102.0, "CHOOSE YOUR ARENA", 62, Color("fff3d6"), 10, GameData.COL_INK, 3)
 	var p1_name := str((roster[p1_cursor] as Dictionary).get("name", ""))
 	var p2_name := str((roster[p2_cursor] as Dictionary).get("name", ""))
