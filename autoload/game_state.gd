@@ -7,8 +7,8 @@ const ARCADE_LADDERS := {
 	"reina": ["kaito", "volt", "titan"],
 	"volt": ["titan", "reina", "kaito"],
 }
-const ARCADE_STAGES := [0, 1, 0]
-const ARCADE_BOUT_NAMES := ["BOUT 1 · HARBOR CLASH", "BOUT 2 · TEMPLE TRIAL", "FINAL BOUT · MIDNIGHT SHOWDOWN"]
+const ARCADE_STAGES := [0, 1, 2]
+const ARCADE_BOUT_NAMES := ["BOUT 1 · HARBOR CLASH", "BOUT 2 · TEMPLE TRIAL", "FINAL BOUT · COLOSSEUM"]
 # AI skill per bout for each Arcade difficulty. Normal keeps the original ladder values.
 const ARCADE_DIFFICULTY := {
 	"easy": [0.30, 0.40, 0.50],

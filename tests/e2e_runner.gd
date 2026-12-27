@@ -6,6 +6,9 @@ extends Node
 
 var checks: int = 0
 var fails: int = 0
+var real_records_path: String = ""
+var real_records_existed: bool = false
+var real_records_text: String = ""
 
 
 func _ready() -> void:
@@ -118,6 +121,13 @@ func _tap_enter() -> void:
 
 func _run() -> void:
 	await _frames(3)
+	# Keep test records away from the real user file, like the logic tests do.
+	real_records_path = GameState.records_path
+	real_records_existed = FileAccess.file_exists(real_records_path)
+	if real_records_existed:
+		real_records_text = FileAccess.get_file_as_string(real_records_path)
+	GameState.records_path = "user://test_records.cfg"
+	GameState.reset_records(true)
 	var boot := get_tree().current_scene
 
 	# ------------------------------------------------ Arcade bout 1 (Kaito vs Reina)
@@ -159,7 +169,7 @@ func _run() -> void:
 		await _finish()
 		return
 	b3.ai = null
-	check(GameState.arcade_index == 2 and str(b3.p2.data.get("id", "")) == "volt" and int(GameState.stage_index) == 0, "bout 3 is Kaito vs CPU Volt at Harbor Clash")
+	check(GameState.arcade_index == 2 and str(b3.p2.data.get("id", "")) == "volt" and int(GameState.stage_index) == 2 and str(b3.stage_info.get("id", "")) == "colosseum", "bout 3 is Kaito vs CPU Volt at the Astral Colosseum (stage %d, '%s')" % [int(GameState.stage_index), str(b3.stage_info.get("name", ""))])
 	if not await _win_bout(b3, 0):
 		await _finish()
 		return
@@ -498,7 +508,7 @@ func _run_extra_modes(prev_menu) -> void:
 		return
 	await _frames(2)
 	tb3.ai = null
-	check(str(tb3.p2.char_id) == "volt" and int(tb3.stage.stage_index) == 0, "time attack bout 3 is Volt on Neon Harbor")
+	check(str(tb3.p2.char_id) == "volt" and int(tb3.stage.stage_index) == 2 and tb3.stage.ambient == "colosseum" and str(tb3.stage_info.get("id", "")) == "colosseum", "time attack bout 3 is Volt at the Astral Colosseum (stage %d, '%s')" % [int(tb3.stage.stage_index), str(tb3.stage_info.get("name", ""))])
 	check(await _wait_fight(tb3), "time attack bout 3 reaches the fight phase")
 	_force_round_ko(tb3, 0)
 	var done_ok: bool = await _wait_until(func() -> bool:
@@ -516,6 +526,15 @@ func _run_extra_modes(prev_menu) -> void:
 
 
 func _finish() -> void:
+	# Remove the test records file and put the real user records back exactly as they were.
+	GameState.reset_records(true)
+	check(not FileAccess.file_exists("user://test_records.cfg"), "the end-to-end run removes its test records file")
+	GameState.records_path = real_records_path
+	GameState.load_records()
+	var real_records_same: bool = FileAccess.file_exists(real_records_path) == real_records_existed
+	if real_records_same and real_records_existed:
+		real_records_same = FileAccess.get_file_as_string(real_records_path) == real_records_text
+	check(real_records_same, "the end-to-end run leaves the real user records file untouched")
 	Engine.time_scale = 1.0
 	print("[E2E] RESULT passed=%d failed=%d" % [checks, fails])
 	await _frames(3)

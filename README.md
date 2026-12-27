@@ -1,7 +1,7 @@
 # NEON RIVALS
 
 A classic arcade-style 2D fighting game base for **Godot 4.8** (GL Compatibility renderer, 1280x720).
-Four original fighters, two stages, best-of-three matches, motion specials, super arts, an arcade ladder
+Four original fighters, three stages, best-of-three matches, motion specials, super arts, an arcade ladder
 with three difficulty levels, Survival and Time Attack score modes, local or CPU Versus, and a Training
 practice room with selectable dummy behavior, hitboxes, input history and combo readout.
 
@@ -42,9 +42,9 @@ LATER LAUNCHES** is on in **SETTINGS**; turn it off there to see the story on ev
 
 | Mode | Description |
 | --- | --- |
-| **ARCADE** | Pick **EASY**, **NORMAL** or **HARD** difficulty, pick a fighter, then beat three CPU rivals (3 bouts, first to 2 rounds each). Stages go Harbor Clash -> Crimson Temple -> Harbor Clash. CPU skill rises each bout and scales with the chosen difficulty (EASY 0.30 / 0.40 / 0.50, NORMAL 0.46 / 0.60 / 0.74, HARD 0.62 / 0.76 / 0.90), and the chosen difficulty is kept for retries and new runs. Clear all three to become **ARCADE CHAMPION**; lose and you can retry the same bout. |
-| **VERSUS** | Choose **2 PLAYERS · LOCAL** for two players on one keyboard or two gamepads, or **VS CPU · EASY / NORMAL / HARD** to fight the CPU with any fighter matchup and either arena. In VS CPU one player picks their fighter, then the CPU rival, then the arena. Rematch, return to character select or go to the main menu from the result screen. |
-| **SURVIVAL** | Solo score mode. Pick a fighter and fight an endless line of CPU rivals, one round each, cycling through the other fighters in roster order. Your health and meter carry over to the next rival (health heals 25 between rivals) and every rival is a little tougher than the last. Each defeated rival scores `500 + 250 × rivals already beaten + 5 × remaining health`. Lose a round and the run ends. The result screen shows your score and rivals beaten, and your best score is saved. |
+| **ARCADE** | Pick **EASY**, **NORMAL** or **HARD** difficulty, pick a fighter, then beat three CPU rivals (3 bouts, first to 2 rounds each). Stages go Harbor Clash -> Crimson Temple -> Astral Colosseum, with the Colosseum as the final bout. CPU skill rises each bout and scales with the chosen difficulty (EASY 0.30 / 0.40 / 0.50, NORMAL 0.46 / 0.60 / 0.74, HARD 0.62 / 0.76 / 0.90), and the chosen difficulty is kept for retries and new runs. Clear all three to become **ARCADE CHAMPION**; lose and you can retry the same bout. |
+| **VERSUS** | Choose **2 PLAYERS · LOCAL** for two players on one keyboard or two gamepads, or **VS CPU · EASY / NORMAL / HARD** to fight the CPU with any fighter matchup and any of the three arenas. In VS CPU one player picks their fighter, then the CPU rival, then the arena. Rematch, return to character select or go to the main menu from the result screen. |
+| **SURVIVAL** | Solo score mode. Pick a fighter and fight an endless line of CPU rivals, one round each, cycling through the other fighters in roster order and through the arenas (Harbor, Temple, Colosseum). Your health and meter carry over to the next rival (health heals 25 between rivals) and every rival is a little tougher than the last. Each defeated rival scores `500 + 250 × rivals already beaten + 5 × remaining health`. Lose a round and the run ends. The result screen shows your score and rivals beaten, and your best score is saved. |
 | **TIME ATTACK** | Solo time mode. Pick a fighter and beat three CPU rivals (one round each, same rivals and stages as the Arcade ladder) as fast as you can. Only fight time counts, including the bout you lose. Clear all three to set a total time; lose a round and the run ends. The best total time is saved. |
 | **TRAINING** | Single player practice on the Harbor stage. Pick a fighter and fight the next fighter in the roster as a practice dummy. Choose the dummy's behavior with keys `1`-`4` or from pause -> **TRAINING OPTIONS**: **STAND** (never attacks or blocks), **BLOCK LOW** (crouch-blocks lows and mids, loses to overheads), **BLOCK HIGH** (standing-blocks mids and overheads, loses to lows) or **LIGHT CPU** (a low-skill opponent that fights back). There is no round timer and no K.O.; both fighters stop at 1 HP and the dummy heals when it is not stunned, so you can repeat specials and combos. Your super meter starts full and refills over time. Practice tools: key `5` toggles the hitbox view (hurtboxes, pushboxes, active hitboxes and projectile boxes), key `6` toggles the input history, `R` (or gamepad `Back`) resets positions, health and projectiles and keeps your best combo, and a combo damage readout shows the last and best combo. Pause and choose QUIT TO MENU to leave. |
 | **HOW TO PLAY** | In-game controls and rules reference from the main menu. |
@@ -179,9 +179,13 @@ fighter id to its frames resource (`kaito`, `titan`); a missing sheet falls back
 | --- | --- | --- |
 | Arena 01 | **Neon Harbor** (Harbor Clash) | Midnight harbor, moonlit water, lanterns and glowing signs |
 | Arena 02 | **Crimson Temple** (Crimson Temple) | Sunset shrine with torii gates, pagoda and cherry blossoms |
+| Arena 03 | **Astral Colosseum** (Ring of the Gods) | Cosmic colosseum ring from the story intro: a glowing rune seal, two giant statue keepers, cheering stands and a nebula sky |
 
-Each stage has its own painted background, animated foreground details, crowd silhouettes, music track
-and color grading for the fight (`scripts/stage.gd`).
+Each stage has its own painted background and animated effects (`scripts/stage.gd`): moonlit water, falling
+petals, or twin god auras with glints circling the rune seal and rising stardust. Each stage picks its music
+track in `GameData.STAGES`; the Astral Colosseum currently shares the Crimson Temple track (`temple.ogg`).
+In Arcade and Time Attack, the three-bout run goes Neon Harbor, Crimson Temple, then the Astral Colosseum
+for the final bout (`ARCADE_STAGES` in `autoload/game_state.gd`). Survival cycles through all three arenas.
 
 ---
 
@@ -216,7 +220,7 @@ scripts/
   stage.gd               Stage backgrounds, animated details and crowd
 assets/
   intro/                 01_forged.jpg ... 05_arena.jpg (story cutscene stills)
-  backgrounds/           harbor.jpg, temple.jpg
+  backgrounds/           harbor.jpg, temple.jpg, colosseum.jpg
   ui/                    title_keyart.jpg
   portraits/             kaito.jpg, titan.jpg, reina.jpg, volt.jpg
   fighters/kaito/        kaito_sheet.png (atlas), kaito_frames.tres (SpriteFrames), kaito_manifest.json
@@ -268,9 +272,10 @@ assets/
   proportions and rig drawing in `scripts/game_data.gd` + `scripts/fighter_visual.gd`.
 - **New stage**: add an entry to `GameData.STAGES` in `scripts/game_data.gd` with explicit fields:
   `background` (a `res://` path to a 1280x720 image in `assets/backgrounds/`), `music` (the base name of an
-  `.ogg` in `assets/audio/music/`) and `ambient`. `scripts/stage.gd` currently draws harbor overlays when
-  `ambient == "harbor"` and temple overlays for every other value, so add a drawing branch there for a
-  distinct new arena.
+  `.ogg` in `assets/audio/music/`) and `ambient`. `scripts/stage.gd` draws harbor overlays for
+  `ambient == "harbor"`, temple overlays for `"temple"` and colosseum overlays for every other value, so add
+  a drawing branch there for a distinct new arena. The arena select overlay in `scripts/character_select.gd`
+  (`_stage_rect`) fits three cards in one row; wrap or resize the cards if you add a fourth stage.
 
 Fight controls are read from key constants in `scripts/battle.gd` (`P1_ACTIONS`, `P2_ACTIONS`, `PAD_ACTIONS`).
 Menu, pause and result-screen keys are handled separately in `scripts/main_menu.gd`, `scripts/character_select.gd`

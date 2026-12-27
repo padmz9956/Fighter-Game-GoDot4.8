@@ -624,7 +624,7 @@ func _draw() -> void:
 	# Corner badges.
 	UIKit.text_r(self, GameData.FONT_UI, 1238.0, 36.0, "GODOT 4.8  ·  v1.0", 13, Color(GameData.COL_CREAM, 0.7), 4, GameData.COL_INK)
 	UIKit.slanted_rect(self, Rect2(930.0, 666.0, 312.0, 34.0), Color(0.04, 0.05, 0.12, 0.78), 8.0)
-	UIKit.text_r(self, GameData.FONT_UI, 1228.0, 689.0, "4 FIGHTERS  ·  2 STAGES  ·  BEST OF 3", 13, Color(GameData.COL_GOLD, 0.95), 3, GameData.COL_INK)
+	UIKit.text_r(self, GameData.FONT_UI, 1228.0, 689.0, "4 FIGHTERS  ·  %d STAGES  ·  BEST OF 3" % GameData.STAGES.size(), 13, Color(GameData.COL_GOLD, 0.95), 3, GameData.COL_INK)
 
 	# Footer.
 	UIKit.text(self, GameData.FONT_UI, Vector2(68.0, 702.0), "W / S or ARROWS — SELECT    ENTER / F — CONFIRM    ESC — BACK    ·    MOUSE + GAMEPAD READY", 13, Color(GameData.COL_CREAM, 0.72), 4, GameData.COL_INK)
