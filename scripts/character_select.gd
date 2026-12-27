@@ -22,7 +22,7 @@ const HEADERS := {
 const PICK_HINTS := {
 	"arcade": "WASD / ARROWS: MOVE  ·  F / ENTER / CLICK: LOCK IN  ·  ESC: BACK",
 	"versus": "P1: WASD + F   ·   P2: ARROWS + J   ·   G / K: UNLOCK",
-	"training": "WASD / ARROWS: MOVE  ·  F / ENTER / CLICK: START TRAINING  ·  ESC: BACK",
+	"training": "WASD / ARROWS: MOVE  ·  F / ENTER / CLICK: CHOOSE ARENA  ·  ESC: BACK",
 	"survival": "WASD / ARROWS: MOVE  ·  F / ENTER / CLICK: START SURVIVAL  ·  ESC: BACK",
 	"time_attack": "WASD / ARROWS: MOVE  ·  F / ENTER / CLICK: START TIME ATTACK  ·  ESC: BACK",
 }
@@ -348,7 +348,8 @@ func _lock(player: int) -> void:
 		return
 	match mode:
 		"training":
-			GameState.start_training(cid)
+			_enter_stage()
+			return
 		"survival":
 			GameState.start_survival(cid)
 		"time_attack":
@@ -402,7 +403,9 @@ func _confirm_stage() -> void:
 	var p1_id := str((roster[p1_cursor] as Dictionary).get("id", "kaito"))
 	var p2_id := str((roster[p2_cursor] as Dictionary).get("id", "volt"))
 	AudioDirector.sfx("ui_confirm", 0.95, 0.0)
-	if _cpu_versus():
+	if mode == "training":
+		GameState.start_training(p1_id, stage_cursor)
+	elif _cpu_versus():
 		GameState.start_versus_cpu(p1_id, p2_id, stage_cursor)
 	else:
 		GameState.start_versus(p1_id, p2_id, stage_cursor)
@@ -689,7 +692,7 @@ func _draw_card(i: int) -> void:
 	UIKit.text(self, GameData.FONT_DISPLAY, Vector2(rp.x + 12.0, re.y - 14.0), str(c.get("name", "")), 40, ccol.lightened(0.24), 6, GameData.COL_INK, 2)
 
 	# Cursor borders.
-	var p1_ready := p1_here and p1_locked and mode != "training"
+	var p1_ready := p1_here and p1_locked
 	if active_here or p1_ready or (p2_here and p2_locked and mode == "versus"):
 		var pulse: float = 0.5 + 0.5 * sin(t * 6.0)
 		var glow_a: float = 0.18 + 0.16 * pulse
@@ -872,11 +875,18 @@ func _draw_stage_overlay() -> void:
 	UIKit.round_rect(self, Rect2(px, py, pw, ph), Color("10152d"), 20, Color(GameData.COL_GOLD, 0.8), 3)
 	UIKit.header_tint(self, Rect2(px + 3.0, py + 3.0, pw - 6.0, 174.0), Color(0.36, 0.13, 0.08, 0.5), Color(0.08, 0.12, 0.3, 0.15), Color("10152d"), 78.0)
 	var stage_tag := "VERSUS CPU (%s)  ·  FINAL STEP" % GameState.difficulty_label(GameState.versus_cpu_difficulty) if _cpu_versus() else "VERSUS MODE  ·  FINAL STEP"
+	if mode == "training":
+		stage_tag = "TRAINING MODE  ·  FINAL STEP"
 	UIKit.text_c(self, GameData.FONT_UI, 640.0, py + 34.0, stage_tag, 14, Color(GameData.COL_GOLD, 0.95))
 	UIKit.text_c(self, GameData.FONT_DISPLAY, 640.0, py + 102.0, "CHOOSE YOUR ARENA", 62, Color("fff3d6"), 10, GameData.COL_INK, 3)
 	var p1_name := str((roster[p1_cursor] as Dictionary).get("name", ""))
 	var p2_name := str((roster[p2_cursor] as Dictionary).get("name", ""))
-	UIKit.text_c(self, GameData.FONT_UI, 640.0, py + 130.0, "%s   VS   %s   ·   BEST OF THREE ROUNDS" % [p1_name, p2_name], 14, Color(GameData.COL_CREAM, 0.85))
+	var stage_sub := "%s   VS   %s   ·   BEST OF THREE ROUNDS" % [p1_name, p2_name]
+	if mode == "training":
+		var d_idx := _training_dummy_idx()
+		p2_name = str((roster[d_idx] as Dictionary).get("name", ""))
+		stage_sub = "%s   VS   %s   ·   PRACTICE ROOM   ·   NO TIMER" % [p1_name, p2_name]
+	UIKit.text_c(self, GameData.FONT_UI, 640.0, py + 130.0, stage_sub, 14, Color(GameData.COL_CREAM, 0.85))
 	var pulse: float = 0.5 + 0.5 * sin(t * 6.0)
 	for i in GameData.STAGES.size():
 		var st: Dictionary = GameData.STAGES[i]
@@ -903,5 +913,6 @@ func _draw_stage_overlay() -> void:
 			UIKit.text_c(self, GameData.FONT_UI, re.x - 73.0, re.y - 19.0, "SELECTED", 11, Color("140f20"))
 		else:
 			UIKit.round_rect(self, r, Color(0, 0, 0, 0), 12, Color(1, 1, 1, 0.2), 2)
-	UIKit.text_c(self, GameData.FONT_UI, 640.0, py + ph - 22.0, "A / D or ARROWS — STAGE     F / J / ENTER — START FIGHT     ESC — BACK", 14, Color(GameData.COL_GOLD, 0.95))
+	var start_txt := "START TRAINING" if mode == "training" else "START FIGHT"
+	UIKit.text_c(self, GameData.FONT_UI, 640.0, py + ph - 22.0, "A / D or ARROWS — STAGE     F / J / ENTER — %s     ESC — BACK" % start_txt, 14, Color(GameData.COL_GOLD, 0.95))
 	UIKit.text_c(self, GameData.FONT_UI, 640.0, 702.0, "GAMEPAD: D-PAD / STICK + A TO START   ·   B TO GO BACK   ·   MOUSE: HOVER + CLICK", 12, Color(GameData.COL_CREAM, 0.62), 4, GameData.COL_INK)

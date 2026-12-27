@@ -46,7 +46,7 @@ LATER LAUNCHES** is on in **SETTINGS**; turn it off there to see the story on ev
 | **VERSUS** | Choose **2 PLAYERS · LOCAL** for two players on one keyboard or two gamepads, or **VS CPU · EASY / NORMAL / HARD** to fight the CPU with any fighter matchup and any of the three arenas. In VS CPU one player picks their fighter, then the CPU rival, then the arena. Rematch, return to character select or go to the main menu from the result screen. |
 | **SURVIVAL** | Solo score mode. Pick a fighter and fight an endless line of CPU rivals, one round each, cycling through the other fighters in roster order and through the arenas (Harbor, Temple, Colosseum). Your health and meter carry over to the next rival (health heals 25 between rivals) and every rival is a little tougher than the last. Each defeated rival scores `500 + 250 × rivals already beaten + 5 × remaining health`. Lose a round and the run ends. The result screen shows your score and rivals beaten, and your best score is saved. |
 | **TIME ATTACK** | Solo time mode. Pick a fighter and beat three CPU rivals (one round each, same rivals and stages as the Arcade ladder) as fast as you can. Only fight time counts, including the bout you lose. Clear all three to set a total time; lose a round and the run ends. The best total time is saved. |
-| **TRAINING** | Single player practice on the Harbor stage. Pick a fighter and fight the next fighter in the roster as a practice dummy. Choose the dummy's behavior with keys `1`-`4` or from pause -> **TRAINING OPTIONS**: **STAND** (never attacks or blocks), **BLOCK LOW** (crouch-blocks lows and mids, loses to overheads), **BLOCK HIGH** (standing-blocks mids and overheads, loses to lows) or **LIGHT CPU** (a low-skill opponent that fights back). There is no round timer and no K.O.; both fighters stop at 1 HP and the dummy heals when it is not stunned, so you can repeat specials and combos. Your super meter starts full and refills over time. Practice tools: key `5` toggles the hitbox view (hurtboxes, pushboxes, active hitboxes and projectile boxes), key `6` toggles the input history, `R` (or gamepad `Back`) resets positions, health and projectiles and keeps your best combo, and a combo damage readout shows the last and best combo. Pause and choose QUIT TO MENU to leave. |
+| **TRAINING** | Single player practice. Pick a fighter, then pick any of the three arenas, and fight the next fighter in the roster as a practice dummy. Choose the dummy's behavior with keys `1`-`4` or from pause -> **TRAINING OPTIONS**: **STAND** (never attacks or blocks), **BLOCK LOW** (crouch-blocks lows and mids, loses to overheads), **BLOCK HIGH** (standing-blocks mids and overheads, loses to lows) or **LIGHT CPU** (a low-skill opponent that fights back). There is no round timer and no K.O.; both fighters stop at 1 HP and the dummy heals when it is not stunned, so you can repeat specials and combos. Your super meter starts full and refills over time. Practice tools: key `5` toggles the hitbox view (hurtboxes, pushboxes, active hitboxes and projectile boxes), key `6` toggles the input history, `R` (or gamepad `Back`) resets positions, health and projectiles and keeps your best combo, and a combo damage readout shows the last and best combo. Pause and choose QUIT TO MENU to leave. |
 | **HOW TO PLAY** | In-game controls and rules reference from the main menu. |
 | **SETTINGS** | Main menu panel for **MUSIC VOLUME** and **SOUND VOLUME** (0-100%, steps of 10%), **FULLSCREEN** (ON/OFF), **SCREEN SHAKE** (ON/OFF) and **SKIP INTRO ON LATER LAUNCHES** (ON/OFF), plus **BACK**. Changes apply and save at once to `user://settings.cfg`. |
 
@@ -155,10 +155,12 @@ and the keys appear in the TRAINING strip at the bottom of the HOW TO PLAY / CON
 | --- | --- | --- | --- | --- |
 | **Kaito** | Balanced | SUNFIRE | RISING FANG | SOLAR FLARE (6 hits) |
 | **Titan** | Power | ATLAS QUAKE | MOUNTAIN BREAKER | TECTONIC BREAKER (5 hits) |
-| **Reina** | Speed | CRESCENT GALE | MOONLIT SPIRAL | TEMPEST BALLET (7 hits) |
+| **Reina** | Speed | RUNIC GALE | VALKYRIE RISE | RAGNAROK TEMPEST (7 hits) |
 | **Volt** | Rushdown | ARC BOLT | THUNDER UPPERCUT | THUNDER CHAIN (6 hits) |
 
 Stats (power, speed, range, defense), frame data, damage and meter values live in `scripts/game_data.gd`.
+**Reina** is a Viking shield-maiden from a Valhalla dimension beyond the rifts: round shield on her back,
+fur mantle, copper braids, a winged circlet and frost-rune wind attacks.
 **Kaito and Titan** are rendered with animated texture sprites: an `AnimatedSprite2D` plays `SpriteFrames` built
 from `assets/fighters/kaito/kaito_sheet.png` and `assets/fighters/titan/titan_sheet.png` (hand-inked style
 art matched to their character-select portraits; Titan's sheet was built from his cyberpunk portrait).
@@ -184,7 +186,8 @@ fighter id to its frames resource (`kaito`, `titan`); a missing sheet falls back
 Each stage has its own painted background and animated effects (`scripts/stage.gd`): moonlit water, falling
 petals, or twin god auras with glints circling the rune seal and rising stardust. Each stage also has its own
 music track in `GameData.STAGES`: `harbor.ogg` for Neon Harbor, `temple.ogg` for Crimson Temple and
-`colosseum.ogg` for the Astral Colosseum.
+`colosseum.ogg` for the Astral Colosseum. `colosseum.ogg` is a seamless 45 s loop of the main theme: a one-bar
+crossfade blends the ending back into the theme, so there is no fade-out at the loop point.
 In Arcade and Time Attack, the three-bout run goes Neon Harbor, Crimson Temple, then the Astral Colosseum
 for the final bout (`ARCADE_STAGES` in `autoload/game_state.gd`). Survival cycles through all three arenas.
 

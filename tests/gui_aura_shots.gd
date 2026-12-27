@@ -92,7 +92,7 @@ func _run() -> void:
 	b.queue_free()
 	await _frames(2)
 
-	# 4. Per-character colours: Reina (pink) vs Titan (teal) on the Crimson Temple.
+	# 4. Per-character colours: Reina (crimson) vs Titan (teal) on the Crimson Temple.
 	b = _new_battle("reina", "titan", 1)
 	_step(b, 1.05)
 	_stage(b, 440.0, 840.0)

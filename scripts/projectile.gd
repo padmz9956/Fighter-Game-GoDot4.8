@@ -290,6 +290,12 @@ func _draw_gale(big: bool) -> void:
 	_circle(Vector2.ZERO, rad * 0.34, Color(1, 1, 1, 0.9))
 	draw_arc(Vector2.ZERO, rad * 0.86, -spin * 1.3, -spin * 1.3 + 4.2, 24, Color(color2, 0.85), rad * 0.1, true)
 	draw_arc(Vector2.ZERO, rad * 1.22, spin * 0.8, spin * 0.8 + 2.8, 22, Color(color, 0.75), rad * 0.08, true)
+	# Frost runes orbiting the eye of the storm.
+	var rune_n := 6 if big else 4
+	for i in rune_n:
+		var ra := -spin * 0.9 + float(i) * TAU / float(rune_n)
+		var rp := Vector2(cos(ra), sin(ra)) * rad * 0.62
+		_diamond(rp, rad * 0.12, rad * 0.05, ra, Color(1, 1, 1, 0.9))
 	if big:
 		draw_arc(Vector2.ZERO, rad * 1.95, spin * 0.5, spin * 0.5 + 5.2, 34, Color(color2, 0.6), rad * 0.07, true)
 		for i in 10:

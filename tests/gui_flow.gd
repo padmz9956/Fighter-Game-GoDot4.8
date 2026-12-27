@@ -64,6 +64,10 @@ func _run() -> void:
 	_say("after training confirm: " + str(get_tree().current_scene.name))
 	await _shot("train_select.png")
 	await _tap(KEY_F)
+	await _wait(0.5)
+	_say("training stage select phase: " + str(get_tree().current_scene.get("phase")))
+	await _shot("train_stage_select.png")
+	await _tap(KEY_F)
 	var t_guard := 0
 	while t_guard < 140:
 		var tcs = get_tree().current_scene

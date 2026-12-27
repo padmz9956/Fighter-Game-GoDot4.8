@@ -66,19 +66,19 @@ const CHARACTERS := [
 		"win_quote": "The mountain does not move."
 	},
 	{
-		"id": "reina", "name": "REINA", "title": "THE CRIMSON GALE", "archetype": "SPEED",
-		"country": "JAPAN", "portrait": "res://assets/portraits/reina.jpg",
-		"color": Color("ff3d9a"), "color2": Color("45e8f0"), "effect": Color("ff3d9a"), "effect2": Color("5ff4ff"),
-		"aura_color": Color("ff4da6"), "aura_color2": Color("ffd0ea"),
+		"id": "reina", "name": "REINA", "title": "THE CRIMSON VALKYRIE", "archetype": "SPEED",
+		"country": "VALHALLA", "portrait": "res://assets/portraits/reina.jpg",
+		"color": Color("ff3b5c"), "color2": Color("8fe8ff"), "effect": Color("ff3b5c"), "effect2": Color("a6edff"),
+		"aura_color": Color("ff425a"), "aura_color2": Color("c8f4ff"),
 		"health": 92.0, "walk_f": 292.0, "walk_b": 238.0, "jump_v": 865.0, "jump_x": 320.0,
 		"power": 0.89, "bulk": 0.86, "height_scale": 0.95, "atk_speed": 1.12, "reach": 1.03,
 		"push_w": 31.0, "hurt_w": 56.0, "hurt_h": 305.0, "hurt_crouch_h": 248.0,
 		"stats": [2, 5, 3, 2],
-		"special": {"name": "CRESCENT GALE", "motion": "↓ ↘ → + ATTACK", "desc": "A razor-fast spinning wind blade."},
-		"dp": {"name": "MOONLIT SPIRAL", "motion": "→ ↓ ↘ + ATTACK", "desc": "A flashing spiral kick that lifts her skyward."},
-		"super": {"name": "TEMPEST BALLET", "motion": "SUPER (full meter)", "desc": "A seven-hit hurricane of crimson wind."},
-		"bio": "A nimble courier and martial arts prodigy who leaps across rooftops to deliver secrets after dark.",
-		"win_quote": "Too slow, sweetheart."
+		"special": {"name": "RUNIC GALE", "motion": "↓ ↘ → + ATTACK", "desc": "A razor-fast wind blade cut with frost runes."},
+		"dp": {"name": "VALKYRIE RISE", "motion": "→ ↓ ↘ + ATTACK", "desc": "A wing-bright spiral kick that lifts her skyward."},
+		"super": {"name": "RAGNAROK TEMPEST", "motion": "SUPER (full meter)", "desc": "A seven-hit hurricane of crimson wind and frost."},
+		"bio": "A proven shield-maiden from a Valhalla beyond the rifts, seeking the one battle worthy of her saga.",
+		"win_quote": "Your saga ends here."
 	},
 	{
 		"id": "volt", "name": "VOLT", "title": "THE LIVE WIRE", "archetype": "RUSHDOWN",
