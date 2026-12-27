@@ -411,6 +411,9 @@ func _run() -> void:
 	await _wait(0.7)
 	await _shot("play_train_select.png")
 	await _tap(KEY_F)
+	await _wait(0.45)
+	await _shot("play_train_stage_select.png")
+	await _tap(KEY_F)
 	var tb = await _await_scene(sel, "Battle", 12.0)
 	check(tb != null, "training battle loads")
 	if tb == null:

@@ -211,11 +211,11 @@ func training_dummy_for(player_char: String) -> String:
 	return "volt"
 
 
-func start_training(player_char: String) -> void:
+func start_training(player_char: String, stage: int = 0) -> void:
 	mode = "training"
 	p1_char = player_char
 	p2_char = training_dummy_for(player_char)
-	stage_index = 0
+	stage_index = posmod(stage, GameData.STAGES.size())
 	arcade_index = 0
 	arcade_ladder = []
 

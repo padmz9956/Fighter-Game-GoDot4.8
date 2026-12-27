@@ -257,10 +257,16 @@ func _run() -> void:
 			if tsel != null:
 				await _frames(4)
 				await _tap(KEY_F)
+				await _frames(6)
+				check(str(tsel.phase) == "stage", "training opens the arena select after the fighter pick")
+				var t_stage_next: int = (int(tsel.stage_cursor) + 1) % GameData.STAGES.size()
+				await _tap(KEY_D)
+				check(int(tsel.stage_cursor) == t_stage_next, "D on the training arena select moves to the next arena")
+				await _tap(KEY_F)
 				var tb = await _await_scene(tsel, "Battle")
 				check(tb != null and str(tb.mode) == "training" and not tb.p2_is_cpu and tb.ai == null, "training battle loads with a passive dummy and no AI")
 				if tb != null:
-					check(str(tb.p1.data.get("id", "")) == "kaito" and str(tb.p2.data.get("id", "")) == str(GameState.training_dummy_for("kaito")) and int(GameState.stage_index) == 0, "training uses the locked fighter, the dummy and the Harbor stage")
+					check(str(tb.p1.data.get("id", "")) == "kaito" and str(tb.p2.data.get("id", "")) == str(GameState.training_dummy_for("kaito")) and int(GameState.stage_index) == t_stage_next and int(tb.stage.stage_index) == t_stage_next, "training uses the locked fighter, the dummy and the chosen arena")
 					var ok_tf: bool = await _wait_until(func() -> bool: return is_instance_valid(tb) and tb.phase == "fight", 10.0)
 					check(ok_tf, "training reaches the fight phase")
 					if ok_tf:

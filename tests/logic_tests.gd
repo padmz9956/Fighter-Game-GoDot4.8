@@ -65,7 +65,7 @@ func _battle(mode: String, p1c: String, p2c: String, stage: int) -> Node:
 	if mode == "arcade":
 		GameState.start_arcade(p1c)
 	elif mode == "training":
-		GameState.start_training(p1c)
+		GameState.start_training(p1c, stage)
 	elif mode == "survival":
 		GameState.start_survival(p1c)
 	elif mode == "time_attack":
@@ -759,6 +759,9 @@ func _test_training_mode() -> void:
 	check(GameState.training_dummy_for("kaito") == "titan" and GameState.training_dummy_for("volt") == "kaito" and GameState.training_dummy_for("titan") == "reina", "training dummy is the next fighter in the roster")
 	var b = _battle("training", "kaito", "volt", 0)
 	check(str(GameState.mode) == "training" and str(GameState.p1_char) == "kaito" and str(GameState.p2_char) == "titan" and int(GameState.stage_index) == 0, "start_training sets player, dummy and stage")
+	var b_stage = _battle("training", "reina", "volt", 2)
+	check(str(GameState.p2_char) == "volt" and int(GameState.stage_index) == 2 and int(b_stage.stage.stage_index) == 2, "start_training accepts the chosen arena (Colosseum)")
+	b_stage.queue_free()
 	check(b.mode == "training" and not b.p2_is_cpu and b.ai == null and str(b.bout_label) == "TRAINING  ·  DUMMY: STAND", "training battle has no CPU or AI")
 	_step_battle(b, 1.05)
 	check(b.phase == "fight", "training reaches the fight phase")
