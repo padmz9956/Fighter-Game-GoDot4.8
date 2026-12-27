@@ -169,7 +169,7 @@ func _run() -> void:
 		await _finish()
 		return
 	b3.ai = null
-	check(GameState.arcade_index == 2 and str(b3.p2.data.get("id", "")) == "volt" and int(GameState.stage_index) == 0, "bout 3 is Kaito vs CPU Volt at Harbor Clash")
+	check(GameState.arcade_index == 2 and str(b3.p2.data.get("id", "")) == "volt" and int(GameState.stage_index) == 2 and str(b3.stage_info.get("id", "")) == "colosseum", "bout 3 is Kaito vs CPU Volt at the Astral Colosseum (stage %d, '%s')" % [int(GameState.stage_index), str(b3.stage_info.get("name", ""))])
 	if not await _win_bout(b3, 0):
 		await _finish()
 		return
@@ -508,7 +508,7 @@ func _run_extra_modes(prev_menu) -> void:
 		return
 	await _frames(2)
 	tb3.ai = null
-	check(str(tb3.p2.char_id) == "volt" and int(tb3.stage.stage_index) == 0, "time attack bout 3 is Volt on Neon Harbor")
+	check(str(tb3.p2.char_id) == "volt" and int(tb3.stage.stage_index) == 2 and tb3.stage.ambient == "colosseum" and str(tb3.stage_info.get("id", "")) == "colosseum", "time attack bout 3 is Volt at the Astral Colosseum (stage %d, '%s')" % [int(tb3.stage.stage_index), str(tb3.stage_info.get("name", ""))])
 	check(await _wait_fight(tb3), "time attack bout 3 reaches the fight phase")
 	_force_round_ko(tb3, 0)
 	var done_ok: bool = await _wait_until(func() -> bool:
