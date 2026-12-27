@@ -186,7 +186,8 @@ fighter id to its frames resource (`kaito`, `titan`); a missing sheet falls back
 Each stage has its own painted background and animated effects (`scripts/stage.gd`): moonlit water, falling
 petals, or twin god auras with glints circling the rune seal and rising stardust. Each stage also has its own
 music track in `GameData.STAGES`: `harbor.ogg` for Neon Harbor, `temple.ogg` for Crimson Temple and
-`colosseum.ogg` for the Astral Colosseum.
+`colosseum.ogg` for the Astral Colosseum. `colosseum.ogg` is a seamless 45 s loop of the main theme: a one-bar
+crossfade blends the ending back into the theme, so there is no fade-out at the loop point.
 In Arcade and Time Attack, the three-bout run goes Neon Harbor, Crimson Temple, then the Astral Colosseum
 for the final bout (`ARCADE_STAGES` in `autoload/game_state.gd`). Survival cycles through all three arenas.
 
