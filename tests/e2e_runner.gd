@@ -6,6 +6,9 @@ extends Node
 
 var checks: int = 0
 var fails: int = 0
+var real_records_path: String = ""
+var real_records_existed: bool = false
+var real_records_text: String = ""
 
 
 func _ready() -> void:
@@ -118,6 +121,13 @@ func _tap_enter() -> void:
 
 func _run() -> void:
 	await _frames(3)
+	# Keep test records away from the real user file, like the logic tests do.
+	real_records_path = GameState.records_path
+	real_records_existed = FileAccess.file_exists(real_records_path)
+	if real_records_existed:
+		real_records_text = FileAccess.get_file_as_string(real_records_path)
+	GameState.records_path = "user://test_records.cfg"
+	GameState.reset_records(true)
 	var boot := get_tree().current_scene
 
 	# ------------------------------------------------ Arcade bout 1 (Kaito vs Reina)
@@ -516,6 +526,15 @@ func _run_extra_modes(prev_menu) -> void:
 
 
 func _finish() -> void:
+	# Remove the test records file and put the real user records back exactly as they were.
+	GameState.reset_records(true)
+	check(not FileAccess.file_exists("user://test_records.cfg"), "the end-to-end run removes its test records file")
+	GameState.records_path = real_records_path
+	GameState.load_records()
+	var real_records_same: bool = FileAccess.file_exists(real_records_path) == real_records_existed
+	if real_records_same and real_records_existed:
+		real_records_same = FileAccess.get_file_as_string(real_records_path) == real_records_text
+	check(real_records_same, "the end-to-end run leaves the real user records file untouched")
 	Engine.time_scale = 1.0
 	print("[E2E] RESULT passed=%d failed=%d" % [checks, fails])
 	await _frames(3)

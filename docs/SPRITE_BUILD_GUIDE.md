@@ -557,7 +557,7 @@ godot --headless --audio-driver Dummy --path . res://tests/logic_tests.tscn
 
 # End-to-end scene flow
 godot --headless --audio-driver Dummy --path . res://tests/e2e_boot.tscn
-# expected line:  [E2E] RESULT passed=93 failed=0
+# expected line:  [E2E] RESULT passed=95 failed=0
 ```
 
 ### 7.2 Windowed GUI tests (need a display or Xvfb with GL compatibility)
