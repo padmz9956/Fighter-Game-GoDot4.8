@@ -100,6 +100,12 @@ func _key_event(kc: int, physical: int, pressed: bool) -> InputEventKey:
 
 
 func _run() -> void:
+	# Keep test settings away from the real user file and start from the defaults.
+	var real_settings_path: String = GameState.settings_path
+	GameState.settings_path = "user://test_settings.cfg"
+	GameState.reset_settings(true)
+	AudioDirector.apply_volume_settings()
+	GameState.apply_fullscreen()
 	_test_fighter_basics()
 	_test_fighter_motion()
 	_test_fighter_hits()
@@ -123,9 +129,16 @@ func _run() -> void:
 	_test_ai_wall_safety()
 	_test_ai_corner_detection()
 	_test_menu_physical_keys()
+	await _test_settings()
 	_test_intro_cutscene()
 	_test_full_meter_aura()
 	_test_ai_aura_super_policy()
+	# Remove the test settings file and restore the real user settings.
+	GameState.reset_settings(true)
+	GameState.settings_path = real_settings_path
+	GameState.load_settings()
+	AudioDirector.apply_volume_settings()
+	GameState.apply_fullscreen()
 	print("LOGIC TESTS: passed=%d failed=%d" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
 
@@ -2360,10 +2373,10 @@ func _test_menu_physical_keys() -> void:
 	menu._unhandled_input(az_w)
 	check(menu.index == 0, "menu: the key labelled W on AZERTY does not move the cursor (index=%d)" % menu.index)
 	menu._unhandled_input(az_z)
-	check(menu.index == 6, "menu: the key at the physical W position moves up and wraps to QUIT (index=%d)" % menu.index)
+	check(menu.index == MainMenuScript.OPTIONS.size() - 1, "menu: the key at the physical W position moves up and wraps to QUIT (index=%d)" % menu.index)
 	menu._unhandled_input(_key_event(KEY_S, KEY_S, true))
 	check(menu.index == 0, "menu: S still moves down and wraps to ARCADE (index=%d)" % menu.index)
-	check(MainMenuScript.OPTIONS.size() == 7 and str(MainMenuScript.OPTIONS[3]["id"]) == "survival" and str(MainMenuScript.OPTIONS[4]["id"]) == "time_attack", "menu: lists Survival and Time Attack before HOW TO PLAY and QUIT")
+	check(MainMenuScript.OPTIONS.size() == 8 and str(MainMenuScript.OPTIONS[3]["id"]) == "survival" and str(MainMenuScript.OPTIONS[4]["id"]) == "time_attack" and str(MainMenuScript.OPTIONS[6]["id"]) == "settings" and str(MainMenuScript.OPTIONS[7]["id"]) == "quit", "menu: lists Survival and Time Attack before HOW TO PLAY, SETTINGS and QUIT")
 	# Move to HOW TO PLAY (ARCADE, VERSUS, TRAINING, SURVIVAL, TIME ATTACK, HOW TO PLAY).
 	menu.index = 0
 	for i in 5:
@@ -2376,6 +2389,13 @@ func _test_menu_physical_keys() -> void:
 	menu.help_delay = 0.0
 	menu._unhandled_input(_key_event(KEY_ESCAPE, KEY_ESCAPE, true))
 	check(not menu.showing_help and not menu.leaving, "menu: ESC closes the controls help")
+	# SETTINGS opens the options panel without starting a mode; ESC closes it.
+	menu.index = 6
+	menu._unhandled_input(_key_event(KEY_F, KEY_F, true))
+	check(menu.showing_settings and menu.settings_index == 0 and not menu.leaving, "menu: F opens SETTINGS without leaving the menu")
+	menu.settings_delay = 0.0
+	menu._unhandled_input(_key_event(KEY_ESCAPE, KEY_ESCAPE, true))
+	check(not menu.showing_settings and not menu.leaving, "menu: ESC closes SETTINGS")
 	# Arcade difficulty select: ARCADE opens it on the current difficulty, BACK closes it.
 	GameState.set_arcade_difficulty("normal")
 	menu.index = 0
@@ -2504,6 +2524,229 @@ func _make_intro() -> Node:
 	n.set_process(false)
 	n.navigate_on_finish = false
 	return n
+
+
+func _test_settings() -> void:
+	print("-- settings: saved options, audio buses, fullscreen, screen shake, intro skip")
+	# The test settings file is isolated from the real user file at the top of _run.
+	GameState.reset_settings(true)
+	AudioDirector.apply_volume_settings()
+	check(not FileAccess.file_exists("user://test_settings.cfg"), "settings: reset removes the test settings file")
+	check(is_equal_approx(GameState.music_volume, 1.0) and is_equal_approx(GameState.sfx_volume, 1.0), "settings: music and sound volumes default to 100%%")
+	check(not GameState.fullscreen and GameState.screen_shake and GameState.skip_intro_on_later and not GameState.intro_seen, "settings: fullscreen off, screen shake on, skip intro on, intro not seen by default")
+	check(GameState.settings_path == "user://test_settings.cfg", "settings: settings live in the user folder (path %s)" % GameState.settings_path)
+	# Audio buses: Music and SFX scale separately; 100% keeps 0 dB, 0% mutes.
+	var mi := AudioServer.get_bus_index("Music")
+	var si := AudioServer.get_bus_index("SFX")
+	check(mi >= 0 and si >= 0 and mi != si and AudioServer.get_bus_send(mi) == "Master" and AudioServer.get_bus_send(si) == "Master", "settings: Music and SFX buses exist and feed Master")
+	check(AudioDirector._music.bus == "Music" and AudioDirector._music_out.bus == "Music" and AudioDirector._sfx_pool[0].bus == "SFX", "settings: music players use the Music bus and sound players use the SFX bus")
+	check(is_zero_approx(AudioServer.get_bus_volume_db(mi)) and not AudioServer.is_bus_mute(mi), "settings: 100%% music volume is 0 dB and unmuted")
+	GameState.set_music_volume(0.5)
+	check(absf(AudioServer.get_bus_volume_db(mi) - linear_to_db(0.5)) < 0.01 and absf(GameState.music_volume - 0.5) < 0.001, "settings: 50%% music volume sets the Music bus to %.2f dB" % linear_to_db(0.5))
+	check(is_zero_approx(AudioServer.get_bus_volume_db(si)), "settings: changing music volume leaves the sound bus alone")
+	GameState.set_sfx_volume(0.25)
+	check(absf(AudioServer.get_bus_volume_db(si) - linear_to_db(0.25)) < 0.01 and absf(GameState.sfx_volume - 0.25) < 0.001, "settings: 25%% sound volume sets the SFX bus to %.2f dB" % linear_to_db(0.25))
+	GameState.set_sfx_volume(0.0)
+	check(AudioServer.is_bus_mute(si) and not AudioServer.is_bus_mute(mi), "settings: 0%% sound volume mutes only the SFX bus")
+	GameState.set_sfx_volume(1.0)
+	check(not AudioServer.is_bus_mute(si) and is_zero_approx(AudioServer.get_bus_volume_db(si)), "settings: 100%% sound volume unmutes the SFX bus at 0 dB")
+	GameState.set_music_volume(1.6)
+	check(is_equal_approx(GameState.music_volume, 1.0), "settings: volume above 100%% is clamped")
+	# Everything saves at once to the settings file and loads back.
+	check(FileAccess.file_exists("user://test_settings.cfg"), "settings: changing a value writes the settings file")
+	GameState.set_music_volume(0.4)
+	GameState.set_sfx_volume(0.7)
+	GameState.set_fullscreen(true)
+	GameState.set_screen_shake(false)
+	GameState.set_skip_intro_on_later(false)
+	var cfg := ConfigFile.new()
+	check(cfg.load("user://test_settings.cfg") == OK, "settings: the settings file is a readable config file")
+	check(absf(float(cfg.get_value("settings", "music_volume", -1.0)) - 0.4) < 0.001 and absf(float(cfg.get_value("settings", "sfx_volume", -1.0)) - 0.7) < 0.001, "settings: music 40%% and sound 70%% are written to the file")
+	check(bool(cfg.get_value("settings", "fullscreen", false)) and not bool(cfg.get_value("settings", "screen_shake", true)) and not bool(cfg.get_value("settings", "skip_intro_on_later", true)), "settings: fullscreen, screen shake and intro skip are written to the file")
+	GameState.reset_settings(false)
+	GameState.load_settings()
+	check(absf(GameState.music_volume - 0.4) < 0.001 and absf(GameState.sfx_volume - 0.7) < 0.001, "settings: load restores both volumes")
+	check(GameState.fullscreen and not GameState.screen_shake and not GameState.skip_intro_on_later and not GameState.intro_seen, "settings: load restores the switches")
+	AudioDirector.apply_volume_settings()
+	check(absf(AudioServer.get_bus_volume_db(mi) - linear_to_db(0.4)) < 0.01 and absf(AudioServer.get_bus_volume_db(si) - linear_to_db(0.7)) < 0.01, "settings: applying loaded volumes updates both buses")
+	# Screen shake: the switch stops new shake and re-centres the arena at once.
+	GameState.reset_settings(false)
+	AudioDirector.apply_volume_settings()
+	var b = _battle("versus", "kaito", "volt", 0)
+	_disable_cpu(b)
+	GameState.set_screen_shake(false)
+	b.add_shake(12.0)
+	check(is_zero_approx(float(b.shake)), "settings: screen shake off ignores new shake")
+	b.shake = 8.0
+	b.world.position = Vector2(6.0, -4.0)
+	b._update_shake(1.0 / 60.0)
+	check(is_zero_approx(float(b.shake)) and b.world.position == Vector2.ZERO, "settings: screen shake off clears any shake and re-centres the arena")
+	GameState.set_screen_shake(true)
+	b.add_shake(12.0)
+	b._update_shake(1.0 / 60.0)
+	check(float(b.shake) > 0.0 and b.world.position.length() > 0.0, "settings: screen shake on shakes the arena again (pos %s)" % str(b.world.position))
+	_free_battle(b)
+	# Intro skip: the story still plays the first time; later launches can skip it.
+	GameState.reset_settings(false)
+	GameState.skip_intro_on_later = true
+	GameState.intro_seen = false
+	check(not GameState.should_skip_intro(), "settings: the story intro still plays before it has been seen")
+	var first := _make_intro()
+	check(first.mode == "open" and not first.finished and first.page == 0, "settings: first launch plays the story intro")
+	first.queue_free()
+	GameState.skip_intro_on_later = false
+	GameState.intro_seen = true
+	check(not GameState.should_skip_intro(), "settings: with the skip option off the intro plays on every launch")
+	GameState.skip_intro_on_later = true
+	check(GameState.should_skip_intro(), "settings: with the skip option on a seen intro is skipped on later launches")
+	AudioDirector.play_music("menu", true, 0.0)
+	var test_scene: Node = get_tree().current_scene
+	var skipped: Node = load("res://scenes/intro_cutscene.tscn").instantiate()
+	add_child(skipped)
+	skipped.navigate_on_finish = false
+	check(skipped.finished and skipped.mode == "skipped", "settings: later launch skips the cutscene at once (mode=%s)" % str(skipped.mode))
+	check(AudioDirector.current_music == "menu", "settings: a skipped intro does not start the intro theme")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(get_tree().current_scene == test_scene, "settings: a skipped intro preview does not change the current scene")
+	skipped.queue_free()
+	# Finishing the intro for real marks it as seen and saves the file.
+	GameState.intro_seen = false
+	GameState.save_settings()
+	GameState.mark_intro_seen()
+	check(GameState.intro_seen, "settings: finishing the intro marks it as seen")
+	GameState.reset_settings(false)
+	GameState.load_settings()
+	check(GameState.intro_seen, "settings: intro seen is saved to the settings file")
+	# A preview that does not navigate does not mark the intro seen.
+	GameState.intro_seen = false
+	GameState.save_settings()
+	var solo := _make_intro()
+	solo._unhandled_input(_key_event(KEY_ESCAPE, KEY_ESCAPE, true))
+	check(solo.finished and not GameState.intro_seen, "settings: a preview cutscene that does not go to the menu leaves intro seen off")
+	solo.queue_free()
+	# Settings panel in the main menu.
+	GameState.reset_settings(true)
+	AudioDirector.apply_volume_settings()
+	var menu: Node = load("res://scenes/main_menu.tscn").instantiate()
+	add_child(menu)
+	menu.index = MainMenuScript.OPTIONS.size() - 2
+	check(str(MainMenuScript.OPTIONS[menu.index]["id"]) == "settings", "settings ui: SETTINGS is the option before QUIT")
+	menu._unhandled_input(_key_event(KEY_F, KEY_F, true))
+	check(menu.showing_settings and menu.settings_index == 0 and not menu.leaving and menu.submenu == "", "settings ui: confirming SETTINGS opens the panel on MUSIC VOLUME")
+	check(menu.SETTING_ROWS.size() == 6 and str(menu.SETTING_ROWS[0]["id"]) == "music_volume" and str(menu.SETTING_ROWS[1]["id"]) == "sfx_volume" and str(menu.SETTING_ROWS[2]["id"]) == "fullscreen" and str(menu.SETTING_ROWS[3]["id"]) == "screen_shake" and str(menu.SETTING_ROWS[4]["id"]) == "skip_intro_on_later" and str(menu.SETTING_ROWS[5]["id"]) == "back", "settings ui: lists music, sound, fullscreen, screen shake, intro skip and back")
+	check(menu._setting_value("music_volume") == "100%" and menu._setting_value("sfx_volume") == "100%", "settings ui: both volume rows show 100%%")
+	menu.settings_delay = 0.0
+	menu._unhandled_input(_key_event(KEY_A, KEY_A, true))
+	check(absf(GameState.music_volume - 0.9) < 0.001 and menu._setting_value("music_volume") == "90%", "settings ui: A steps music volume down to 90%% (got %.2f)" % GameState.music_volume)
+	menu._unhandled_input(_key_event(KEY_A, KEY_A, true))
+	check(absf(GameState.music_volume - 0.8) < 0.001 and menu._setting_value("music_volume") == "80%", "settings ui: A steps music volume down to 80%% (got %.2f)" % GameState.music_volume)
+	menu._unhandled_input(_key_event(KEY_D, KEY_D, true))
+	check(absf(GameState.music_volume - 0.9) < 0.001 and menu._setting_value("music_volume") == "90%", "settings ui: D steps music volume back up to 90%% (got %.2f)" % GameState.music_volume)
+	check(absf(AudioServer.get_bus_volume_db(mi) - linear_to_db(0.9)) < 0.01, "settings ui: changing the slider updates the Music bus at once")
+	menu._unhandled_input(_key_event(KEY_S, KEY_S, true))
+	check(menu.settings_index == 1, "settings ui: S moves to SOUND VOLUME")
+	menu._unhandled_input(_key_event(KEY_LEFT, KEY_LEFT, true))
+	check(absf(GameState.sfx_volume - 0.9) < 0.001 and menu._setting_value("sfx_volume") == "90%", "settings ui: LEFT arrow steps sound volume to 90%%")
+	menu._unhandled_input(_key_event(KEY_S, KEY_S, true))
+	check(menu.settings_index == 2 and menu._setting_value("fullscreen") == "OFF", "settings ui: fullscreen starts OFF in the panel")
+	menu._unhandled_input(_key_event(KEY_F, KEY_F, true))
+	check(GameState.fullscreen and menu._setting_value("fullscreen") == "ON", "settings ui: confirming FULLSCREEN turns it ON")
+	menu._unhandled_input(_key_event(KEY_F, KEY_F, true))
+	check(not GameState.fullscreen and menu._setting_value("fullscreen") == "OFF", "settings ui: confirming again turns FULLSCREEN back OFF")
+	menu._unhandled_input(_key_event(KEY_S, KEY_S, true))
+	check(menu.settings_index == 3 and menu._setting_value("screen_shake") == "ON", "settings ui: SCREEN SHAKE starts ON")
+	menu._unhandled_input(_key_event(KEY_A, KEY_A, true))
+	check(not GameState.screen_shake and menu._setting_value("screen_shake") == "OFF", "settings ui: A turns SCREEN SHAKE OFF")
+	menu._unhandled_input(_key_event(KEY_D, KEY_D, true))
+	check(GameState.screen_shake and menu._setting_value("screen_shake") == "ON", "settings ui: D turns SCREEN SHAKE ON")
+	menu._unhandled_input(_key_event(KEY_S, KEY_S, true))
+	check(menu.settings_index == 4 and menu._setting_value("skip_intro_on_later") == "ON", "settings ui: SKIP INTRO ON LATER LAUNCHES starts ON")
+	menu._unhandled_input(_key_event(KEY_F, KEY_F, true))
+	check(not GameState.skip_intro_on_later and menu._setting_value("skip_intro_on_later") == "OFF", "settings ui: confirming turns SKIP INTRO OFF")
+	menu._unhandled_input(_key_event(KEY_F, KEY_F, true))
+	check(GameState.skip_intro_on_later, "settings ui: confirming again turns SKIP INTRO ON")
+	var saved := ConfigFile.new()
+	saved.load("user://test_settings.cfg")
+	check(absf(float(saved.get_value("settings", "music_volume", -1.0)) - 0.9) < 0.001 and absf(float(saved.get_value("settings", "sfx_volume", -1.0)) - 0.9) < 0.001 and bool(saved.get_value("settings", "screen_shake", false)) and bool(saved.get_value("settings", "skip_intro_on_later", false)), "settings ui: panel changes are saved at once to the user settings file")
+	# Mouse: hover selects, a click on the bar sets the volume, a click on a switch toggles it.
+	var bar: Rect2 = menu._setting_bar_rect(menu._setting_rect(0))
+	var hover := InputEventMouseMotion.new()
+	hover.position = bar.position + Vector2(bar.size.x * 0.3, bar.size.y * 0.5)
+	menu._unhandled_input(hover)
+	check(menu.settings_index == 0, "settings ui: hovering the music row selects it")
+	var mb := _mouse_button(MOUSE_BUTTON_LEFT, true)
+	mb.position = bar.position + Vector2(bar.size.x * 0.3, bar.size.y * 0.5)
+	menu._unhandled_input(mb)
+	check(absf(GameState.music_volume - 0.3) < 0.001 and menu._setting_value("music_volume") == "30%", "settings ui: clicking the music bar at 30%% sets music volume to 30%% (got %.2f)" % GameState.music_volume)
+	mb = _mouse_button(MOUSE_BUTTON_LEFT, true)
+	mb.position = menu._setting_rect(4).get_center()
+	menu._unhandled_input(mb)
+	check(menu.settings_index == 4 and not GameState.skip_intro_on_later, "settings ui: clicking the skip intro row selects and toggles it")
+	mb = _mouse_button(MOUSE_BUTTON_LEFT, true)
+	mb.position = menu._setting_rect(4).get_center()
+	menu._unhandled_input(mb)
+	check(GameState.skip_intro_on_later, "settings ui: a second click toggles skip intro back on")
+	# A click on the label side of a 100% volume row does not wrap it to 0%.
+	GameState.set_music_volume(1.0)
+	mb = _mouse_button(MOUSE_BUTTON_LEFT, true)
+	mb.position = menu._setting_rect(0).position + Vector2(120.0, 21.0)
+	menu._unhandled_input(mb)
+	check(absf(GameState.music_volume - 1.0) < 0.001 and not AudioServer.is_bus_mute(mi), "settings ui: clicking the music label at 100%% keeps music at 100%%")
+	# ENTER on a volume row steps up 10% and stops at 100% (no sudden mute).
+	menu.settings_index = 0
+	GameState.set_music_volume(0.9)
+	menu._unhandled_input(_key_event(KEY_ENTER, KEY_ENTER, true))
+	check(absf(GameState.music_volume - 1.0) < 0.001 and not AudioServer.is_bus_mute(mi), "settings ui: ENTER on a 90%% volume row raises music to 100%%")
+	menu._unhandled_input(_key_event(KEY_ENTER, KEY_ENTER, true))
+	check(absf(GameState.music_volume - 1.0) < 0.001 and not AudioServer.is_bus_mute(mi), "settings ui: ENTER at 100%% keeps music at 100%% instead of muting")
+	# Gamepad: D-pad and the left stick change the value, D-pad moves, B closes.
+	GameState.set_music_volume(0.0)
+	menu._unhandled_input(_joy_button(JOY_BUTTON_DPAD_RIGHT, true))
+	check(absf(GameState.music_volume - 0.1) < 0.001, "settings ui: gamepad D-pad right raises music volume to 10%%")
+	menu.stick_x_dir = 0
+	menu.p1_pad = 0
+	var stick_x := InputEventJoypadMotion.new()
+	stick_x.device = 0
+	stick_x.axis = JOY_AXIS_LEFT_X
+	stick_x.axis_value = 1.0
+	Input.parse_input_event(stick_x)
+	Input.flush_buffered_events()
+	menu._poll_stick()
+	check(absf(GameState.music_volume - 0.2) < 0.001, "settings ui: gamepad stick right raises music volume to 20%% (got %.2f)" % GameState.music_volume)
+	stick_x.axis_value = 0.0
+	Input.parse_input_event(stick_x)
+	Input.flush_buffered_events()
+	menu._poll_stick()
+	menu.p1_pad = -1
+	menu.stick_x_dir = 0
+	menu.stick_dir = 0
+	for i in 5:
+		menu._unhandled_input(_joy_button(JOY_BUTTON_DPAD_DOWN, true))
+	check(menu.settings_index == 5, "settings ui: gamepad D-pad down reaches BACK (index=%d)" % menu.settings_index)
+	menu._unhandled_input(_joy_button(JOY_BUTTON_B, true))
+	check(not menu.showing_settings and not menu.leaving, "settings ui: gamepad B closes the settings panel")
+	# Reopen and close with the BACK row, ESC and right-click; the cursor stays on SETTINGS.
+	var idx_before: int = menu.index
+	menu._unhandled_input(_key_event(KEY_F, KEY_F, true))
+	menu.settings_delay = 0.0
+	for i in 5:
+		menu._unhandled_input(_key_event(KEY_S, KEY_S, true))
+	check(menu.settings_index == 5, "settings ui: five S presses reach BACK (index=%d)" % menu.settings_index)
+	menu._unhandled_input(_key_event(KEY_F, KEY_F, true))
+	check(not menu.showing_settings and menu.index == idx_before and not menu.leaving, "settings ui: confirming BACK closes the panel and keeps the cursor on SETTINGS")
+	menu._unhandled_input(_key_event(KEY_F, KEY_F, true))
+	menu.settings_delay = 0.0
+	menu._unhandled_input(_key_event(KEY_ESCAPE, KEY_ESCAPE, true))
+	check(not menu.showing_settings and not menu.leaving, "settings ui: ESC closes the settings panel")
+	menu._unhandled_input(_key_event(KEY_F, KEY_F, true))
+	menu.settings_delay = 0.0
+	menu._unhandled_input(_mouse_button(MOUSE_BUTTON_RIGHT, true))
+	check(not menu.showing_settings and not menu.leaving, "settings ui: right-click closes the settings panel")
+	menu.queue_free()
+	# Leave the isolated test settings at the defaults for the tests that follow.
+	GameState.reset_settings(true)
+	AudioDirector.apply_volume_settings()
 
 
 func _test_intro_cutscene() -> void:

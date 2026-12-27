@@ -7,6 +7,8 @@ const SFX_POOL_SIZE := 12
 const MUSIC_BASE_DB := -4.5
 const SFX_BASE_DB := -2.0
 const LIMITER_CEILING_DB := -0.8
+const MUSIC_BUS := "Music"
+const SFX_BUS := "SFX"
 
 var _music: AudioStreamPlayer
 var _music_out: AudioStreamPlayer
@@ -21,18 +23,25 @@ var _music_out_tween: Tween
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Music and sound each sit on their own bus, so the Settings volume sliders
+	# scale them independently (100% = 0 dB, the original mix level).
+	_ensure_bus(MUSIC_BUS)
+	_ensure_bus(SFX_BUS)
 	_music = AudioStreamPlayer.new()
 	_music.name = "Music"
+	_music.bus = MUSIC_BUS
 	_music.volume_db = MUSIC_BASE_DB
 	add_child(_music)
 	# Holds the previous track while it fades out under the new one.
 	_music_out = AudioStreamPlayer.new()
 	_music_out.name = "MusicOutgoing"
+	_music_out.bus = MUSIC_BUS
 	_music_out.volume_db = -80.0
 	add_child(_music_out)
 	for i in SFX_POOL_SIZE:
 		var p := AudioStreamPlayer.new()
 		p.name = "SFX%d" % i
+		p.bus = SFX_BUS
 		p.volume_db = SFX_BASE_DB
 		add_child(p)
 		_sfx_pool.append(p)
@@ -42,6 +51,32 @@ func _ready() -> void:
 	limiter.pre_gain_db = 0.0
 	limiter.release = 0.12
 	AudioServer.add_bus_effect(0, limiter)
+	apply_volume_settings()
+
+
+func _ensure_bus(bus_name: String) -> int:
+	var idx := AudioServer.get_bus_index(bus_name)
+	if idx >= 0:
+		return idx
+	idx = AudioServer.bus_count
+	AudioServer.add_bus(idx)
+	AudioServer.set_bus_name(idx, bus_name)
+	AudioServer.set_bus_send(idx, "Master")
+	return idx
+
+
+func apply_volume_settings() -> void:
+	_set_bus_level(MUSIC_BUS, float(GameState.music_volume))
+	_set_bus_level(SFX_BUS, float(GameState.sfx_volume))
+
+
+func _set_bus_level(bus_name: String, volume: float) -> void:
+	var idx := AudioServer.get_bus_index(bus_name)
+	if idx < 0:
+		return
+	var v := clampf(volume, 0.0, 1.0)
+	AudioServer.set_bus_mute(idx, v <= 0.001)
+	AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(v, 0.001)))
 
 
 func play_music(track: String, loop: bool = true, fade: float = 0.35) -> float:

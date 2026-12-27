@@ -36,7 +36,9 @@ into view and each page slides up from below. Skip the current page with `ENTER`
 click or gamepad `A`; on the last page this continues to the main menu. Skip the whole cutscene with
 `ESC`, a right mouse click, gamepad `B` or gamepad `Start`. The cutscene plays its own theme (`intro.ogg`);
 the main menu and the stages use different music. The page images, titles and text live in `PAGES` at the top
-of `scripts/intro_cutscene.gd`, and `MUSIC_TRACK` in the same script selects the cutscene song.
+of `scripts/intro_cutscene.gd`, and `MUSIC_TRACK` in the same script selects the cutscene song. Once the story
+has played through (or been skipped) once, later launches go straight to the main menu while **SKIP INTRO ON
+LATER LAUNCHES** is on in **SETTINGS**; turn it off there to see the story on every launch.
 
 | Mode | Description |
 | --- | --- |
@@ -46,6 +48,7 @@ of `scripts/intro_cutscene.gd`, and `MUSIC_TRACK` in the same script selects the
 | **TIME ATTACK** | Solo time mode. Pick a fighter and beat three CPU rivals (one round each, same rivals and stages as the Arcade ladder) as fast as you can. Only fight time counts, including the bout you lose. Clear all three to set a total time; lose a round and the run ends. The best total time is saved. |
 | **TRAINING** | Single player practice on the Harbor stage. Pick a fighter and fight the next fighter in the roster as a practice dummy. Choose the dummy's behavior with keys `1`-`4` or from pause -> **TRAINING OPTIONS**: **STAND** (never attacks or blocks), **BLOCK LOW** (crouch-blocks lows and mids, loses to overheads), **BLOCK HIGH** (standing-blocks mids and overheads, loses to lows) or **LIGHT CPU** (a low-skill opponent that fights back). There is no round timer and no K.O.; both fighters stop at 1 HP and the dummy heals when it is not stunned, so you can repeat specials and combos. Your super meter starts full and refills over time. Practice tools: key `5` toggles the hitbox view (hurtboxes, pushboxes, active hitboxes and projectile boxes), key `6` toggles the input history, `R` (or gamepad `Back`) resets positions, health and projectiles and keeps your best combo, and a combo damage readout shows the last and best combo. Pause and choose QUIT TO MENU to leave. |
 | **HOW TO PLAY** | In-game controls and rules reference from the main menu. |
+| **SETTINGS** | Main menu panel for **MUSIC VOLUME** and **SOUND VOLUME** (0-100%, steps of 10%), **FULLSCREEN** (ON/OFF), **SCREEN SHAKE** (ON/OFF) and **SKIP INTRO ON LATER LAUNCHES** (ON/OFF), plus **BACK**. Changes apply and save at once to `user://settings.cfg`. |
 
 In Arcade, Versus and Versus CPU, every match is **best of three rounds** (first fighter to win 2 rounds takes the match).
 Survival and Time Attack use **one round per rival** instead. If the 99-second timer runs out, the fighter with
@@ -53,7 +56,7 @@ the higher remaining health percentage wins the round. A draw (equal percentage 
 round with no point awarded. Versus CPU uses a fixed AI skill per difficulty (EASY 0.30, NORMAL 0.60,
 HARD 0.84), Survival starts at 0.42 and rises 0.045 per rival up to 0.92, and Time Attack uses a fixed 0.55.
 Best Survival score and best Time Attack time are saved to `user://records.cfg` and shown on the result
-screen and in the score strip under the timer.
+screen and in the score strip under the timer. Settings are saved to `user://settings.cfg`.
 
 ---
 
@@ -114,10 +117,17 @@ D-pad or left stick to move, `A` light punch, `B` heavy punch, `X` light kick, `
 
 ### Menus
 
-- Main menu order: **ARCADE, VERSUS, TRAINING, SURVIVAL, TIME ATTACK, HOW TO PLAY, QUIT**. `ARCADE` opens the
+- Main menu order: **ARCADE, VERSUS, TRAINING, SURVIVAL, TIME ATTACK, HOW TO PLAY, SETTINGS, QUIT**. `ARCADE` opens the
 difficulty select (`EASY / NORMAL / HARD / BACK`). `VERSUS` opens the opponent select
 (`2 PLAYERS · LOCAL / VS CPU · EASY / VS CPU · NORMAL / VS CPU · HARD / BACK`). Both selects work with the
 same keys as the menu, and `Esc`, gamepad `B` or a right-click closes them.
+- **SETTINGS** opens a panel with six rows: `MUSIC VOLUME`, `SOUND VOLUME`, `FULLSCREEN`, `SCREEN SHAKE`,
+  `SKIP INTRO ON LATER LAUNCHES` and `BACK`. Move with `W`/`S`, arrows, D-pad or the mouse. Change a row with
+  `A`/`D` or left/right (volume moves 10% per press: 0% is silent, 100% is the original mix level and the
+  highest level; switches go OFF on left and ON on right). `Enter`, `F`, `Space`, gamepad `A` or a left click
+  toggles a switch or steps the selected volume up 10% (it stops at 100%). A left click on a volume bar sets that level directly. Close
+  with `Esc`, gamepad `B`, a right-click, or the `BACK` row. Sound volume changes are audible at once, and
+  the screen-shake switch stops the arena shake on hits and knockouts in every fight mode.
 - Move: `W`/`S`, arrow keys, gamepad D-pad, or mouse hover.
 - Confirm: `Enter`, `F`, gamepad `A`, or mouse click (`J` also confirms on the main menu, pause and result overlays).
   On character select, Player 1 locks in with `F`, `Enter` or `Space`; in local Versus, Player 2 locks in with `J`.
@@ -182,18 +192,18 @@ project.godot            Engine config (1280x720, gl_compatibility, autoloads, m
 icon.svg                 Project icon
 README.md                This file
 autoload/
-  game_state.gd          Global session state, mode setup, arcade ladders and difficulty tables, Survival/Time Attack state, saved records, scene switching
-  audio_director.gd      Music crossfades, stings, pooled SFX playback and a Master bus limiter
+  game_state.gd          Global session state, mode setup, arcade ladders and difficulty tables, Survival/Time Attack state, saved records and settings, scene switching
+  audio_director.gd      Music crossfades, stings, pooled SFX playback, Music and SFX volume buses and a Master bus limiter
 scenes/
   intro_cutscene.tscn    Story intro cutscene (skippable scroll pages before the main menu)
-  main_menu.tscn         Title screen (ARCADE / VERSUS / TRAINING / SURVIVAL / TIME ATTACK / HOW TO PLAY / QUIT)
+  main_menu.tscn         Title screen (ARCADE / VERSUS / TRAINING / SURVIVAL / TIME ATTACK / HOW TO PLAY / SETTINGS / QUIT)
   character_select.tscn  Fighter select, arcade CPU roulette, versus stage select overlay
   battle.tscn            Battle scene for Arcade, Versus, Versus CPU, Survival, Time Attack and Training (built from code by scripts/battle.gd)
 scripts/
   game_data.gd           Fighters, stages, attack data, specials, supers, constants
   ui_kit.gd              Shared drawing helpers, fonts and colors
-  intro_cutscene.gd      Story intro cutscene logic, page text and scroll drawing
-  main_menu.gd           Main menu logic and overlays
+  intro_cutscene.gd      Story intro cutscene logic, page text, scroll drawing and the later-launch skip
+  main_menu.gd           Main menu logic, submenus, settings panel, controls overlay
   character_select.gd    Character select and stage select logic (also starts Training, Survival, Time Attack and Versus CPU)
   battle.gd              Match controller: rounds, timer, KO flow, overlays, scene navigation, training rules
   fighter.gd             Fighter physics, states, input motions, hitboxes, blocking, meter
@@ -230,6 +240,11 @@ assets/
   same folder. `tools/make_audio.py` rebuilds the menu, select, stage and sting tracks, but it does not
   rebuild `intro.ogg`.
 - **Round count / timer / meter cap**: `ROUNDS_TO_WIN`, `ROUND_TIME`, `METER_MAX` in `scripts/game_data.gd`.
+- **Settings**: defaults and the saved file paths (`SETTINGS_PATH`, `RECORDS_PATH`) are in `autoload/game_state.gd`
+  (`load_settings`, `save_settings`, `reset_settings`); the Music and SFX buses and `apply_volume_settings()` are in
+  `autoload/audio_director.gd`; the panel rows, labels and layout are in `scripts/main_menu.gd` (`SETTING_ROWS`).
+  The screen-shake switch is read in `scripts/battle.gd` (`add_shake`, `_update_shake`); the intro skip check is in
+  `scripts/intro_cutscene.gd` (`_ready`, `_finish`).
 - **Training practice room**: `GameState.training_dummy_for()` in `autoload/game_state.gd` picks the
   dummy fighter. `TRAINING_DUMMY_OPTIONS`, `TRAINING_CPU_SKILL`, the training hotkeys and the pause options page,
   and `_training_upkeep()` (dummy heal rate, player meter refill rate, frozen timer) live in `scripts/battle.gd`;

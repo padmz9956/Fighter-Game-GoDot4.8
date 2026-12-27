@@ -31,6 +31,7 @@ const SURVIVAL_HEAL_BETWEEN := 25.0
 const TIME_ATTACK_SKILL := 0.55
 const TIME_ATTACK_BOUTS := 3
 const RECORDS_PATH := "user://records.cfg"
+const SETTINGS_PATH := "user://settings.cfg"
 # Modes with a CPU opponent, and the score modes (one round per rival, result shows score/time).
 const MODES := ["arcade", "versus", "versus_cpu", "training", "survival", "time_attack"]
 const CPU_MODES := ["arcade", "versus_cpu", "survival", "time_attack"]
@@ -65,10 +66,22 @@ var best_survival_rivals: int = 0
 var best_time_attack_time: float = 0.0
 var records_path: String = RECORDS_PATH
 
+# Settings, saved to settings_path. The volume values are 0..1; 1.0 keeps the
+# original mix level. skip_intro_on_later skips the story once it has played once.
+var music_volume: float = 1.0
+var sfx_volume: float = 1.0
+var fullscreen: bool = false
+var screen_shake: bool = true
+var skip_intro_on_later: bool = true
+var intro_seen: bool = false
+var settings_path: String = SETTINGS_PATH
+
 
 func _ready() -> void:
 	randomize()
 	load_records()
+	load_settings()
+	apply_fullscreen()
 
 
 func build_ladder(player_char: String) -> Array:
@@ -350,6 +363,95 @@ func reset_records(erase_file: bool = false) -> void:
 		var abs_path := ProjectSettings.globalize_path(records_path)
 		if FileAccess.file_exists(records_path):
 			DirAccess.remove_absolute(abs_path)
+
+
+# ----------------------------------------------------------------------------
+# Saved settings (audio levels, display, screen shake, intro skip)
+# ----------------------------------------------------------------------------
+func load_settings() -> void:
+	reset_settings(false)
+	var cfg := ConfigFile.new()
+	if cfg.load(settings_path) != OK:
+		return
+	music_volume = clampf(float(cfg.get_value("settings", "music_volume", music_volume)), 0.0, 1.0)
+	sfx_volume = clampf(float(cfg.get_value("settings", "sfx_volume", sfx_volume)), 0.0, 1.0)
+	fullscreen = bool(cfg.get_value("settings", "fullscreen", fullscreen))
+	screen_shake = bool(cfg.get_value("settings", "screen_shake", screen_shake))
+	skip_intro_on_later = bool(cfg.get_value("settings", "skip_intro_on_later", skip_intro_on_later))
+	intro_seen = bool(cfg.get_value("settings", "intro_seen", intro_seen))
+
+
+func save_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("settings", "music_volume", music_volume)
+	cfg.set_value("settings", "sfx_volume", sfx_volume)
+	cfg.set_value("settings", "fullscreen", fullscreen)
+	cfg.set_value("settings", "screen_shake", screen_shake)
+	cfg.set_value("settings", "skip_intro_on_later", skip_intro_on_later)
+	cfg.set_value("settings", "intro_seen", intro_seen)
+	cfg.save(settings_path)
+
+
+func reset_settings(erase_file: bool = false) -> void:
+	music_volume = 1.0
+	sfx_volume = 1.0
+	fullscreen = false
+	screen_shake = true
+	skip_intro_on_later = true
+	intro_seen = false
+	if erase_file:
+		var abs_path := ProjectSettings.globalize_path(settings_path)
+		if FileAccess.file_exists(settings_path):
+			DirAccess.remove_absolute(abs_path)
+
+
+func set_music_volume(volume: float) -> void:
+	music_volume = snappedf(clampf(volume, 0.0, 1.0), 0.001)
+	save_settings()
+	AudioDirector.apply_volume_settings()
+
+
+func set_sfx_volume(volume: float) -> void:
+	sfx_volume = snappedf(clampf(volume, 0.0, 1.0), 0.001)
+	save_settings()
+	AudioDirector.apply_volume_settings()
+
+
+func set_fullscreen(enabled: bool) -> void:
+	fullscreen = enabled
+	save_settings()
+	apply_fullscreen()
+
+
+func set_screen_shake(enabled: bool) -> void:
+	screen_shake = enabled
+	save_settings()
+
+
+func set_skip_intro_on_later(enabled: bool) -> void:
+	skip_intro_on_later = enabled
+	save_settings()
+
+
+func apply_fullscreen() -> void:
+	# Headless runs (tests, servers) have no window to switch.
+	if DisplayServer.get_name() == "headless":
+		return
+	var want: int = DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
+	if DisplayServer.window_get_mode() != want:
+		DisplayServer.window_set_mode(want)
+
+
+func should_skip_intro() -> bool:
+	# The story still plays the first time; later launches can go straight to the menu.
+	return skip_intro_on_later and intro_seen
+
+
+func mark_intro_seen() -> void:
+	if intro_seen:
+		return
+	intro_seen = true
+	save_settings()
 
 
 func goto_scene(path: String) -> void:

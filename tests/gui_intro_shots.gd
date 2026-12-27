@@ -32,6 +32,11 @@ func _advance_to(intro, target_page: int, hold_time: float) -> void:
 
 func _run() -> void:
 	await _frames(3)
+	# Use a test settings file so a saved "skip intro" choice in the real game cannot
+	# replace the pages with blank frames.
+	var real_settings_path: String = GameState.settings_path
+	GameState.settings_path = "user://test_intro_shots_settings.cfg"
+	GameState.reset_settings(true)
 	var intro: Node = load("res://scenes/intro_cutscene.tscn").instantiate()
 	add_child(intro)
 	intro.set_process(false)
@@ -67,4 +72,8 @@ func _run() -> void:
 	print("[INTRO] DONE")
 	intro.queue_free()
 	await _frames(2)
+	GameState.reset_settings(true)
+	GameState.settings_path = real_settings_path
+	GameState.load_settings()
+	AudioDirector.apply_volume_settings()
 	get_tree().quit()

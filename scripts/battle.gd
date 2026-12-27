@@ -1712,11 +1712,17 @@ func spawn_fx(kind: String, pos: Vector2, c1: Color, c2: Color, life: float = 0.
 
 
 func add_shake(amount: float) -> void:
+	if not GameState.screen_shake:
+		return
 	shake = clampf(maxf(shake, amount), 0.0, 22.0)
 
 
 func _update_shake(real_dt: float) -> void:
 	shake_clock += real_dt
+	if not GameState.screen_shake:
+		shake = 0.0
+		world.position = Vector2.ZERO
+		return
 	if shake > 0.05:
 		shake = maxf(0.0, shake - real_dt * 42.0)
 		world.position = Vector2(sin(shake_clock * 91.0) * shake, cos(shake_clock * 73.0) * shake * 0.7).round()

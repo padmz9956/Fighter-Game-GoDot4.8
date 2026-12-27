@@ -65,9 +65,20 @@ var navigate_on_finish: bool = true   # tests turn this off to stay in the scene
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if GameState.should_skip_intro():
+		# The story has played before and the Settings option is on: go straight to the menu.
+		finished = true
+		mode = "skipped"
+		call_deferred("_finish_skipped")
+		return
 	# The cutscene has its own theme; the main menu switches to the menu track.
 	AudioDirector.play_music(MUSIC_TRACK, false, 0.9)
 	queue_redraw()
+
+
+func _finish_skipped() -> void:
+	if navigate_on_finish:
+		GameState.goto_scene(MENU_SCENE)
 
 
 func _hold_for(idx: int) -> float:
@@ -181,6 +192,8 @@ func _finish() -> void:
 		return
 	finished = true
 	if navigate_on_finish:
+		# Remember that the story has been shown, so later launches can skip it.
+		GameState.mark_intro_seen()
 		GameState.goto_scene(MENU_SCENE)
 
 

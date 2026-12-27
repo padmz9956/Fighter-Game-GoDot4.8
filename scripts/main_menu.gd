@@ -8,6 +8,7 @@ const OPTIONS := [
 	{"id": "survival", "label": "SURVIVAL", "desc": "Endless CPU gauntlet — one round per rival, chase a high score"},
 	{"id": "time_attack", "label": "TIME ATTACK", "desc": "Beat three rivals as fast as you can — set a best time"},
 	{"id": "howto", "label": "HOW TO PLAY", "desc": "Controls, moves and rules"},
+	{"id": "settings", "label": "SETTINGS", "desc": "Music, sound, fullscreen, screen shake and intro skip"},
 	{"id": "quit", "label": "QUIT", "desc": "Leave the arena"},
 ]
 const SUBMENUS := {
@@ -35,11 +36,30 @@ const SUBMENUS := {
 		],
 	},
 }
+const SETTING_ROWS := [
+	{"id": "music_volume", "kind": "volume", "label": "MUSIC VOLUME", "help": "SET THE MUSIC LEVEL FOR MENUS AND FIGHTS."},
+	{"id": "sfx_volume", "kind": "volume", "label": "SOUND VOLUME", "help": "SET THE LEVEL OF HITS, SPECIALS AND MENU SOUNDS."},
+	{"id": "fullscreen", "kind": "toggle", "label": "FULLSCREEN", "help": "SWITCH BETWEEN WINDOWED AND FULL SCREEN."},
+	{"id": "screen_shake", "kind": "toggle", "label": "SCREEN SHAKE", "help": "SHAKE THE ARENA ON HEAVY HITS AND KNOCKOUTS."},
+	{"id": "skip_intro_on_later", "kind": "toggle", "label": "SKIP INTRO ON LATER LAUNCHES", "help": "ON: THE STORY PLAYS ONCE, THEN LATER LAUNCHES SKIP IT."},
+	{"id": "back", "kind": "back", "label": "BACK", "help": "SETTINGS SAVE AT ONCE. CLOSE THIS PANEL."},
+]
 const OPT_X := 66.0
 const OPT_Y := 406.0
 const OPT_W := 360.0
-const OPT_H := 34.0
-const OPT_STEP := 39.0
+const OPT_H := 31.0
+const OPT_STEP := 34.0
+const SETTINGS_PX := 340.0
+const SETTINGS_PY := 96.0
+const SETTINGS_PW := 600.0
+const SETTINGS_PH := 524.0
+const SETTINGS_ROW_X := 380.0
+const SETTINGS_ROW_Y := 246.0
+const SETTINGS_ROW_W := 520.0
+const SETTINGS_ROW_H := 42.0
+const SETTINGS_ROW_STEP := 48.0
+const SETTINGS_BAR_X := 240.0
+const SETTINGS_BAR_W := 170.0
 
 var t: float = 0.0
 var index: int = 0
@@ -48,11 +68,15 @@ var help_delay: float = 0.0
 var submenu: String = ""
 var sub_index: int = 0
 var sub_delay: float = 0.0
+var showing_settings: bool = false
+var settings_index: int = 0
+var settings_delay: float = 0.0
 var leaving: bool = false
 var bg: Texture2D = null
 var motes: Array = []
 var p1_pad: int = -1
 var stick_dir: int = 0
+var stick_x_dir: int = 0
 var frame: int = 0
 
 
@@ -99,6 +123,8 @@ func _process(delta: float) -> void:
 		help_delay = maxf(0.0, help_delay - dt)
 	if submenu != "":
 		sub_delay = maxf(0.0, sub_delay - dt)
+	if showing_settings:
+		settings_delay = maxf(0.0, settings_delay - dt)
 	for m in motes:
 		m["x"] = float(m.x) + (float(m.vx) + sin(t * 1.1 + float(m.ph)) * 9.0) * dt
 		m["y"] = float(m.y) + float(m.vy) * dt
@@ -115,6 +141,7 @@ func _process(delta: float) -> void:
 func _poll_stick() -> void:
 	if p1_pad == -1:
 		stick_dir = 0
+		stick_x_dir = 0
 		return
 	var ay := Input.get_joy_axis(p1_pad, JOY_AXIS_LEFT_Y)
 	var d := 0
@@ -122,9 +149,21 @@ func _poll_stick() -> void:
 		d = -1
 	elif ay > 0.55:
 		d = 1
-	if d != 0 and d != stick_dir and not showing_help and not (submenu != "" and sub_delay > 0.0):
+	var ax := Input.get_joy_axis(p1_pad, JOY_AXIS_LEFT_X)
+	var dx := 0
+	if ax < -0.55:
+		dx = -1
+	elif ax > 0.55:
+		dx = 1
+	if showing_settings and not showing_help and settings_delay <= 0.0:
+		if d != 0 and d != stick_dir:
+			_move_settings(d)
+		if dx != 0 and dx != stick_x_dir:
+			_adjust_setting(settings_index, dx)
+	elif d != 0 and d != stick_dir and not showing_help and not (submenu != "" and sub_delay > 0.0):
 		_move_active(d)
 	stick_dir = d
+	stick_x_dir = dx
 
 
 func _option_rect(i: int) -> Rect2:
@@ -155,6 +194,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if showing_help:
 		_help_input(event)
+		return
+	if showing_settings:
+		if settings_delay <= 0.0:
+			_settings_input(event)
 		return
 	if submenu != "" and sub_delay > 0.0:
 		return
@@ -221,6 +264,8 @@ func _confirm() -> void:
 		"howto":
 			showing_help = true
 			help_delay = 0.14
+		"settings":
+			_open_settings()
 		"quit":
 			get_tree().quit()
 
@@ -333,6 +378,203 @@ func _back() -> void:
 
 
 # ----------------------------------------------------------------------------
+# Settings panel
+# ----------------------------------------------------------------------------
+func _open_settings() -> void:
+	showing_settings = true
+	settings_index = 0
+	settings_delay = 0.14
+
+
+func _close_settings() -> void:
+	showing_settings = false
+	settings_delay = 0.0
+	AudioDirector.sfx("ui_back", 1.0, -4.0)
+
+
+func _setting_rect(i: int) -> Rect2:
+	return Rect2(SETTINGS_ROW_X, SETTINGS_ROW_Y + float(i) * SETTINGS_ROW_STEP, SETTINGS_ROW_W, SETTINGS_ROW_H)
+
+
+func _setting_bar_rect(rect: Rect2) -> Rect2:
+	return Rect2(rect.position.x + SETTINGS_BAR_X, rect.position.y + rect.size.y * 0.5 - 6.0, SETTINGS_BAR_W, 12.0)
+
+
+func _setting_at(pos: Vector2) -> int:
+	for i in SETTING_ROWS.size():
+		if _setting_rect(i).has_point(pos):
+			return i
+	return -1
+
+
+func _setting_kind(i: int) -> String:
+	if i < 0 or i >= SETTING_ROWS.size():
+		return ""
+	return str(SETTING_ROWS[i].get("kind", ""))
+
+
+func _setting_is_volume(id: String) -> bool:
+	return id == "music_volume" or id == "sfx_volume"
+
+
+func _setting_volume(id: String) -> float:
+	return GameState.music_volume if id == "music_volume" else GameState.sfx_volume
+
+
+func _apply_setting_volume(id: String, volume: float) -> void:
+	if id == "music_volume":
+		GameState.set_music_volume(volume)
+	else:
+		GameState.set_sfx_volume(volume)
+
+
+func _setting_value(id: String) -> String:
+	if _setting_is_volume(id):
+		return "%d%%" % int(round(_setting_volume(id) * 100.0))
+	if id == "back":
+		return ""
+	return "ON" if _setting_bool(id) else "OFF"
+
+
+func _setting_bool(id: String) -> bool:
+	match id:
+		"fullscreen":
+			return GameState.fullscreen
+		"screen_shake":
+			return GameState.screen_shake
+		"skip_intro_on_later":
+			return GameState.skip_intro_on_later
+	return false
+
+
+func _apply_setting_bool(id: String, on: bool) -> void:
+	match id:
+		"fullscreen":
+			GameState.set_fullscreen(on)
+		"screen_shake":
+			GameState.set_screen_shake(on)
+		"skip_intro_on_later":
+			GameState.set_skip_intro_on_later(on)
+
+
+func _move_settings(dir: int) -> void:
+	settings_index = posmod(settings_index + dir, SETTING_ROWS.size())
+	AudioDirector.sfx("ui_move", 1.0, -6.0)
+
+
+func _hover_setting(pos: Vector2, silent: bool = false) -> int:
+	var hit := _setting_at(pos)
+	if hit >= 0 and hit != settings_index:
+		settings_index = hit
+		if not silent:
+			AudioDirector.sfx("ui_move", 1.0, -8.0)
+	return hit
+
+
+func _step_volume(id: String, delta: int) -> void:
+	# Volume moves in 10% steps and stops at 0% and 100%.
+	var cur: float = _setting_volume(id)
+	var v: float = clampf(snappedf(cur + 0.1 * float(delta), 0.1), 0.0, 1.0)
+	_apply_setting_volume(id, v)
+	if absf(v - cur) > 0.0001:
+		AudioDirector.sfx("ui_move", 1.0, -6.0)
+
+
+func _adjust_setting(i: int, delta: int) -> void:
+	# Left/right change the value: volume steps by 10%, switches go OFF (left) / ON (right).
+	var kind := _setting_kind(i)
+	var id := str(SETTING_ROWS[i]["id"]) if kind != "" else ""
+	if kind == "volume":
+		_step_volume(id, delta)
+	elif kind == "toggle":
+		var want: bool = delta > 0
+		if _setting_bool(id) != want:
+			_apply_setting_bool(id, want)
+			AudioDirector.sfx("ui_confirm", 1.0, -2.0)
+
+
+func _toggle_setting(i: int) -> void:
+	var id := str(SETTING_ROWS[i]["id"])
+	_apply_setting_bool(id, not _setting_bool(id))
+	AudioDirector.sfx("ui_confirm", 1.0, -2.0)
+
+
+func _confirm_setting(i: int) -> void:
+	# Confirm toggles a switch or steps a volume row up 10% (no change at 100%).
+	var kind := _setting_kind(i)
+	if kind == "back":
+		_close_settings()
+	elif kind == "volume":
+		_step_volume(str(SETTING_ROWS[i]["id"]), 1)
+	elif kind == "toggle":
+		_toggle_setting(i)
+
+
+func _click_setting(i: int, pos: Vector2) -> void:
+	var kind := _setting_kind(i)
+	if kind == "back":
+		_close_settings()
+		return
+	var id := str(SETTING_ROWS[i]["id"])
+	if kind == "volume":
+		var bar := _setting_bar_rect(_setting_rect(i))
+		var cur: float = _setting_volume(id)
+		var v: float = cur
+		if pos.x >= bar.position.x - 10.0 and pos.x <= bar.end.x + 10.0:
+			# A click on the bar sets the level.
+			v = clampf(snappedf(clampf((pos.x - bar.position.x) / bar.size.x, 0.0, 1.0), 0.1), 0.0, 1.0)
+		else:
+			# A click elsewhere on the row steps it up 10%.
+			v = clampf(snappedf(cur + 0.1, 0.1), 0.0, 1.0)
+		_apply_setting_volume(id, v)
+		if absf(v - cur) > 0.0001:
+			AudioDirector.sfx("ui_move", 1.0, -6.0)
+	elif kind == "toggle":
+		_toggle_setting(i)
+
+
+func _settings_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed:
+		if event.echo:
+			return
+		if _key_is(event, KEY_UP) or _key_is(event, KEY_W):
+			_move_settings(-1)
+		elif _key_is(event, KEY_DOWN) or _key_is(event, KEY_S):
+			_move_settings(1)
+		elif _key_is(event, KEY_LEFT) or _key_is(event, KEY_A):
+			_adjust_setting(settings_index, -1)
+		elif _key_is(event, KEY_RIGHT) or _key_is(event, KEY_D):
+			_adjust_setting(settings_index, 1)
+		elif _key_is(event, KEY_ENTER) or _key_is(event, KEY_KP_ENTER) or _key_is(event, KEY_SPACE) or _key_is(event, KEY_F) or _key_is(event, KEY_J):
+			_confirm_setting(settings_index)
+		elif _key_is(event, KEY_ESCAPE) or _key_is(event, KEY_BACKSPACE):
+			_close_settings()
+	elif event is InputEventJoypadButton and event.pressed:
+		match event.button_index:
+			JOY_BUTTON_DPAD_UP:
+				_move_settings(-1)
+			JOY_BUTTON_DPAD_DOWN:
+				_move_settings(1)
+			JOY_BUTTON_DPAD_LEFT:
+				_adjust_setting(settings_index, -1)
+			JOY_BUTTON_DPAD_RIGHT:
+				_adjust_setting(settings_index, 1)
+			JOY_BUTTON_A, JOY_BUTTON_START:
+				_confirm_setting(settings_index)
+			JOY_BUTTON_B:
+				_close_settings()
+	elif event is InputEventMouseMotion:
+		_hover_setting(event.position)
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			var hit := _hover_setting(event.position, true)
+			if hit >= 0:
+				_click_setting(hit, event.position)
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			_close_settings()
+
+
+# ----------------------------------------------------------------------------
 # Drawing
 # ----------------------------------------------------------------------------
 func _draw() -> void:
@@ -392,6 +634,8 @@ func _draw() -> void:
 		UIKit.draw_controls_overlay(self, [], "ESC / B / CLICK  —  BACK TO MENU")
 	elif submenu != "":
 		_draw_submenu()
+	elif showing_settings:
+		_draw_settings()
 
 
 func _draw_submenu() -> void:
@@ -415,6 +659,71 @@ func _draw_submenu() -> void:
 		var desc := str(list[clampi(sub_index, 0, list.size() - 1)]["desc"])
 		UIKit.text_c(self, GameData.FONT_UI, 640.0, 504.0, desc, 14, Color(GameData.COL_CREAM, 0.9), 3, Color(0.04, 0.03, 0.08))
 	UIKit.text_c(self, GameData.FONT_UI, 640.0, py + ph - 24.0, "W / S or ARROWS — SELECT     ENTER / F — CONFIRM     ESC — BACK", 12, Color(GameData.COL_CREAM, 0.78), 4, Color(0.04, 0.03, 0.08))
+
+
+func _draw_settings() -> void:
+	draw_rect(Rect2(0, 0, GameData.VIEW_W, GameData.VIEW_H), Color(0.02, 0.025, 0.06, 0.78))
+	UIKit.vignette(self, Rect2(0, 0, GameData.VIEW_W, GameData.VIEW_H), 0.55)
+	var px := SETTINGS_PX
+	var py := SETTINGS_PY
+	var pw := SETTINGS_PW
+	var ph := SETTINGS_PH
+	UIKit.round_rect(self, Rect2(px + 6.0, py + 8.0, pw, ph), Color(0, 0, 0, 0.45), 20)
+	UIKit.round_rect(self, Rect2(px, py, pw, ph), Color("10152d"), 20, Color(GameData.COL_GOLD, 0.8), 3)
+	UIKit.header_tint(self, Rect2(px + 3.0, py + 3.0, pw - 6.0, 172.0), Color(0.38, 0.13, 0.08, 0.5), Color(0.08, 0.12, 0.3, 0.2), Color("10152d"), 66.0)
+	UIKit.text_c(self, GameData.FONT_UI, 640.0, py + 28.0, "NEON RIVALS  ·  SETTINGS", 14, Color(GameData.COL_MUTED, 0.95))
+	UIKit.text_c(self, GameData.FONT_DISPLAY, 640.0, py + 90.0, "SETTINGS", 62, Color("ffd23f"), 8, GameData.COL_INK, 3)
+	UIKit.text_c(self, GameData.FONT_UI, 640.0, py + 120.0, "MUSIC, SOUND, SCREEN AND INTRO OPTIONS", 12, Color(GameData.COL_CREAM, 0.75))
+	for i in SETTING_ROWS.size():
+		_draw_setting_row(i)
+	var sel: Dictionary = SETTING_ROWS[clampi(settings_index, 0, SETTING_ROWS.size() - 1)]
+	UIKit.text_c(self, GameData.FONT_UI, 640.0, py + 462.0, str(sel["help"]), 13, Color(GameData.COL_CREAM, 0.9), 3, Color(0.04, 0.03, 0.08))
+	UIKit.text_c(self, GameData.FONT_UI, 640.0, py + ph - 24.0, "W / S or ARROWS — SELECT     A / D — CHANGE     ENTER — TOGGLE / +10%     ESC — BACK", 12, Color(GameData.COL_CREAM, 0.78), 4, Color(0.04, 0.03, 0.08))
+	UIKit.text_c(self, GameData.FONT_UI, 640.0, 702.0, "MOUSE: HOVER + CLICK ROW OR BAR   ·   GAMEPAD: D-PAD + A / B", 14, Color(GameData.COL_CREAM, 0.8), 4, Color(0.04, 0.03, 0.08, 0.9))
+
+
+func _setting_label_width(kind: String) -> float:
+	if kind == "volume":
+		return SETTINGS_BAR_X - 44.0 - 12.0
+	return SETTINGS_ROW_W - 44.0 - 92.0
+
+
+func _draw_setting_row(i: int) -> void:
+	var rect := _setting_rect(i)
+	var row: Dictionary = SETTING_ROWS[i]
+	var id := str(row["id"])
+	var kind := str(row.get("kind", ""))
+	var selected := i == settings_index
+	var cy := rect.position.y + rect.size.y * 0.5
+	var label := str(row["label"])
+	var value := _setting_value(id)
+	if selected:
+		var pulse: float = 0.5 + 0.5 * sin(t * 6.0)
+		var fill := Color("ffb52e").lerp(Color("ffd23f"), 0.3 + 0.25 * pulse)
+		UIKit.round_rect(self, Rect2(rect.position.x + 4.0, rect.position.y + 5.0, rect.size.x, rect.size.y), Color(0, 0, 0, 0.35), 8)
+		UIKit.slanted_frame(self, rect.grow(2.0), fill, Color(1, 1, 1, 0.85), 12.0, 3.0)
+		UIKit.slanted_rect(self, Rect2(rect.position.x + 5.0, rect.position.y + 4.0, rect.size.x - 12.0, 10.0), Color(1, 1, 1, 0.22), 9.0)
+		UIKit.fit_text(self, GameData.FONT_UI, Vector2(rect.position.x + 44.0, cy + 6.5), label, _setting_label_width(kind), 21, Color("140f20"), 16)
+		_draw_setting_value(rect, kind, id, value, true)
+	else:
+		UIKit.slanted_frame(self, rect, Color(0.04, 0.05, 0.12, 0.82), Color(GameData.COL_CREAM, 0.26), 12.0, 2.0)
+		UIKit.fit_text(self, GameData.FONT_UI, Vector2(rect.position.x + 44.0, cy + 6.0), label, _setting_label_width(kind), 20, GameData.COL_CREAM, 16, 4, GameData.COL_INK)
+		_draw_setting_value(rect, kind, id, value, false)
+
+
+func _draw_setting_value(rect: Rect2, kind: String, id: String, value: String, selected: bool) -> void:
+	var cy := rect.position.y + rect.size.y * 0.5
+	if kind == "volume":
+		var bar := _setting_bar_rect(rect)
+		var frac: float = _setting_volume(id)
+		var track_col := Color(0.12, 0.08, 0.05, 0.32) if selected else Color(0.03, 0.04, 0.1, 0.9)
+		var edge_col := Color(0.12, 0.08, 0.05, 0.55) if selected else Color(GameData.COL_CREAM, 0.3)
+		UIKit.round_rect(self, bar, track_col, 6, edge_col, 1.5)
+		if frac > 0.001:
+			var fill_w := maxf(6.0, (bar.size.x - 4.0) * frac)
+			UIKit.round_rect(self, Rect2(bar.position.x + 2.0, bar.position.y + 2.0, fill_w, bar.size.y - 4.0), Color("140f20") if selected else GameData.COL_GOLD, 4)
+	var vcol := Color("140f20") if selected else GameData.COL_GOLD
+	UIKit.text_r(self, GameData.FONT_UI, rect.end.x - 22.0, cy + 7.0, value, 21, vcol, 0 if selected else 3, Color(0.04, 0.03, 0.08))
 
 
 func _logo(text: String, x: float, baseline: float, fsize: int, fill: Color, accent: Color) -> void:
