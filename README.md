@@ -155,10 +155,12 @@ and the keys appear in the TRAINING strip at the bottom of the HOW TO PLAY / CON
 | --- | --- | --- | --- | --- |
 | **Kaito** | Balanced | SUNFIRE | RISING FANG | SOLAR FLARE (6 hits) |
 | **Titan** | Power | ATLAS QUAKE | MOUNTAIN BREAKER | TECTONIC BREAKER (5 hits) |
-| **Reina** | Speed | CRESCENT GALE | MOONLIT SPIRAL | TEMPEST BALLET (7 hits) |
+| **Reina** | Speed | RUNIC GALE | VALKYRIE RISE | RAGNAROK TEMPEST (7 hits) |
 | **Volt** | Rushdown | ARC BOLT | THUNDER UPPERCUT | THUNDER CHAIN (6 hits) |
 
 Stats (power, speed, range, defense), frame data, damage and meter values live in `scripts/game_data.gd`.
+**Reina** is a Viking shield-maiden from a Valhalla dimension beyond the rifts: round shield on her back,
+fur mantle, copper braids, a winged circlet and frost-rune wind attacks.
 **Kaito and Titan** are rendered with animated texture sprites: an `AnimatedSprite2D` plays `SpriteFrames` built
 from `assets/fighters/kaito/kaito_sheet.png` and `assets/fighters/titan/titan_sheet.png` (hand-inked style
 art matched to their character-select portraits; Titan's sheet was built from his cyberpunk portrait).

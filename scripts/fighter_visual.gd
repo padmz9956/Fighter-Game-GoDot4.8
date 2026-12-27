@@ -224,32 +224,28 @@ func _build_palette() -> void:
 				pal["cloth2_sh"] = Color("100c1c")
 				pal["cloth2_hi"] = Color("45386a")
 		"reina":
+			# Viking shield-maiden of Valhalla: crimson tunic, fur mantle, iron and gold,
+			# copper-red braids and ice-blue eyes.
 			pal = {
-				"skin": Color("f3bd99"), "skin_sh": Color("c58367"), "skin_hi": Color("ffe0c4"),
-				"cloth": Color("c21d6b"), "cloth_sh": Color("760e43"), "cloth_hi": Color("ff6db0"),
-				"cloth2": Color("1d1f4a"), "cloth2_sh": Color("10112e"), "cloth2_hi": Color("3d4186"),
-				"accent": Color("27e0e6"), "accent_sh": Color("0d919e"), "accent_hi": Color("b8ffff"),
-				"hair": Color("3c155e"), "hair_sh": Color("1f0a38"), "hair_hi": Color("7b3cb3"),
-				"hair2": Color("ff3d9a"), "hair2_sh": Color("b01660"),
-				"trim": Color("f5e7da"), "trim_sh": Color("b9a698"),
-				"eye": Color("7a2fd0"), "lip": Color("c43a70"),
-				"aura": Color("ff3d9a"), "aura2": Color("5ff4ff"), "head_scale": 1.0
+				"skin": Color("f3c3a0"), "skin_sh": Color("bd7f61"), "skin_hi": Color("ffe2c9"),
+				"cloth": Color("b8212f"), "cloth_sh": Color("6f101c"), "cloth_hi": Color("f24d59"),
+				"cloth2": Color("3a2b2d"), "cloth2_sh": Color("1e1416"), "cloth2_hi": Color("674b4c"),
+				"accent": Color("f0b43a"), "accent_sh": Color("a06c12"), "accent_hi": Color("ffe28a"),
+				"steel": Color("9fb0c4"), "steel_sh": Color("5a6a80"), "steel_hi": Color("e8f2ff"),
+				"fur": Color("d8d0bf"), "fur_sh": Color("978d79"), "fur_hi": Color("f7f2e6"),
+				"leather": Color("7a4b2e"), "leather_sh": Color("4a2b1a"), "leather_hi": Color("a87246"),
+				"hair": Color("b8452a"), "hair_sh": Color("742312"), "hair_hi": Color("f08a5a"),
+				"hair2": Color("f0b43a"), "hair2_sh": Color("a06c12"),
+				"trim": Color("f3e7d2"),
+				"eye": Color("3b9bd8"), "lip": Color("c04a58"),
+				"aura": Color("ff425a"), "aura2": Color("a6edff"), "head_scale": 1.0
 			}
 			if alt_palette:
 				pal["cloth"] = Color("246fd6")
 				pal["cloth_sh"] = Color("103e86")
 				pal["cloth_hi"] = Color("72b1ff")
-				pal["accent"] = Color("ffd23f")
-				pal["accent_sh"] = Color("a87a10")
-				pal["accent_hi"] = Color("fff2a8")
-				pal["hair"] = Color("4a1555")
-				pal["hair_sh"] = Color("260a30")
-				pal["hair_hi"] = Color("8736a8")
-				pal["hair2"] = Color("ffd23f")
-				pal["hair2_sh"] = Color("b88913")
-				pal["cloth2"] = Color("1e2342")
-				pal["cloth2_sh"] = Color("0f1228")
-				pal["cloth2_hi"] = Color("3f4780")
+				pal["aura"] = Color("4da6ff")
+				pal["aura2"] = Color("ffe28a")
 		"volt":
 			pal = {
 				"skin": Color("8d5235"), "skin_sh": Color("56301f"), "skin_hi": Color("c07c57"),
@@ -281,7 +277,7 @@ func _build_dims() -> void:
 		"titan":
 			build = {"arm_w": [43.0, 34.0, 28.0], "leg_w": [38.0, 30.0, 25.0], "sw_f": 41.0, "sw_b": 37.0, "ww": 32.0, "hw": 35.0, "neck_w": 28.0}
 		"reina":
-			build = {"arm_w": [23.0, 19.0, 15.0], "leg_w": [27.0, 23.0, 21.0], "sw_f": 23.0, "sw_b": 21.0, "ww": 14.0, "hw": 23.0, "neck_w": 15.0}
+			build = {"arm_w": [25.0, 21.0, 16.0], "leg_w": [28.0, 24.0, 22.0], "sw_f": 25.0, "sw_b": 23.0, "ww": 15.0, "hw": 24.0, "neck_w": 16.0}
 		"volt":
 			build = {"arm_w": [33.0, 26.0, 21.0], "leg_w": [31.0, 24.0, 20.0], "sw_f": 30.0, "sw_b": 27.0, "ww": 20.0, "hw": 26.0, "neck_w": 19.0}
 		_:
@@ -522,7 +518,8 @@ func _win_pose() -> Dictionary:
 		"titan":
 			return _mk({"hip_y": -156.0 + sin(t * 2.4) * 2.2, "lean": -4.0, "head": -2.0, "af_u": 92.0, "af_e": 112.0 + sin(t * 2.4) * 2.0, "ab_u": 82.0, "ab_e": 115.0, "lf_t": 30.0, "lf_k": 28.0, "lb_t": -30.0, "lb_k": 8.0})
 		"reina":
-			return _mk({"hip_y": -150.0 + sin(t * 3.0) * 2.0, "lean": -2.0, "head": 6.0, "af_u": 150.0 + sin(t * 3.0) * 3.0, "af_e": 22.0, "ab_u": -38.0, "ab_e": 26.0, "lf_t": 34.0, "lf_k": 78.0, "lb_t": -8.0, "lb_k": 14.0})
+			# Proud shield-maiden salute: fist raised high to Valhalla, back fist on her hip.
+			return _mk({"hip_y": -152.0 + sin(t * 3.0) * 2.2, "lean": -3.0, "head": -8.0, "af_u": 170.0 + sin(t * 3.0) * 2.5, "af_e": 8.0, "ab_u": -26.0, "ab_e": 44.0, "lf_t": 30.0, "lf_k": 26.0, "lb_t": -30.0, "lb_k": 10.0})
 		"volt":
 			return _mk({"hip_y": -154.0 + sin(t * 6.0) * 3.0, "lean": -5.0, "head": 4.0, "af_u": 92.0 + sin(t * 6.0) * 4.0, "af_e": 36.0, "ab_u": -64.0 + sin(t * 6.0) * 4.0, "ab_e": 32.0, "lf_t": 30.0, "lf_k": 28.0, "lb_t": -30.0, "lb_k": 8.0})
 		_:
@@ -664,8 +661,41 @@ func _draw() -> void:
 
 
 # ----------------------------------------------------------------------------
-# Back layers: headband tails, ponytail, sash tails
+# Back layers: headband tails, braid and shield, ponytail, sash tails
 # ----------------------------------------------------------------------------
+func _draw_round_shield(c: Vector2, r_vec: Vector2, u_vec: Vector2, rad: float) -> void:
+	# Viking round shield strapped to her back: iron rim, crimson and cream painted
+	# boards, plank seams, rivets and a steel boss.
+	_circ(c, rad + 4.0, OUTLINE)
+	_circ(c, rad, _c("steel"))
+	_circ(c + Vector2(-rad * 0.16, rad * 0.13), rad * 0.84, _c("steel_sh"))
+	_circ(c, rad * 0.9, _c("steel"))
+	_circ(c, rad * 0.79, _c("leather"))
+	for q in 4:
+		var a0 := float(q) * 0.5 * PI + 0.05
+		var a1 := a0 + 0.5 * PI - 0.10
+		var pts: Array = [c]
+		for k in 7:
+			var a := lerpf(a0, a1, float(k) / 6.0)
+			pts.append(c + r_vec * (cos(a) * rad * 0.74) + u_vec * (sin(a) * rad * 0.74))
+		_poly(pts, _c("cloth") if q % 2 == 0 else _c("trim"), false)
+	for off in [-0.42, 0.0, 0.42]:
+		var dx: float = float(off) * rad * 0.74
+		var half: float = sqrt(maxf(0.0, rad * rad * 0.5476 - dx * dx))
+		_line(c + r_vec * dx - u_vec * half, c + r_vec * dx + u_vec * half, Color(_c("leather_sh"), 0.85), 2.6)
+	draw_arc(c, rad * 0.78, 0.0, TAU, 28, OUTLINE, 4.0, true)
+	draw_arc(c, rad * 0.91, 0.0, TAU, 28, Color(_c("steel_hi"), 0.85), 3.0, true)
+	for k in 10:
+		var a := float(k) * TAU / 10.0 + 0.3
+		var rp := c + r_vec * (cos(a) * rad * 0.865) + u_vec * (sin(a) * rad * 0.865)
+		_circ(rp, 3.4, OUTLINE)
+		_circ(rp, 2.2, _c("steel_hi"))
+	_circ(c, rad * 0.28 + 4.0, OUTLINE)
+	_circ(c, rad * 0.28, _c("steel"))
+	_circ(c + Vector2(-rad * 0.07, -rad * 0.08), rad * 0.17, _c("steel_hi"))
+	_circ(c + Vector2(rad * 0.09, rad * 0.10), rad * 0.07, _c("steel_sh"))
+
+
 func _draw_back_layers(j: Dictionary, p: Dictionary) -> void:
 	var t := clock
 	match char_id:
@@ -679,31 +709,65 @@ func _draw_back_layers(j: Dictionary, p: Dictionary) -> void:
 					pts.append(pos)
 				_chain(pts, [11.0, 10.0, 9.0, 7.0, 4.0], _c("accent"), _c("accent_sh"), _c("accent_hi"), 4.0)
 		"reina":
-			var tie: Vector2 = j["head_c"] - j["head_r"] * 10.0 + j["head_u"] * 29.0
-			var ppos := tie
-			var ppts: Array = [ppos]
-			for s in range(1, 6):
-				ppos += Vector2(-19.0, 3.0 + float(s) * 3.4 + sin(t * 3.4 - float(s) * 1.0 + float(p["lean"]) * 0.02) * 7.5)
-				ppts.append(ppos)
-			_chain(ppts, [25.0, 23.0, 19.0, 14.0, 8.0, 3.5], _c("hair"), _c("hair_sh"), _c("hair_hi"), 4.5)
-			var streak: Array = []
-			for q in ppts:
-				streak.append(q + Vector2(2.0, 1.0))
-			_chain(streak, [8.0, 7.5, 6.5, 5.0, 3.0, 1.5], _c("hair2"), _c("hair2_sh"), _c("accent_hi"), 2.0)
-			# sash tails trailing from the back waist
-			var sbase: Vector2 = j["hip"] + j["u"] * 23.0 - j["r"] * (float(build["ww"]) + 3.0)
-			for k in 2:
-				var spos := sbase + Vector2(0.0, float(k) * 4.0)
-				var spts: Array = [spos]
-				for s in range(1, 5):
-					spos += Vector2(-15.0 - float(k) * 3.0, 7.0 + float(s) * 3.0 + sin(t * 4.0 + float(k) * 1.5 - float(s) * 0.8) * 6.5)
-					spts.append(spos)
-				_chain(spts, [13.0, 12.0, 10.0, 7.0, 3.5], _c("accent"), _c("accent_sh"), _c("accent_hi"), 3.8)
+			# Round wooden shield strapped to her back.
+			var shield_c: Vector2 = j["chest"] - j["r"] * 27.0 - j["u"] * 27.0
+			_draw_round_shield(shield_c, j["r"], j["u"], 44.0)
+			# Long copper braid hanging from the back of her head.
+			var tie: Vector2 = j["head_c"] - j["head_r"] * 12.0 + j["head_u"] * 24.0
+			var bpos := tie
+			var bpts: Array = [bpos]
+			for s in range(1, 7):
+				bpos += Vector2(-7.0 - float(s) * 0.9, 4.0 + float(s) * 3.9 + sin(t * 3.3 - float(s) * 0.85 + float(p["lean"]) * 0.02) * (2.5 + float(s) * 0.8))
+				bpts.append(bpos)
+			var bwid: Array = [19.0, 21.0, 20.0, 18.0, 15.0, 11.0, 6.0]
+			_chain(bpts, bwid, _c("hair"), _c("hair_sh"), _c("hair_hi"), 4.5)
+			# Braid weave: crossed strands along the tail.
+			for s in range(0, bpts.size() - 1):
+				var ba: Vector2 = bpts[s]
+				var bb: Vector2 = bpts[s + 1]
+				var bseg := bb - ba
+				var bperp := Vector2(bseg.y, -bseg.x).normalized()
+				var bhw: float = float(bwid[s]) * 0.30
+				_line(ba + bperp * bhw, bb - bperp * bhw, Color(_c("hair_sh"), 0.95), 3.2)
+				_line(ba - bperp * bhw, bb + bperp * bhw, Color(_c("hair_hi"), 0.9), 2.4)
+			# Gold rings clasping the braid.
+			for ring_i in [2, 4]:
+				var ra: Vector2 = bpts[ring_i]
+				var rb: Vector2 = bpts[ring_i + 1]
+				var rperp := Vector2((rb - ra).y, -(rb - ra).x).normalized()
+				var rw: float = float(bwid[ring_i]) * 0.42
+				_chain([ra - rperp * rw, ra + rperp * rw], [11.0, 11.0], _c("hair2"), _c("hair2_sh"), _c("accent_hi"), 3.0)
+			# Loose tuft at the tip.
+			var btip: Vector2 = bpts[bpts.size() - 1]
+			_chain([btip, btip + Vector2(-5.0, 9.0 + sin(t * 4.0) * 2.0), btip + Vector2(-9.0, 18.0 + sin(t * 4.0 + 0.7) * 3.0)], [8.0, 6.0, 2.5], _c("hair"), _c("hair_sh"), _c("hair_hi"), 3.5)
 
 
 # ----------------------------------------------------------------------------
 # Legs
 # ----------------------------------------------------------------------------
+func _fur_cuff(center: Vector2, along: Vector2, width: float, fluff: float, is_back: bool = false) -> void:
+	# Shaggy fur band: overlapping tufts spread across a limb. `along` is the
+	# limb direction; the fur piles across it.
+	var perp := Vector2(-along.y, along.x)
+	var base := _c("fur").lerp(_c("fur_sh"), 0.4) if is_back else _c("fur")
+	var offs := [-0.42, -0.14, 0.14, 0.42]
+	# solid fur band under the tufts so the cuff reads as one piece
+	var hw: float = width * 0.46 + fluff * 0.72
+	_chain([center - perp * hw, center + perp * hw], [fluff * 1.7, fluff * 1.7], base, _c("fur_sh"), _c("fur_hi"), 4.0, is_back)
+	for k in offs.size():
+		var rr: float = fluff * (0.96 + 0.12 * float(k % 2))
+		_circ(center + perp * (float(offs[k]) * width), rr + 4.0, OUTLINE)
+	for k in offs.size():
+		var rr: float = fluff * (0.96 + 0.12 * float(k % 2))
+		_circ(center + perp * (float(offs[k]) * width), rr, base)
+	# Soft, low-contrast shading so the tufts read as one fur band at battle scale.
+	for k in offs.size():
+		var rr: float = fluff * (0.96 + 0.12 * float(k % 2))
+		var pt := center + perp * (float(offs[k]) * width)
+		_circ(pt + Vector2(-rr * 0.2, rr * 0.36), rr * 0.42, Color(_c("fur_sh"), 0.55))
+		_circ(pt + Vector2(rr * 0.24, -rr * 0.32), rr * 0.3, Color(_c("fur_hi"), 0.8))
+
+
 func _draw_foot(ankle: Vector2, toe: Vector2, base: Color, sh: Color, hi: Color, width: float, is_back: bool, sole: Color = Color(0, 0, 0, 0), sole_w: float = 0.0) -> void:
 	_chain([ankle, toe], [width, width * 0.82], base, sh, hi, 4.2, is_back)
 	if sole_w > 0.0:
@@ -754,11 +818,21 @@ func _draw_leg(side: String, j: Dictionary, p: Dictionary) -> void:
 			_draw_foot(ankle, toe, _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 30.0, is_back, _c("glow"), 5.0)
 			_chain([toe - Vector2(10.0, 2.0), toe], [21.0, 18.0], _c("cloth"), _c("cloth_sh"), _c("cloth_hi"), 3.5, is_back)
 		"reina":
-			_chain([hip, knee, ankle], [w0 + 3.0, w1 + 3.0, w2 + 4.5], _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 5.0, is_back)
-			var cuff0 := knee.lerp(ankle, 0.83)
-			var cuff1 := knee.lerp(ankle, 0.98)
-			_chain([cuff0, cuff1], [w2 + 5.5, w2 + 6.0], _c("cloth"), _c("cloth_sh"), _c("cloth_hi"), 3.6, is_back)
-			_draw_foot(ankle, toe, _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 20.0, is_back, _c("accent"), 3.5)
+			# Wool trousers, fur-trimmed leather boots and iron toe caps.
+			_chain([hip, knee], [w0 + 3.0, w1 + 3.0], _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 5.0, is_back)
+			var boot_top := knee.lerp(ankle, 0.16)
+			_chain([boot_top, ankle], [w1 + 4.0, w2 + 5.0], _c("leather"), _c("leather_sh"), _c("leather_hi"), 5.0, is_back)
+			# leather strap with a gold buckle below the knee
+			var strap := knee.lerp(ankle, 0.60)
+			var sd := (ankle - knee).normalized()
+			var sp := Vector2(sd.y, -sd.x)
+			_chain([strap - sp * (w1 + 1.5), strap + sp * (w1 + 1.5)], [5.5, 5.5], _c("leather_sh"), _c("cloth2_sh"), _c("leather_hi"), 3.4, is_back)
+			_draw_bolt(strap + sp * (w1 * 0.1), 3.0)
+			# shaggy fur cuff around the top of the boot
+			_fur_cuff(knee.lerp(ankle, 0.10), sd, w1 + 5.0, 7.2, is_back)
+			_draw_foot(ankle, toe, _c("leather"), _c("leather_sh"), _c("leather_hi"), 22.0, is_back)
+			# iron toe cap
+			_chain([toe - Vector2(11.0, 0.5), toe + Vector2(1.0, 0.0)], [16.0, 12.0], _c("steel"), _c("steel_sh"), _c("steel_hi"), 3.0, is_back)
 		"volt":
 			_chain([hip, knee, ankle], [w0, w1, w2], _c("skin"), _c("skin_sh"), _c("skin_hi"), 5.0, is_back)
 			# dark shorts with accent cuff band
@@ -852,9 +926,27 @@ func _draw_arm(side: String, j: Dictionary, p: Dictionary) -> void:
 			if not is_back:
 				_draw_pauldron(shoulder + Vector2(0.0, -8.0))
 		"reina":
-			var w0p := elbow.lerp(wrist, 0.6)
-			_chain([w0p, wrist], [w2 + 1.5, w2 + 1.5], _c("accent"), _c("accent_sh"), _c("accent_hi"), 3.5, is_back)
-			_draw_hand(wrist, 11.0, _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), _c("accent"))
+			# Gold arm ring on the upper arm.
+			var ring := shoulder.lerp(elbow, 0.70)
+			var rd := (elbow - shoulder).normalized()
+			var rp := Vector2(rd.y, -rd.x)
+			_chain([ring - rp * (w0 * 0.6), ring + rp * (w0 * 0.6)], [6.5, 6.5], _c("accent"), _c("accent_sh"), _c("accent_hi"), 3.2, is_back)
+			# Leather bracer with an iron plate and gold studs.
+			var b0 := elbow.lerp(wrist, 0.32)
+			_chain([b0, wrist], [w2 + 4.0, w2 + 4.5], _c("leather"), _c("leather_sh"), _c("leather_hi"), 4.2, is_back)
+			_chain([elbow.lerp(wrist, 0.44), elbow.lerp(wrist, 0.80)], [w2 * 0.62, w2 * 0.58], _c("steel"), _c("steel_sh"), _c("steel_hi"), 2.6, is_back)
+			_draw_bolt(elbow.lerp(wrist, 0.56), 2.4)
+			_draw_bolt(elbow.lerp(wrist, 0.74), 2.4)
+			_draw_hand(wrist, 11.5, _c("skin"), _c("skin_sh"), _c("skin_hi"))
+			# Fur mantle tuft over the shoulder with a gold clasp.
+			if not is_back:
+				_fur_cuff(shoulder + Vector2(-2.0, -7.0), Vector2.DOWN, 24.0, 10.5, is_back)
+				var clasp := shoulder + Vector2(6.0, 5.0)
+				_circ(clasp, 7.6, OUTLINE)
+				_circ(clasp, 5.0, _c("accent"))
+				_circ(clasp + Vector2(-1.4, -1.6), 1.8, _c("accent_hi"))
+			else:
+				_fur_cuff(shoulder + Vector2(-2.0, -6.0), Vector2.DOWN, 20.0, 9.0, is_back)
 		"volt":
 			var w0p := elbow.lerp(wrist, 0.45)
 			_chain([w0p, wrist], [w2 + 2.5, w2 + 3.5], _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 4.0, is_back)
@@ -1030,44 +1122,103 @@ func _draw_torso_reina(j: Dictionary, p: Dictionary) -> void:
 	var sw_b: float = build["sw_b"]
 	var ww: float = build["ww"]
 	var hw: float = build["hw"]
-	_poly(_base_torso_points(j), _c("skin"), true, 5.0)
-	# Midriff definition (between crop top and sash)
-	_line(hip + u * 39.0 + r * 5.5, hip + u * 39.0 - r * 2.5, Color(_c("skin_sh"), 0.85), 3.0)
-	_line(hip + u * 31.0 + r * 4.5, hip + u * 31.0 - r * 2.0, Color(_c("skin_sh"), 0.75), 2.8)
-	# Crop top
-	var tA := chest + u * 2.0 - r * sw_b
-	var tB := chest + u * 2.0 + r * sw_f
-	var tC := chest - u * 14.0 + r * (sw_f + 6.0)
-	var tD := chest - u * 38.0 + r * (sw_f - 1.0)
-	var tE := chest - u * 40.0 - r * (sw_b - 2.0)
-	var tF := chest - u * 18.0 - r * (sw_b + 1.0)
-	_poly([tA, tB, tC, tD, tE, tF], _c("cloth"), true, 5.0)
-	draw_polyline(PackedVector2Array([tB.lerp(tC, 0.25) - r * 2.0, tC.lerp(tD, 0.5) - r * 3.0, tD - r * 4.0 - u * 4.0]), _c("cloth_hi"), 4.5, true)
-	draw_polyline(PackedVector2Array([tE.lerp(tF, 0.5) + r * 2.0, tF + r * 1.0, tA + r * 2.0]), Color(_c("cloth_sh"), 0.85), 6.0, true)
-	# Cyan bottom trim
-	_line(tE, tD, OUTLINE, 11.0)
-	_line(tE, tD, _c("accent"), 5.0)
-	# V collar
-	var n0 := chest + u * 0.0 + r * 3.0
-	var n1 := chest - u * 4.0 + r * (sw_f * 0.55)
-	var n2 := chest - u * 24.0 + r * (sw_f * 0.28)
-	_poly([n0, n1, n2], _c("skin"), true, 3.6)
-	_line(n1.lerp(n2, 0.1), n2, _c("accent"), 3.2)
-	# Cyan sash
-	var sc := hip + u * 23.0
-	var s0 := sc - r * (ww + 6.0)
-	var s1 := sc + r * (ww + 7.0)
-	_line(s0, s1, OUTLINE, 25.0)
-	_line(s0, s1, _c("accent_sh"), 17.0)
-	_line(s0, s1, _c("accent"), 14.0)
-	_line(s0 + u * 3.5, s1 + u * 3.5, Color(_c("accent_hi"), 0.8), 3.0)
-	var knot := sc + r * (ww + 4.0)
-	_circ(knot, 14.0, OUTLINE)
-	_circ(knot, 9.5, _c("accent"))
-	_circ(knot + Vector2(-2.5, -2.5), 3.2, _c("accent_hi"))
-	# little hanging knot end
-	var ke: Array = [knot + Vector2(-2.0, 7.0), knot + Vector2(-5.0 + sin(clock * 4.0) * 3.0, 22.0), knot + Vector2(1.0 + sin(clock * 4.0 + 0.8) * 4.0, 32.0)]
-	_chain(ke, [10.0, 8.0, 4.0], _c("accent"), _c("accent_sh"), _c("accent_hi"), 3.2)
+	# Wool underlayer peeks out at the edges of the crimson leather tunic.
+	_poly(_base_torso_points(j), _c("cloth2"), true, 5.0)
+	var A: Vector2 = chest + u * 2.0 - r * (sw_b - 1.0)
+	var B: Vector2 = chest + u * 2.0 + r * (sw_f - 1.0)
+	var C: Vector2 = chest - u * 18.0 + r * (sw_f + 2.0)
+	var D: Vector2 = chest - u * 56.0 + r * (ww + 1.5)
+	var E: Vector2 = hip - u * 1.0 + r * (hw + 1.0)
+	var F: Vector2 = hip - u * 10.0 - r * (hw + 1.0)
+	var G: Vector2 = chest - u * 54.0 - r * (ww + 1.5)
+	var H: Vector2 = chest - u * 20.0 - r * sw_b
+	_poly([A, B, C, D, E, F, G, H], _c("cloth"), true, 5.0)
+	# Back shade and chest highlight.
+	draw_polyline(PackedVector2Array([H.lerp(G, 0.2) + r * 4.5, G + r * 4.5, F.lerp(E, 0.1) + r * 4.5]), Color(_c("cloth_sh"), 0.85), 9.0, true)
+	draw_polyline(PackedVector2Array([B.lerp(C, 0.2) - r * 5.0, C.lerp(D, 0.25) - r * 6.0, D.lerp(E, 0.2) - r * 6.0]), Color(_c("cloth_hi"), 0.8), 5.0, true)
+	# Gold-stitched hem above the belt.
+	var hem0: Vector2 = G.lerp(D, 0.44)
+	var hem1: Vector2 = D.lerp(E, 0.44)
+	_line(hem0, hem1, OUTLINE, 9.0)
+	_line(hem0, hem1, _c("accent_sh"), 5.0)
+	_line(hem0 + u * 1.5, hem1 + u * 1.5, Color(_c("accent_hi"), 0.7), 1.8)
+	# V-neck and gold trim.
+	var n0: Vector2 = chest + u * 2.0 - r * 2.0
+	var n1: Vector2 = chest + u * 0.0 + r * (sw_f * 0.64)
+	var n2: Vector2 = chest - u * 24.0 + r * (sw_f * 0.28)
+	_poly([n0, n1, n2], _c("skin"), true, 3.8)
+	_line(n0.lerp(n1, 0.24), n1.lerp(n2, 0.92), OUTLINE, 9.0)
+	_line(n0.lerp(n1, 0.24), n1.lerp(n2, 0.92), _c("accent"), 5.0)
+	_line(n2, n0.lerp(n2, 0.9), OUTLINE, 8.0)
+	_line(n2, n0.lerp(n2, 0.9), _c("accent"), 4.4)
+	_line(chest - u * 26.0 + r * 3.0, chest - u * 34.0 + r * (sw_f * 0.5), Color(_c("skin_sh"), 0.85), 3.0)
+	# Round gold brooch pinned below the collar.
+	var bro: Vector2 = chest - u * 28.0 + r * (sw_f * 0.54)
+	_circ(bro, 11.8, OUTLINE)
+	_circ(bro, 8.6, _c("accent"))
+	_circ(bro + Vector2(-2.4, -2.6), 5.0, _c("accent_hi"))
+	_circ(bro, 3.5, _c("cloth"))
+	_circ(bro + Vector2(-1.0, -1.2), 1.5, _c("accent_hi"))
+	# Leather strap for the shield: over the back shoulder, across the chest to the hip.
+	var s_top: Vector2 = chest - u * 2.0 - r * (sw_b * 0.62)
+	var s_bot: Vector2 = hip + u * 9.0 + r * (ww - 2.0)
+	_line(s_top, s_bot, OUTLINE, 14.0)
+	_line(s_top, s_bot, _c("leather"), 8.0)
+	_line(s_top + r * 2.0 + u * 1.0, s_bot + r * 2.0 + u * 1.0, Color(_c("leather_hi"), 0.85), 2.2)
+	for st in [0.32, 0.58, 0.84]:
+		_draw_bolt(s_top.lerp(s_bot, float(st)), 2.6)
+	# Fur mantle draped across both shoulders.
+	for k in 6:
+		var fu := float(k) / 5.0
+		var fp: Vector2 = chest + u * (4.0 + 2.0 * sin(fu * PI)) + r * lerpf(-sw_b - 3.0, sw_f + 4.0, fu)
+		var fr: float = 9.5 + 3.5 * sin(fu * PI)
+		_circ(fp, fr + 4.5, OUTLINE)
+	for k in 6:
+		var fu := float(k) / 5.0
+		var fp: Vector2 = chest + u * (4.0 + 2.0 * sin(fu * PI)) + r * lerpf(-sw_b - 3.0, sw_f + 4.0, fu)
+		var fr: float = 9.5 + 3.5 * sin(fu * PI)
+		_circ(fp, fr, _c("fur"))
+		_circ(fp + Vector2(-fr * 0.22, fr * 0.36), fr * 0.5, Color(_c("fur_sh"), 0.8))
+		_circ(fp + Vector2(fr * 0.26, -fr * 0.3), fr * 0.36, _c("fur_hi"))
+	# Lower row of fur tufts across the front of the collar.
+	for k in 3:
+		var fu2 := 0.46 + float(k) * 0.27
+		var fp2: Vector2 = chest - u * 3.0 + r * lerpf(-sw_b, sw_f + 2.0, fu2)
+		_circ(fp2, 14.5, OUTLINE)
+	for k in 3:
+		var fu2 := 0.46 + float(k) * 0.27
+		var fp2: Vector2 = chest - u * 3.0 + r * lerpf(-sw_b, sw_f + 2.0, fu2)
+		_circ(fp2, 10.0, _c("fur"))
+		_circ(fp2 + Vector2(-2.0, 3.4), 4.9, Color(_c("fur_sh"), 0.75))
+		_circ(fp2 + Vector2(2.4, -2.9), 3.4, _c("fur_hi"))
+	# Wide leather war belt with a rune-cut gold buckle.
+	var bc: Vector2 = hip + u * 13.0
+	var b0 := bc - r * (ww + 5.0)
+	var b1 := bc + r * (ww + 6.0)
+	_line(b0, b1, OUTLINE, 31.0)
+	_line(b0, b1, _c("leather_sh"), 21.0)
+	_line(b0, b1, _c("leather"), 16.0)
+	_line(b0 + u * 4.5, b1 + u * 4.5, Color(_c("leather_hi"), 0.8), 3.5)
+	for sb in [-0.82, -0.4, 0.44]:
+		_draw_bolt(bc + r * (ww * float(sb) + 2.0), 2.8)
+	var kc: Vector2 = bc + r * (ww * 0.28)
+	_poly([kc + u * 20.0, kc + r * 17.0, kc - u * 20.0, kc - r * 17.0], _c("accent"), true, 4.6)
+	_poly([kc + u * 10.0, kc + r * 8.5, kc - u * 10.0, kc - r * 8.5], _c("accent_sh"), false)
+	_line(kc + u * 6.0, kc - u * 6.0, _c("accent_hi"), 2.6)
+	_line(kc + u * 4.0, kc + r * 4.5 - u * 1.0, _c("accent_hi"), 2.4)
+	_line(kc + u * 1.0, kc + r * 4.5, _c("accent_hi"), 2.4)
+	# Hanging belt strap with a gold tip.
+	var st0: Vector2 = bc - r * (ww * 0.42)
+	var st1: Vector2 = st0 - u * 26.0 + r * (2.0 + sin(clock * 3.0) * 1.5)
+	_line(st0, st1, OUTLINE, 13.0)
+	_line(st0, st1, _c("leather"), 7.5)
+	_chain([st1 - Vector2(0.0, 4.5), st1 + Vector2(0.0, 5.5)], [9.0, 8.0], _c("accent"), _c("accent_sh"), _c("accent_hi"), 2.8)
+	# Belt pouch on the back hip.
+	var pp: Vector2 = bc - r * (ww * 0.9) - u * 13.0
+	_poly([pp + r * 12.0 - u * 12.0, pp + r * 14.0 + u * 10.0, pp - r * 10.0 + u * 12.0, pp - r * 12.0 - u * 10.0], _c("leather"), true, 4.0)
+	_line(pp - r * 11.0 + u * 4.0, pp + r * 13.0 + u * 5.0, Color(_c("leather_sh"), 0.9), 3.0)
+	_circ(pp + r * 2.0 + u * 5.0, 2.8, OUTLINE)
+	_circ(pp + r * 2.0 + u * 5.0, 1.7, _c("accent"))
 
 
 func _draw_torso_volt(j: Dictionary, p: Dictionary) -> void:
@@ -1276,17 +1427,50 @@ func _draw_head(j: Dictionary, p: Dictionary) -> void:
 			_circ(_hp(j, -15.0, -4.0), 4.6, OUTLINE)
 			_circ(_hp(j, -15.0, -4.0), 2.8, _c("accent"))
 		"reina":
-			# Hair cap
-			_face_poly(j, [Vector2(24.0, 8.0), Vector2(22.0, 22.0), Vector2(12.0, 32.0), Vector2(0.0, 35.0), Vector2(-14.0, 32.0), Vector2(-25.0, 22.0), Vector2(-29.0, 8.0), Vector2(-26.0, -3.0), Vector2(-16.0, 0.0), Vector2(-10.0, 12.0), Vector2(-1.0, 18.0), Vector2(9.0, 19.0), Vector2(18.0, 16.0)], _c("hair"), 4.5)
-			_face_poly(j, [Vector2(17.0, 27.0), Vector2(26.0, 18.0), Vector2(30.0, 4.0), Vector2(25.0, 9.0), Vector2(21.0, 17.0), Vector2(13.0, 21.0), Vector2(7.0, 25.0)], _c("hair"), 4.0)
-			draw_polyline(PackedVector2Array([_hp(j, 7.0, 32.0), _hp(j, -3.0, 26.0), _hp(j, -13.0, 17.0)]), _c("hair2"), 4.5, true)
-			draw_polyline(PackedVector2Array([_hp(j, 7.0, 32.0), _hp(j, -3.0, 26.0), _hp(j, -13.0, 17.0)]), Color(_c("accent_hi"), 0.6), 1.5, true)
+			# Viking shield-maiden: copper-red hair, swept fringe, braided crown,
+			# face-framing braid, gold circlet with a silver Valkyrie wing.
+			_face_poly(j, [Vector2(24.0, 10.0), Vector2(25.0, 24.0), Vector2(16.0, 35.0), Vector2(3.0, 39.0), Vector2(-12.0, 37.0), Vector2(-24.0, 29.0), Vector2(-31.0, 15.0), Vector2(-30.0, 0.0), Vector2(-23.0, -6.0), Vector2(-16.0, 2.0), Vector2(-12.0, 12.0), Vector2(-2.0, 18.0), Vector2(9.0, 20.0), Vector2(18.0, 17.0)], _c("hair"), 4.5)
+			# Braid ridge crossing the top of the head.
+			draw_polyline(PackedVector2Array([_hp(j, 17.0, 31.0), _hp(j, 6.0, 36.0), _hp(j, -8.0, 35.0), _hp(j, -21.0, 28.0), _hp(j, -28.0, 16.0)]), _c("hair_sh"), 5.5, true)
+			for cp in [Vector2(13.0, 31.0), Vector2(1.0, 34.5), Vector2(-11.0, 32.0), Vector2(-22.0, 24.0)]:
+				_line(_hp(j, cp.x - 3.5, cp.y - 4.0), _hp(j, cp.x + 3.5, cp.y + 3.0), Color(_c("hair_hi"), 0.9), 2.8)
+			# Swept fringe.
+			_face_poly(j, [Vector2(18.0, 27.0), Vector2(27.0, 19.0), Vector2(31.0, 5.0), Vector2(25.0, 11.0), Vector2(20.0, 19.0), Vector2(12.0, 23.0), Vector2(7.0, 27.0)], _c("hair"), 4.0)
+			draw_polyline(PackedVector2Array([_hp(j, 9.0, 31.0), _hp(j, 15.0, 26.0), _hp(j, 19.0, 20.0)]), Color(_c("hair_hi"), 0.85), 3.0, true)
+			# Face-framing braid on the back side, pinned with a gold bead.
+			var side_pts := [Vector2(-16.0, 16.0), Vector2(-21.0, 6.0), Vector2(-22.0, -5.0), Vector2(-19.0, -15.0), Vector2(-15.0, -23.0)]
+			for k in side_pts.size():
+				var spc: Vector2 = side_pts[k]
+				_circ(_hp(j, spc.x, spc.y), 8.2, OUTLINE)
+			for k in side_pts.size():
+				var spc: Vector2 = side_pts[k]
+				var scp: Vector2 = _hp(j, spc.x, spc.y)
+				_circ(scp, 4.8, _c("hair") if k % 2 == 0 else _c("hair_hi").lerp(_c("hair"), 0.4))
+				_line(scp + Vector2(-3.4, -0.6), scp + Vector2(3.4, 1.6), Color(_c("hair_sh"), 0.85), 2.2)
+			var bead: Vector2 = _hp(j, -15.0, -25.0)
+			_circ(bead, 6.6, OUTLINE)
+			_circ(bead, 4.0, _c("accent"))
+			_circ(bead + Vector2(-1.2, -1.4), 1.4, _c("accent_hi"))
 			_draw_face(j, expr)
-			draw_polyline(PackedVector2Array([_hp(j, 8.0, 30.0), _hp(j, 14.0, 25.0), _hp(j, 18.0, 19.0)]), Color(_c("hair_hi"), 0.8), 3.0, true)
-			# hair tie
-			_circ(_hp(j, -12.0, 29.0), 9.0, OUTLINE)
-			_circ(_hp(j, -12.0, 29.0), 5.8, _c("accent"))
-			_circ(_hp(j, -13.0, 30.0), 2.0, _c("accent_hi"))
+			# Freckles across the nose and cheeks.
+			for fp in [Vector2(9.0, -0.4), Vector2(12.0, -2.2), Vector2(15.4, -3.6), Vector2(19.0, -2.0), Vector2(21.8, 0.9), Vector2(17.4, 0.4)]:
+				_circ(_hp(j, fp.x, fp.y), 0.95, Color(skin_sh.darkened(0.14), 0.9))
+			# Gold brow circlet with a silver Valkyrie wing at the temple.
+			draw_polyline(PackedVector2Array([_hp(j, -26.0, 19.5), _hp(j, 0.0, 22.5), _hp(j, 26.0, 20.5)]), OUTLINE, 9.0, true)
+			draw_polyline(PackedVector2Array([_hp(j, -26.0, 19.5), _hp(j, 0.0, 22.5), _hp(j, 26.0, 20.5)]), _c("accent"), 4.6, true)
+			draw_polyline(PackedVector2Array([_hp(j, -6.0, 23.6), _hp(j, 24.0, 22.6)]), Color(_c("accent_hi"), 0.85), 1.6, true)
+			var wc: Vector2 = _hp(j, 22.5, 21.5)
+			_poly([_hp(j, 20.0, 19.0), _hp(j, 31.0, 22.0), _hp(j, 39.0, 29.0), _hp(j, 26.0, 26.0), _hp(j, 18.0, 22.0)], _c("steel_sh"), true, 3.0)
+			_poly([_hp(j, 21.0, 21.0), _hp(j, 34.0, 29.0), _hp(j, 41.0, 40.0), _hp(j, 28.0, 33.0), _hp(j, 19.0, 24.0)], _c("steel"), true, 3.2)
+			_poly([_hp(j, 22.0, 23.0), _hp(j, 33.0, 34.0), _hp(j, 36.0, 47.0), _hp(j, 27.0, 38.0), _hp(j, 20.0, 26.0)], _c("steel_hi"), true, 3.4)
+			_line(_hp(j, 25.0, 25.0), _hp(j, 33.0, 40.0), Color(_c("steel"), 0.9), 2.0)
+			_line(_hp(j, 23.0, 23.0), _hp(j, 36.0, 31.0), Color(_c("steel_sh"), 0.9), 2.0)
+			_circ(wc, 5.6, OUTLINE)
+			_circ(wc, 3.4, _c("accent"))
+			# Gold ear stud.
+			_circ(_hp(j, -14.0, -4.0), 4.8, OUTLINE)
+			_circ(_hp(j, -14.0, -4.0), 2.9, _c("accent"))
+			_circ(_hp(j, -14.6, -4.6), 1.1, _c("accent_hi"))
 		"volt":
 			# Shaved side fade lines
 			_face_line(j, -10.0, 14.0, -15.0, 6.0, Color(_c("skin_sh"), 0.9), 2.4)
@@ -1347,3 +1531,9 @@ func _draw_front_fx(j: Dictionary, p: Dictionary) -> void:
 		draw_colored_polygon(flame, Color(aura, 0.75))
 	elif char_id == "reina":
 		draw_arc(focus, 25.0, t * 3.0, t * 3.0 + 4.4, 18, Color(aura2, 0.8), 2.6, true)
+		# Frost runes orbiting her fist.
+		for k in 4:
+			var ra := -t * 2.4 + float(k) * TAU / 4.0
+			var rp := focus + Vector2(cos(ra), sin(ra)) * 30.0
+			var rs := 4.4
+			draw_colored_polygon(PackedVector2Array([rp + Vector2(0.0, -rs), rp + Vector2(rs * 0.6, 0.0), rp + Vector2(0.0, rs), rp + Vector2(-rs * 0.6, 0.0)]), Color(aura2, 0.9))
