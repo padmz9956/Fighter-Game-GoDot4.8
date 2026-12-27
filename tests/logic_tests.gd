@@ -133,6 +133,7 @@ func _run() -> void:
 	_test_intro_cutscene()
 	_test_full_meter_aura()
 	_test_ai_aura_super_policy()
+	_test_stages()
 	# Remove the test settings file and restore the real user settings.
 	GameState.reset_settings(true)
 	GameState.settings_path = real_settings_path
@@ -1838,7 +1839,7 @@ func _test_game_state_ladder() -> void:
 	GameState.start_arcade("reina")
 	check(GameState.arcade_ladder == ["kaito", "volt", "titan"], "reina ladder never repeats herself")
 	check(not GameState.arcade_ladder.has("reina"), "ladder excludes the player character")
-	GameState.start_versus("titan", "titan", 3)
+	GameState.start_versus("titan", "titan", 4)
 	check(GameState.mode == "versus" and GameState.stage_index == 1 and GameState.p1_char == "titan" and GameState.p2_char == "titan", "versus state and stage wrap")
 
 
@@ -1994,7 +1995,7 @@ func _test_extra_modes() -> void:
 	check(GameState.p2_char == "titan" and GameState.stage_index == 1 and absf(GameState.survival_skill() - 0.465) < 0.001, "survival: next rival and skill rise")
 	check(GameState.survival_record_beaten and GameState.best_survival_score == 900 and GameState.best_survival_rivals == 1, "survival: first score sets the best record")
 	var gain2: int = GameState.advance_survival(100.0, 75.0)
-	check(gain2 == 500 + 250 + 500 and GameState.survival_score == 2150 and GameState.p2_char == "volt" and GameState.stage_index == 0, "survival: second KO score adds the streak bonus (got %d, total %d)" % [gain2, GameState.survival_score])
+	check(gain2 == 500 + 250 + 500 and GameState.survival_score == 2150 and GameState.p2_char == "volt" and GameState.stage_index == 2, "survival: second KO score adds the streak bonus and rival 3 moves to the colosseum (got %d, total %d, stage %d)" % [gain2, GameState.survival_score, GameState.stage_index])
 	check(GameState.best_survival_score == 2150 and GameState.survival_record_beaten, "survival: best score follows the run")
 
 	# ---- Survival battle: first rival, intro, loss overlay.
@@ -2088,7 +2089,7 @@ func _test_extra_modes() -> void:
 	var sb2: Node = load("res://scenes/battle.tscn").instantiate()
 	add_child(sb2)
 	sb2.set_process(false)
-	check(str(sb2.p2.char_id) == "volt" and sb2.stage.stage_index == 0 and absf(float(sb2.ai.skill) - 0.51) < 0.001, "survival carry: rival 3 is Volt on Harbor with skill 0.51")
+	check(str(sb2.p2.char_id) == "volt" and sb2.stage.stage_index == 2 and sb2.stage.ambient == "colosseum" and absf(float(sb2.ai.skill) - 0.51) < 0.001, "survival carry: rival 3 is Volt at the Colosseum with skill 0.51 (stage %d)" % int(sb2.stage.stage_index))
 	check(absf(float(sb2.p1.health) - 95.0) < 0.01 and absf(float(sb2.p1.meter) - 55.0) < 0.01 and absf(float(sb2.hud.ghost1) - 95.0) < 0.01, "survival carry: health heals by 25 to 95 and meter stays 55 (hp %.1f meter %.1f ghost %.1f)" % [float(sb2.p1.health), float(sb2.p1.meter), float(sb2.hud.ghost1)])
 	check(str(sb2.bout_label) == "SURVIVAL  ·  RIVAL 3" and str(sb2.hud.announce.get("text", "")) == "RIVAL 3" and str(sb2.hud.announce.get("sub", "")) == "VS VOLT", "survival carry: rival 3 labels (got '%s' / '%s')" % [str(sb2.hud.announce.get("text", "")), str(sb2.hud.announce.get("sub", ""))])
 	_free_battle(sb2)
@@ -2524,6 +2525,63 @@ func _make_intro() -> Node:
 	n.set_process(false)
 	n.navigate_on_finish = false
 	return n
+
+
+func _test_stages() -> void:
+	print("-- stages: third arena data, assets, select layout and battle load")
+	check(GameData.STAGES.size() == 3, "stages: three arenas are listed (got %d)" % GameData.STAGES.size())
+	var ids: Array = []
+	var ambients: Array = []
+	for st in GameData.STAGES:
+		ids.append(str(st.get("id", "")))
+		ambients.append(str(st.get("ambient", "")))
+		var bg_path := str(st.get("background", ""))
+		var mus := str(st.get("music", ""))
+		check(bg_path.begins_with("res://assets/backgrounds/") and ResourceLoader.exists(bg_path), "stages: %s background exists (%s)" % [str(st.get("id", "")), bg_path])
+		check(mus != "" and ResourceLoader.exists("res://assets/audio/music/%s.ogg" % mus), "stages: %s music track exists (%s)" % [str(st.get("id", "")), mus])
+	check(ids == ["harbor", "temple", "colosseum"], "stages: ids are harbor, temple and colosseum (got %s)" % str(ids))
+	check(ambients == ["harbor", "temple", "colosseum"], "stages: each arena has its own ambient drawer (%s)" % str(ambients))
+	var col := GameData.get_stage(2)
+	check(str(col.get("name", "")) == "ASTRAL COLOSSEUM" and str(col.get("ambient", "")) == "colosseum", "stages: third arena is the Astral Colosseum")
+	check(str(GameData.get_stage(3).get("id", "")) == "harbor" and str(GameData.get_stage(-1).get("id", "")) == "colosseum", "stages: stage lookup wraps around")
+	# The colosseum stage loads its artwork and its ambient particle set.
+	var cstage := Stage.new()
+	add_child(cstage)
+	cstage.setup(2)
+	check(cstage.bg != null and cstage.ambient == "colosseum", "stages: colosseum stage loads its artwork and ambient mode")
+	check(cstage.motes.size() >= 36 and cstage.petals.is_empty(), "stages: colosseum uses rising motes and no petals (%d motes)" % cstage.motes.size())
+	var y0: float = float((cstage.motes[0] as Dictionary).y)
+	cstage.update_particles(0.5)
+	check(float((cstage.motes[0] as Dictionary).y) < y0, "stages: colosseum motes drift upward (%.1f -> %.1f)" % [y0, float((cstage.motes[0] as Dictionary).y)])
+	cstage.queue_free()
+	# A real battle on the third arena.
+	var b = _battle("versus", "kaito", "volt", 2)
+	check(b.stage.stage_index == 2 and b.stage.bg != null and b.stage.ambient == "colosseum", "stages: versus battle loads the colosseum stage")
+	_free_battle(b)
+	# Arena select: three cards fit inside the panel, do not overlap and cycle through all arenas.
+	GameState.start_versus("kaito", "volt", 0)
+	var sel: Node = load("res://scenes/character_select.tscn").instantiate()
+	add_child(sel)
+	sel.set_process(false)
+	sel.phase = "stage"
+	sel.stage_cursor = 2
+	check(sel._stage_at(sel._stage_rect(2).get_center()) == 2, "stages: clicking the third arena card selects the colosseum")
+	for i in GameData.STAGES.size():
+		var r: Rect2 = sel._stage_rect(i)
+		check(r.position.x >= 140.0 and r.end.x <= 1140.0 and r.position.y >= 240.0 and r.end.y <= 646.0, "stages: arena card %d fits inside the arena panel (%s)" % [i + 1, str(r)])
+		if i > 0:
+			check(sel._stage_rect(i - 1).end.x < r.position.x, "stages: arena card %d does not overlap card %d" % [i + 1, i])
+	sel._move_stage(1)
+	check(sel.stage_cursor == 0, "stages: moving right from the third arena wraps to the first (got %d)" % sel.stage_cursor)
+	sel._move_stage(-1)
+	check(sel.stage_cursor == 2 and sel._stage_at(sel._stage_rect(2).get_center()) == 2, "stages: moving left from the first arena wraps back to the colosseum")
+	sel.queue_free()
+	# Survival walks through all three arenas as the rivals go on.
+	GameState.start_survival("kaito")
+	for i in 2:
+		GameState.advance_survival(60.0, 20.0)
+	check(GameState.survival_wins == 2 and GameState.stage_index == 2, "stages: survival rival 3 fights in the colosseum (stage %d)" % GameState.stage_index)
+	GameState.start_versus("kaito", "volt", 0)
 
 
 func _test_settings() -> void:

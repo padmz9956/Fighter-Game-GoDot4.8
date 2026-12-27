@@ -109,6 +109,11 @@ const STAGES := [
 		"id": "temple", "name": "CRIMSON TEMPLE", "subtitle": "HOSHIZORA SHRINE · SUNSET",
 		"background": "res://assets/backgrounds/temple.jpg", "music": "temple", "ambient": "temple",
 		"accent": Color("ffb54a"), "accent2": Color("ff5e7a")
+	},
+	{
+		"id": "colosseum", "name": "ASTRAL COLOSSEUM", "subtitle": "RING OF THE GODS · STARLIGHT",
+		"background": "res://assets/backgrounds/colosseum.jpg", "music": "temple", "ambient": "colosseum",
+		"accent": Color("ffd35a"), "accent2": Color("56f0f5")
 	}
 ]
 

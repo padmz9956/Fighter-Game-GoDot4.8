@@ -246,7 +246,7 @@ func _card_at(pos: Vector2) -> int:
 
 
 func _stage_rect(i: int) -> Rect2:
-	return Rect2(190.0 + float(i) * 470.0, 248.0, 430.0, 340.0)
+	return Rect2(160.0 + float(i) * 330.0, 252.0, 300.0, 304.0)
 
 
 func _stage_at(pos: Vector2) -> int:
@@ -889,18 +889,18 @@ func _draw_stage_overlay() -> void:
 		UIKit.round_rect(self, r, Color("0b1024"), 12)
 		var tex: Texture2D = backgrounds[i] if i < backgrounds.size() else null
 		if tex != null:
-			draw_texture_rect_region(tex, Rect2(rp.x, rp.y, r.size.x, 248.0), Rect2(0.0, 0.0, 1280.0, 720.0))
-		UIKit.gradient_v(self, Rect2(rp.x, rp.y + 168.0, r.size.x, 82.0), Color(0.03, 0.03, 0.08, 0.0), Color(0.03, 0.04, 0.1, 0.9))
+			draw_texture_rect_region(tex, Rect2(rp.x, rp.y, r.size.x, 169.0), Rect2(0.0, 0.0, 1280.0, 720.0))
+		UIKit.gradient_v(self, Rect2(rp.x, rp.y + 104.0, r.size.x, 65.0), Color(0.03, 0.03, 0.08, 0.0), Color(0.03, 0.04, 0.1, 0.9))
 		# Arena label pill.
-		UIKit.slanted_rect(self, Rect2(rp.x + 10.0, rp.y + 10.0, 88.0, 25.0), Color(0.04, 0.05, 0.12, 0.88), 5.0)
-		UIKit.text_c(self, GameData.FONT_UI, rp.x + 54.0, rp.y + 27.0, "ARENA 0%d" % (i + 1), 12, Color(accent, 0.98))
-		UIKit.text(self, GameData.FONT_DISPLAY, Vector2(rp.x + 14.0, rp.y + 296.0), str(st.get("name", "")), 40, Color("fff3d6"), 6, GameData.COL_INK, 2)
-		UIKit.text(self, GameData.FONT_UI, Vector2(rp.x + 16.0, rp.y + 322.0), str(st.get("subtitle", "")), 13, Color(GameData.COL_MUTED, 0.95))
+		UIKit.slanted_rect(self, Rect2(rp.x + 8.0, rp.y + 8.0, 80.0, 22.0), Color(0.04, 0.05, 0.12, 0.88), 5.0)
+		UIKit.text_c(self, GameData.FONT_UI, rp.x + 48.0, rp.y + 23.5, "ARENA 0%d" % (i + 1), 11, Color(accent, 0.98))
+		UIKit.text(self, GameData.FONT_DISPLAY, Vector2(rp.x + 12.0, rp.y + 212.0), str(st.get("name", "")), 32, Color("fff3d6"), 5, GameData.COL_INK, 2)
+		UIKit.text(self, GameData.FONT_UI, Vector2(rp.x + 14.0, rp.y + 238.0), str(st.get("subtitle", "")), 12, Color(GameData.COL_MUTED, 0.95))
 		if selected:
 			UIKit.round_rect(self, Rect2(rp.x - 5.0, rp.y - 5.0, r.size.x + 10.0, r.size.y + 10.0), Color(0, 0, 0, 0), 15, Color(GameData.COL_GOLD, 0.18 + 0.16 * pulse), 10)
 			UIKit.round_rect(self, Rect2(rp.x - 2.0, rp.y - 2.0, r.size.x + 4.0, r.size.y + 4.0), Color(0, 0, 0, 0), 13, Color("ffd23f"), 4)
-			UIKit.slanted_rect(self, Rect2(re.x - 150.0, re.y - 38.0, 132.0, 26.0), Color("ffd23f"), 6.0)
-			UIKit.text_c(self, GameData.FONT_UI, re.x - 84.0, re.y - 20.0, "SELECTED", 12, Color("140f20"))
+			UIKit.slanted_rect(self, Rect2(re.x - 132.0, re.y - 36.0, 118.0, 24.0), Color("ffd23f"), 6.0)
+			UIKit.text_c(self, GameData.FONT_UI, re.x - 73.0, re.y - 19.0, "SELECTED", 11, Color("140f20"))
 		else:
 			UIKit.round_rect(self, r, Color(0, 0, 0, 0), 12, Color(1, 1, 1, 0.2), 2)
 	UIKit.text_c(self, GameData.FONT_UI, 640.0, py + ph - 22.0, "A / D or ARROWS — STAGE     F / J / ENTER — START FIGHT     ESC — BACK", 14, Color(GameData.COL_GOLD, 0.95))

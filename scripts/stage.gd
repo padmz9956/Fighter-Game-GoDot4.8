@@ -38,7 +38,7 @@ func setup(index: int) -> void:
 				"sz": rng.randf_range(1.4, 3.4),
 				"kind": 1 if i % 3 == 0 else 0,
 			})
-	else:
+	elif ambient == "temple":
 		for i in 38:
 			petals.append({
 				"x": rng.randf_range(-60.0, 1340.0),
@@ -60,6 +60,18 @@ func setup(index: int) -> void:
 				"ph": rng.randf_range(0.0, TAU),
 				"sz": rng.randf_range(1.2, 2.8),
 				"kind": 0,
+			})
+	else:
+		# Astral Colosseum: stardust rising off the rune ring (cyan, gold and pink sparks).
+		for i in 48:
+			motes.append({
+				"x": rng.randf_range(70.0, 1210.0),
+				"y": rng.randf_range(130.0, 640.0),
+				"vx": rng.randf_range(-11.0, 11.0),
+				"vy": rng.randf_range(-30.0, -8.0),
+				"ph": rng.randf_range(0.0, TAU),
+				"sz": rng.randf_range(1.3, 3.6),
+				"kind": i % 3,
 			})
 	queue_redraw()
 
@@ -102,8 +114,10 @@ func _draw() -> void:
 		draw_rect(Rect2(0, 0, GameData.VIEW_W, GameData.VIEW_H), GameData.COL_BG_DARK)
 	if ambient == "harbor":
 		_draw_harbor()
-	else:
+	elif ambient == "temple":
 		_draw_temple()
+	else:
+		_draw_colosseum()
 	# Grounding shade at the very bottom for HUD legibility.
 	UIKit.gradient_v(self, Rect2(0, 560, GameData.VIEW_W, 160), Color(0.02, 0.02, 0.06, 0.0), Color(0.02, 0.02, 0.06, 0.55))
 
@@ -168,6 +182,37 @@ func _draw_temple() -> void:
 		var cols := [Color("ffc0da"), Color("ff93bd"), Color("ffe3ef")]
 		var col: Color = cols[int(p.c) % 3]
 		_petal(Vector2(float(p.x), float(p.y)), float(p.sz), float(p.rot), col)
+
+
+func _draw_colosseum() -> void:
+	# Moon halo and twin throne glows: cyan from the golden god on the left, gold from the crimson warlord on the right.
+	var pulse := 0.5 + 0.5 * sin(t * 0.85)
+	draw_circle(Vector2(643, 78), 98.0, Color(0.72, 0.9, 1.0, 0.035 + 0.02 * pulse), true, -1.0, true)
+	draw_circle(Vector2(112, 388), 150.0, Color(accent2, 0.035 + 0.025 * pulse), true, -1.0, true)
+	draw_circle(Vector2(1168, 388), 150.0, Color(accent, 0.035 + 0.025 * pulse), true, -1.0, true)
+	# Glints that circle the arena rune seal: cyan on the left half, gold on the right.
+	var cx := 690.0
+	var cy := 560.0
+	for i in 28:
+		var ang := t * 0.22 + float(i) * TAU / 28.0
+		var p := Vector2(cx + cos(ang) * 386.0, cy + sin(ang) * 92.0)
+		var rune_col := accent2 if p.x < cx else accent
+		var tw := 0.35 + 0.45 * absf(sin(t * 2.0 + float(i) * 1.9))
+		draw_circle(p, 7.5, Color(rune_col, 0.14 * tw), true, -1.0, true)
+		draw_circle(p, 2.2, Color(1.0, 1.0, 1.0, 0.75 * tw), true, -1.0, true)
+	# Soft nebula shimmer across the top of the sky.
+	UIKit.gradient_v(self, Rect2(0, 0, GameData.VIEW_W, 210), Color(0.55, 0.3, 0.85, 0.05 + 0.04 * pulse), Color(0.55, 0.3, 0.85, 0.0))
+	# Rising stardust: cyan wisps from the left, gold embers from the right, pale pink sparks everywhere.
+	for m in motes:
+		var col2: Color
+		match int(m.kind):
+			1: col2 = Color(1.0, 0.8, 0.4)
+			2: col2 = Color(1.0, 0.65, 0.9)
+			_: col2 = Color(0.45, 0.95, 1.0)
+		var a := 0.3 + 0.35 * sin(t * 2.3 + float(m.ph))
+		var sz := float(m.sz)
+		draw_circle(Vector2(float(m.x), float(m.y)), sz * 2.8, Color(col2, 0.13 * a), true, -1.0, true)
+		draw_circle(Vector2(float(m.x), float(m.y)), sz, Color(col2, 0.85 * a), true, -1.0, true)
 
 
 func _petal(c: Vector2, s: float, rot: float, col: Color) -> void:
