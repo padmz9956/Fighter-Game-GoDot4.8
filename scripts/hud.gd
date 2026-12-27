@@ -284,8 +284,9 @@ func _draw_base_hud() -> void:
 		_draw_training_hud()
 	elif mode in GameState.SCORE_MODES:
 		_draw_score_hud()
-	# Control hint strip.
-	if hint_a > 0.01:
+	# Control hint strip. Hidden while an overlay is open so it cannot sit under the
+	# overlay footer text.
+	if hint_a > 0.01 and overlay_mode == "":
 		var hint := ""
 		if mode == "training":
 			hint = "1-4: DUMMY MODE   ·   5: HITBOXES   ·   6: INPUTS   ·   R: RESET   ·   ESC: PAUSE"
@@ -651,6 +652,8 @@ func _draw_announce() -> void:
 	var fade := 1.0
 	if age > life * 0.8:
 		fade = clampf(1.0 - (age - life * 0.8) / maxf(0.05, life * 0.2), 0.0, 1.0)
+	if fade <= 0.0:
+		return
 	var pop := 1.0 + 0.4 * maxf(0.0, 1.0 - age / 0.14)
 	var size := int(float(base) * pop)
 	var cy := 286.0
@@ -663,10 +666,14 @@ func _draw_announce() -> void:
 		UIKit.slanted_rect(self, Rect2(640.0 - bw * 0.5, cy - band_h * 0.5, bw, band_h), Color(0.035, 0.04, 0.1, 0.62 * fade), 30.0)
 		draw_line(Vector2(640.0 - bw * 0.5 + 12.0, cy - band_h * 0.5), Vector2(640.0 + bw * 0.5 - 6.0, cy - band_h * 0.5), Color(accent, 0.85 * fade), 4.0, true)
 		draw_line(Vector2(640.0 - bw * 0.5 + 6.0, cy + band_h * 0.5), Vector2(640.0 + bw * 0.5 - 12.0, cy + band_h * 0.5), Color(accent, 0.85 * fade), 4.0, true)
-	_draw_big_text(txt, 640.0, cy, int(float(base) * pop), 1180.0, Color(col, fade), Color(accent, fade), 1.0, 12, Vector2(6, 7))
+	_draw_big_text(txt, 640.0, cy, int(float(base) * pop), 1180.0, col, accent, fade, 12, Vector2(6, 7))
 	var sub := str(announce.get("sub", ""))
 	if sub != "":
-		UIKit.text_c(self, GameData.FONT_UI, 640.0, cy + float(size) * 0.34 + 46.0, sub, 18, Color(GameData.COL_CREAM, fade), 5, Color(0.05, 0.04, 0.08, fade))
+		var sub_y := cy + float(size) * 0.34 + 46.0
+		var sub_w := UIKit.text_w(GameData.FONT_UI, sub, 18)
+		# Dark plate behind the line so it stays readable when a fighter stands behind it.
+		UIKit.round_rect(self, Rect2(640.0 - sub_w * 0.5 - 18.0, sub_y - 20.0, sub_w + 36.0, 30.0), Color(0.035, 0.04, 0.1, 0.74 * fade), 9, Color(accent, 0.55 * fade), 1.5)
+		UIKit.text_c(self, GameData.FONT_UI, 640.0, sub_y, sub, 18, Color(GameData.COL_CREAM, fade), 4, Color(0.05, 0.04, 0.08, fade))
 
 
 # ----------------------------------------------------------------------------
@@ -774,7 +781,7 @@ func _draw_pause_overlay() -> void:
 	var ph := 514.0
 	UIKit.round_rect(self, Rect2(px + 6.0, py + 8.0, pw, ph), Color(0, 0, 0, 0.45), 20)
 	UIKit.round_rect(self, Rect2(px, py, pw, ph), Color("10152d"), 20, Color(GameData.COL_GOLD, 0.8), 3)
-	UIKit.gradient_h(self, Rect2(px + 3.0, py + 3.0, pw - 6.0, 118.0), Color(0.38, 0.13, 0.08, 0.5), Color(0.08, 0.12, 0.3, 0.2))
+	UIKit.header_tint(self, Rect2(px + 3.0, py + 3.0, pw - 6.0, 190.0), Color(0.38, 0.13, 0.08, 0.5), Color(0.08, 0.12, 0.3, 0.2), Color("10152d"), 80.0)
 	var mode_name := "VERSUS MODE"
 	match mode:
 		"arcade":
@@ -817,7 +824,7 @@ func _draw_training_overlay() -> void:
 	var ph := 528.0
 	UIKit.round_rect(self, Rect2(px + 6.0, py + 8.0, pw, ph), Color(0, 0, 0, 0.45), 20)
 	UIKit.round_rect(self, Rect2(px, py, pw, ph), Color("10152d"), 20, Color(GameData.COL_GOLD, 0.8), 3)
-	UIKit.gradient_h(self, Rect2(px + 3.0, py + 3.0, pw - 6.0, 110.0), Color(0.38, 0.13, 0.08, 0.5), Color(0.08, 0.12, 0.3, 0.2))
+	UIKit.header_tint(self, Rect2(px + 3.0, py + 3.0, pw - 6.0, 180.0), Color(0.38, 0.13, 0.08, 0.5), Color(0.08, 0.12, 0.3, 0.2), Color("10152d"), 72.0)
 	UIKit.text_c(self, GameData.FONT_UI, 640.0, py + 30.0, "NEON RIVALS  ·  TRAINING MODE", 14, Color(GameData.COL_MUTED, 0.95))
 	_draw_big_text("TRAINING OPTIONS", 640.0, py + 78.0, 62, 520.0, GameData.COL_GOLD, GameData.COL_ORANGE, 1.0, 9, Vector2(4, 5))
 	UIKit.text_c(self, GameData.FONT_UI, 640.0, py + 122.0, "THE FIGHT STAYS PAUSED WHILE YOU CHANGE THESE.", 13, GameData.COL_MUTED)

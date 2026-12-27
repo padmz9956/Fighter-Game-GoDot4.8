@@ -246,7 +246,7 @@ func _card_at(pos: Vector2) -> int:
 
 
 func _stage_rect(i: int) -> Rect2:
-	return Rect2(190.0 + float(i) * 470.0, 242.0, 430.0, 340.0)
+	return Rect2(190.0 + float(i) * 470.0, 248.0, 430.0, 340.0)
 
 
 func _stage_at(pos: Vector2) -> int:
@@ -870,7 +870,7 @@ func _draw_stage_overlay() -> void:
 	var ph := 536.0
 	UIKit.round_rect(self, Rect2(px + 6.0, py + 8.0, pw, ph), Color(0, 0, 0, 0.45), 20)
 	UIKit.round_rect(self, Rect2(px, py, pw, ph), Color("10152d"), 20, Color(GameData.COL_GOLD, 0.8), 3)
-	UIKit.gradient_h(self, Rect2(px + 3.0, py + 3.0, pw - 6.0, 128.0), Color(0.36, 0.13, 0.08, 0.5), Color(0.08, 0.12, 0.3, 0.15))
+	UIKit.header_tint(self, Rect2(px + 3.0, py + 3.0, pw - 6.0, 174.0), Color(0.36, 0.13, 0.08, 0.5), Color(0.08, 0.12, 0.3, 0.15), Color("10152d"), 78.0)
 	var stage_tag := "VERSUS CPU (%s)  ·  FINAL STEP" % GameState.difficulty_label(GameState.versus_cpu_difficulty) if _cpu_versus() else "VERSUS MODE  ·  FINAL STEP"
 	UIKit.text_c(self, GameData.FONT_UI, 640.0, py + 34.0, stage_tag, 14, Color(GameData.COL_GOLD, 0.95))
 	UIKit.text_c(self, GameData.FONT_DISPLAY, 640.0, py + 102.0, "CHOOSE YOUR ARENA", 62, Color("fff3d6"), 10, GameData.COL_INK, 3)

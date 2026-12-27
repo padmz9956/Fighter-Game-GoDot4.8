@@ -98,6 +98,43 @@ static func gradient_h(ci: CanvasItem, rect: Rect2, left: Color, right: Color) -
 	gradient_rect(ci, rect, left, right, right, left)
 
 
+static func header_tint(ci: CanvasItem, rect: Rect2, left: Color, right: Color, base: Color, fade_from: float = 80.0, top_radius: float = 17.0) -> void:
+	# Panel header wash: horizontal colour tint that fades softly into the panel base
+	# colour, so there is no hard horizontal edge through the title or subtitle.
+	# The tint follows the panel's rounded top corners (17 px = 20 px border radius
+	# minus the 3 px inset) so it never paints a square nub outside the border.
+	var r := clampf(top_radius, 0.0, minf(rect.size.x * 0.5, rect.size.y))
+	if r <= 0.5:
+		gradient_h(ci, rect, left, right)
+	else:
+		var x0 := rect.position.x
+		var y0 := rect.position.y
+		var x1 := rect.end.x
+		var y1 := rect.end.y
+		var pts := PackedVector2Array()
+		var cols := PackedColorArray()
+		var steps := 10
+		# Top-left arc (left edge up to the top edge).
+		for i in steps + 1:
+			var a := PI + PI * 0.5 * float(i) / float(steps)
+			var p := Vector2(x0 + r + cos(a) * r, y0 + r + sin(a) * r)
+			pts.append(p)
+			cols.append(left.lerp(right, clampf((p.x - x0) / rect.size.x, 0.0, 1.0)))
+		# Top-right arc (top edge down to the right edge).
+		for i in steps + 1:
+			var a := PI * 1.5 + PI * 0.5 * float(i) / float(steps)
+			var p := Vector2(x1 - r + cos(a) * r, y0 + r + sin(a) * r)
+			pts.append(p)
+			cols.append(left.lerp(right, clampf((p.x - x0) / rect.size.x, 0.0, 1.0)))
+		# Bottom corners are square; the vertical fade reaches the base colour there.
+		pts.append(Vector2(x1, y1))
+		cols.append(right)
+		pts.append(Vector2(x0, y1))
+		cols.append(left)
+		ci.draw_polygon(pts, cols)
+	gradient_v(ci, Rect2(rect.position.x, rect.position.y + fade_from, rect.size.x, rect.size.y - fade_from), Color(base, 0.0), Color(base, 1.0))
+
+
 static func slanted_points(rect: Rect2, skew: float) -> PackedVector2Array:
 	return PackedVector2Array([
 		Vector2(rect.position.x + skew, rect.position.y),

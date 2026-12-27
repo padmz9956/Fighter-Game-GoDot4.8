@@ -403,7 +403,7 @@ func _draw_submenu() -> void:
 	var ph := 436.0
 	UIKit.round_rect(self, Rect2(px + 6.0, py + 8.0, pw, ph), Color(0, 0, 0, 0.45), 20)
 	UIKit.round_rect(self, Rect2(px, py, pw, ph), Color("10152d"), 20, Color(GameData.COL_GOLD, 0.8), 3)
-	UIKit.gradient_h(self, Rect2(px + 3.0, py + 3.0, pw - 6.0, 104.0), Color(0.38, 0.13, 0.08, 0.5), Color(0.08, 0.12, 0.3, 0.2))
+	UIKit.header_tint(self, Rect2(px + 3.0, py + 3.0, pw - 6.0, 178.0), Color(0.38, 0.13, 0.08, 0.5), Color(0.08, 0.12, 0.3, 0.2), Color("10152d"), 70.0)
 	var meta: Dictionary = SUBMENUS[submenu]
 	UIKit.text_c(self, GameData.FONT_UI, 640.0, py + 28.0, str(meta["tag"]), 14, Color(GameData.COL_MUTED, 0.95))
 	UIKit.text_c(self, GameData.FONT_DISPLAY, 640.0, py + 82.0, str(meta["title"]), 58, Color("ffd23f"), 8, GameData.COL_INK, 3)

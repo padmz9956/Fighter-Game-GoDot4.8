@@ -280,12 +280,15 @@ func _start_round(n: int) -> void:
 			headline = "TRAINING"
 			subtitle = "DUMMY: %s  ·  PRACTICE SPECIALS AND COMBOS" % training_dummy_label()
 			hold = 0.95
+		"versus_cpu":
+			# Keep the intro line short: it sits between the two fighters.
+			subtitle = "VS CPU  ·  %s" % GameState.difficulty_label(GameState.versus_cpu_difficulty)
 		"survival":
 			headline = "RIVAL %d" % GameState.survival_rival_number()
-			subtitle = "%s  ·  %s" % [bout_label, str(stage_info.get("name", ""))]
+			subtitle = "VS %s" % str(p2.data.get("name", ""))
 		"time_attack":
 			headline = "BOUT %d" % GameState.time_attack_bout_number()
-			subtitle = "%s  ·  ONE ROUND TO WIN" % bout_label
+			subtitle = "VS %s  ·  ONE ROUND" % str(p2.data.get("name", ""))
 	hud.show_announce(headline, subtitle, GameData.COL_GOLD, hold, "round", Color("ff8a1f"))
 	AudioDirector.sfx("round_start", 1.0, -2.0)
 
