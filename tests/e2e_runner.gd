@@ -283,6 +283,14 @@ func _run() -> void:
 						tb.p1.x = 320.0
 						await _tap(KEY_R)
 						check(absf(float(tb.p1.x) - (GameData.VIEW_W * 0.5 - GameData.START_X_OFFSET)) < 0.5, "R resets the player's position in training (x=%.1f)" % float(tb.p1.x))
+						await _tap(KEY_D)
+						await _tap(KEY_D)
+						check(str(tb.p1.state) == "dash" and int(tb.p1.dash_dir) == 1 and tb.p1.grounded, "double-tapping D in training starts a forward dash (state %s)" % str(tb.p1.state))
+						var dash_logged := false
+						for e in tb.training_input_log:
+							if str(e.get("text", "")) == "DASH FWD":
+								dash_logged = true
+						check(dash_logged, "the training input history logs the dash")
 						await _tap(KEY_5)
 						check(bool(tb.training_hitboxes) and tb.training_overlay.visible, "key 5 turns the hitbox view on")
 						await _tap(KEY_5)

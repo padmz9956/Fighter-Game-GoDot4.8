@@ -9,6 +9,14 @@ const FREE_STATES := ["idle", "walk_f", "walk_b", "crouch"]
 # Attack and defense both rise by 8%. A higher defense multiplier means less damage taken.
 const AURA_ATTACK_BOOST := 1.08
 const AURA_DEFENSE_BOOST := 1.08
+# Double-tap dash. The speed multipliers scale the fighter's own walk / jump speeds, so
+# faster fighters also dash farther; the times are how long each dash burst lasts.
+const DASH_FWD_TIME := 0.22
+const DASH_BACK_TIME := 0.20
+const DASH_FWD_SPEED_MULT := 2.8
+const DASH_BACK_SPEED_MULT := 2.6
+const AIR_DASH_TIME := 0.16
+const AIR_DASH_SPEED_MULT := 2.0
 
 var player_index: int = 0
 var char_id: String = "kaito"
@@ -53,6 +61,10 @@ var kd_landed: bool = false
 var kd_launch_time: float = 0.0
 var getup_t: float = 0.0
 var air_attack_used: bool = false
+var dash_dir: int = 0
+var dash_air: bool = false
+var air_dash_used: bool = false
+var air_drift: float = 0.0
 
 # Simple stats for result screens / tests.
 var total_damage_dealt: float = 0.0
@@ -113,6 +125,8 @@ func _go(new_state: String, anim: String, total: float = 999.0) -> void:
 	state_time = 0.0
 	state_total = maxf(0.02, total)
 	anim_name = anim
+	if new_state != "dash":
+		dash_air = false
 	if visual != null:
 		visual.play(anim, state_total)
 
@@ -151,6 +165,10 @@ func _reset_common(px: float, face: int) -> void:
 	kd_launch_time = 0.0
 	getup_t = 0.0
 	air_attack_used = false
+	dash_dir = 0
+	dash_air = false
+	air_dash_used = false
+	air_drift = 0.0
 	attack = {}
 	attack_key = ""
 	attack_connected = false
@@ -351,6 +369,8 @@ func update(delta: float, inp: Dictionary) -> void:
 			_update_ground_free(delta)
 		"jump":
 			_update_jump(delta)
+		"dash":
+			_update_dash(delta)
 		"land":
 			if state_time >= state_total:
 				_go("idle", "idle", 999.0)
@@ -399,6 +419,9 @@ func _update_ground_free(delta: float) -> void:
 		else:
 			start_attack(btn)
 		return
+	var dash_in := int(input.get("dash", 0))
+	if dash_in != 0 and _start_dash(dash_in, false):
+		return
 	if bool(input.get("jump", false)) and not bool(input.get("down", false)):
 		_start_jump()
 		return
@@ -445,6 +468,8 @@ func _start_jump() -> void:
 		vx = 0.0
 	else:
 		vx = move_dir * float(data.get("jump_x", 290.0)) * (1.0 if int(move_dir) == facing else 0.92)
+	air_drift = vx
+	air_dash_used = false
 	_go("jump", "jump", 999.0)
 	AudioDirector.sfx("jump", 0.95 + 0.06 * float(player_index), -7.0)
 	if battle != null:
@@ -456,6 +481,9 @@ func _update_jump(delta: float) -> void:
 	if btn != "":
 		if start_attack("a" + btn):
 			return
+	var dash_in := int(input.get("dash", 0))
+	if dash_in != 0 and _start_dash(dash_in, true):
+		return
 	air_height += vy * delta
 	vy -= GRAV * delta
 	x += vx * delta
@@ -468,6 +496,80 @@ func _update_jump(delta: float) -> void:
 		AudioDirector.sfx("land", 1.0, -6.0)
 		if battle != null:
 			battle.on_land(self)
+
+
+func can_start_dash(airborne: bool) -> bool:
+	# Grounded dashes need a free state; an air dash needs a normal jump whose one
+	# air dash is still unused.
+	if airborne:
+		return not grounded and state == "jump" and not air_dash_used
+	return grounded and is_free_state()
+
+
+func ground_dash_distance(dir: int) -> float:
+	# How far a grounded dash in the physical direction dir travels, using the same
+	# speeds and times as _start_dash.
+	var fwd: bool = dir == facing
+	var base := float(data.get("walk_f" if fwd else "walk_b", 250.0))
+	if fwd:
+		return base * DASH_FWD_SPEED_MULT * DASH_FWD_TIME
+	return base * DASH_BACK_SPEED_MULT * DASH_BACK_TIME
+
+
+func _start_dash(dir: int, airborne: bool) -> bool:
+	# dir is the physical direction tapped (-1 left, +1 right). On the ground the dash
+	# toward the opponent is the forward dash and the one away is the back dash. In the
+	# air a jump gets one dash, in the direction tapped, until it lands.
+	if dir == 0 or not can_start_dash(airborne):
+		return false
+	if airborne:
+		dash_air = true
+		dash_dir = dir
+		air_dash_used = true
+		vx = float(dir) * float(data.get("jump_x", 290.0)) * AIR_DASH_SPEED_MULT
+		_go("dash", "jump", AIR_DASH_TIME)
+	else:
+		dash_air = false
+		dash_dir = dir
+		var fwd: bool = dir == facing
+		var base := float(data.get("walk_f" if fwd else "walk_b", 250.0))
+		vx = float(dir) * base * (DASH_FWD_SPEED_MULT if fwd else DASH_BACK_SPEED_MULT)
+		_go("dash", "walk_f" if fwd else "walk_b", DASH_FWD_TIME if fwd else DASH_BACK_TIME)
+	AudioDirector.sfx("whoosh_l", 1.2 if airborne else 1.08, -9.0 if airborne else -8.0)
+	if battle != null:
+		battle.on_dash(self, airborne)
+	return true
+
+
+func _update_dash(delta: float) -> void:
+	if dash_air:
+		# An air dash is one horizontal burst while gravity keeps pulling. It lands like a
+		# jump if the fighter reaches the ground, or ends back in the normal jump with the
+		# drift the jump started with.
+		air_height += vy * delta
+		vy -= GRAV * delta
+		x += vx * delta
+		if air_height <= 0.0 and vy < 0.0:
+			air_height = 0.0
+			vy = 0.0
+			vx = 0.0
+			grounded = true
+			_go("land", "land", 0.12)
+			AudioDirector.sfx("land", 1.0, -6.0)
+			if battle != null:
+				battle.on_land(self)
+			return
+		if state_time >= state_total:
+			vx = air_drift
+			_go("jump", "jump", 999.0)
+		return
+	x += vx * delta
+	if state_time >= state_total:
+		vx = 0.0
+		if bool(input.get("down", false)):
+			_go("crouch", "crouch", 999.0)
+		else:
+			_go("idle", "idle", 999.0)
 
 
 func _update_blockstun(delta: float) -> void:
@@ -490,6 +592,7 @@ func _update_hitstun(delta: float) -> void:
 		else:
 			# A target held in the air by a multi-hit super falls again if the hits stop early.
 			vy = 0.0
+			air_drift = 0.0
 			_go("jump", "jump", 999.0)
 
 

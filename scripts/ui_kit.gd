@@ -267,7 +267,7 @@ static func draw_controls_overlay(ci: CanvasItem, active_chars: Array = [], foot
 	text(ci, GameData.FONT_UI, Vector2(gx, gy + 18), "PAUSE", 13, GameData.COL_MUTED)
 	gx += 64
 	text(ci, GameData.FONT_UI, Vector2(gx, gy + 18), "B / ESC = CANCEL", 12, GameData.COL_MUTED)
-	text(ci, GameData.FONT_UI, Vector2(lx + 16, py + 556), "DOWN = CROUCH  ·  UP = JUMP  ·  HOLD BACK = BLOCK", 12, GameData.COL_MUTED)
+	text(ci, GameData.FONT_UI, Vector2(lx + 16, py + 556), "DOWN: CROUCH · UP: JUMP · HOLD BACK: BLOCK · DOUBLE-TAP L/R: DASH", 12, GameData.COL_MUTED)
 
 	# --- Right: rules + moves ---
 	var rx := lx + card_w + 22.0
