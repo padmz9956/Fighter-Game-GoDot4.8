@@ -2576,11 +2576,12 @@ func _test_stages() -> void:
 	sel._move_stage(-1)
 	check(sel.stage_cursor == 2 and sel._stage_at(sel._stage_rect(2).get_center()) == 2, "stages: moving left from the first arena wraps back to the colosseum")
 	sel.queue_free()
-	# Survival walks through all three arenas as the rivals go on.
+	# Survival rival 3 fights in the third arena. Set the rival directly instead of calling
+	# advance_survival(), so no score is submitted and nothing is written to the user records file.
 	GameState.start_survival("kaito")
-	for i in 2:
-		GameState.advance_survival(60.0, 20.0)
-	check(GameState.survival_wins == 2 and GameState.stage_index == 2, "stages: survival rival 3 fights in the colosseum (stage %d)" % GameState.stage_index)
+	GameState.survival_wins = 2
+	GameState._apply_survival_rival()
+	check(GameState.survival_wins == 2 and GameState.p2_char == "volt" and GameState.stage_index == 2, "stages: survival rival 3 fights in the colosseum (stage %d)" % GameState.stage_index)
 	GameState.start_versus("kaito", "volt", 0)
 
 
