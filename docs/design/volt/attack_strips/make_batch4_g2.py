@@ -65,32 +65,49 @@ sys.path.insert(0, str(OUT))
 import make_sprites as ms  # noqa: E402
 import volt_attack_common as vac  # noqa: E402
 import make_batch4_review as g1rev  # noqa: E402
+from volt_common import BATCH4_FRAME_SCALE_MUL, BATCH4_SCALE  # noqa: E402
 
 # Fit table for the 10 Batch 4 cells. All three clips use the shared feet
-# anchor x=170 (lowest opaque row 385 on ground y=386). dp strike_roi = cell
-# rectangle that contains only the forward lead fist navy pixels; strike_min
-# drops small navy bits; strike_mode 'front' = forward-most fist contact edge.
-DP_POSE1_ROI = (225, 25, 300, 125)
+# anchor x=170 (lowest opaque row 385 on ground y=386). Scales and
+# size-normalization pass S1 multipliers come from the shared tables in
+# tools/sprite_configs/volt_common.py (same as tools/sprite_configs/volt.py).
+# dp strike_roi = cell rectangle that contains only the forward lead fist navy
+# pixels; strike_min drops small navy bits; strike_mode 'front' = forward-most
+# fist contact edge.
+DP_POSE1_ROI = (215, 60, 300, 160)
 DP_POSE1_MIN = 250
 DP_POSE2_ROI = (205, 80, 290, 145)
 DP_POSE2_MIN = 250
 
+
+def _muls(strip: str) -> dict:
+    return {i: m for (s, i), m in BATCH4_FRAME_SCALE_MUL.items() if s == strip}
+
+
+def mul_text(strip: str) -> str:
+    """Size-normalization pass S1 multipliers for one strip, for the report text."""
+    muls = _muls(strip)
+    if not muls:
+        return "none"
+    return ", ".join(f"pose index {i} x{m:.3f}" for i, m in sorted(muls.items()))
+
+
 FIT = {
     "fireball": vac.clip_info(
         "fireball", attack="fireball", poses=3,
-        scale=350.0 / 634.0,
+        scale=BATCH4_SCALE["fireball"], muls=_muls("fireball"),
         palm_roi=(230, 50, 330, 150), palm_min=250,
         note="Pose 2 palm thrust; live spawn point sits below the lead palm.",
     ),
     "dp": vac.clip_info(
         "dp", attack="dp", poses=3,
-        scale=350.0 / 641.0,
+        scale=BATCH4_SCALE["dp"], muls=_muls("dp"),
         strike_roi=DP_POSE2_ROI, strike_min=DP_POSE2_MIN, strike_mode="front",
         note="Live active 9.2-48.5% covers poses 1+2: pose 1 lead hand and pose 2 forward lead fist are checked; the raised overhead rear fist sits left of box x170.",
     ),
     "super": vac.clip_info(
         "super", attack="super", poses=4,
-        scale=350.0 / 500.0,
+        scale=BATCH4_SCALE["super"], muls=_muls("super"),
         palm_roi=(190, 90, 330, 180), palm_min=250,
         note="Pose 2 storm push; live spawn point sits below the thrust palms.",
     ),
@@ -249,7 +266,7 @@ def gap_check(cleaned, strip: str, pos: int, info: dict,
     if not checks:
         return None
     arr = np.asarray(cleaned)
-    scale = FIT[strip]["scale"]
+    scale = FIT[strip]["scale"] * FIT[strip].get("muls", {}).get(pos, 1.0)
     ox, oy = origins[strip][pos]
 
     def to_cell(rx: float, ry: float) -> tuple[int, int]:
@@ -412,20 +429,24 @@ def write_report(rows: list[dict], hitboxes: dict[str, dict], spawns: dict[str, 
         "dp pose 3 thigh-gap neck widened 7 source px per side over 24 source rows (336 px) in dp/raw_p3_fit.png. "
         "Split: shared pocket-seal split (split_volt).",
         "Suit cleanup: simplify_suit_gold (two cloth tones: light 240,177,41 / shadow 198,125,12; ink, edges, other colours and alpha untouched).",
-        "Fit table: fireball 350/634=0.552050 (3 poses)  •  dp 350/641=0.546022 (3 poses)  •  super 350/500=0.700000 (4 poses). "
+        "Fit table: fireball 350/634=0.552050 (3 poses)  •  dp 350/641=0.546022 (3 poses)  •  super 352/486=0.724280 (4 poses). "
         "Anchor: feet x=170 for all three clips (no center-anchor fallback).",
+        "Size-normalization pass S1 (playtest: sprites looked bigger/smaller from clip to clip): fireball per-pose multipliers: "
+        f"{mul_text('fireball')}  •  dp: {mul_text('dp')}  •  super: {mul_text('super')} (super strip scale 350/500 -> 352/486, "
+        "super 337/328/350/340 -> 349/339/362/352 px; shared with volt_common BATCH4_FRAME_SCALE_MUL/BATCH4_SCALE and volt.py).",
         "Live dp hitbox: scripts/game_data.gd make_dp_attack() box [0.0, -356.0, 132.0, 250.0], read with fighter.gd get_active_hitbox() "
         f"(top = feet + box[1], extends down by box[3]) -> cell rect x{dp_hb['x0']}..{dp_hb['x1']} y{dp_hb['y0']}..{dp_hb['y1']} "
         "(the live ATTACKS table has no dp entry). "
         "Live dp timing: startup 0.07/1.06 + active 0.30/1.06 inside the 0.72 s state -> active 9.2-48.5%, covering pose 1 and the first half of pose 2. "
-        "Strike limbs: pose 1 lead hand (ROI x225..300 y25..125) and pose 2 forward lead fist (ROI x205..290 y80..145); "
+        f"Strike limbs: pose 1 lead hand (ROI x{DP_POSE1_ROI[0]}..{DP_POSE1_ROI[2]} y{DP_POSE1_ROI[1]}..{DP_POSE1_ROI[3]}) and pose 2 forward lead fist (ROI x{DP_POSE2_ROI[0]}..{DP_POSE2_ROI[2]} y{DP_POSE2_ROI[1]}..{DP_POSE2_ROI[3]}); "
         "strike point = forward-most contact edge, measured from the built cell.",
         "Live spawn heights: scripts/game_data.gd SPECIALS[\"volt\"][\"height\"]=198.0 (fireball), "
         "SUPERS[\"volt\"][\"height\"]=182.0 (super); spawn x offset 78.0 from scripts/battle.gd spawn_projectile(). "
         f"Spawn point = (170+78, 386-height) = fireball (248,188), super (248,204).",
         f"Spawn-height rule: spawn x inside the pose 2 palm x-span or <= {SPAWN_BACK_MAX:.0f} px outside it (behind or ahead); "
         f"spawn y 0..{SPAWN_GAP_MAX:.0f} px below the palm lower edge. The 70 px limit is a fit tolerance (20% of the 350 px figure height, "
-        "about one glove-to-forearm drop), not a roster measurement; fireball sits 67 px below palm y121 and super 48 px below palm y156.",
+        f"about one glove-to-forearm drop), not a roster measurement; fireball sits {spawns['fireball#1']['gap_below']} px below palm "
+        f"y{spawns['fireball#1']['palm_bbox'][3]} and super {spawns['super#1']['gap_below']} px below palm y{spawns['super#1']['palm_bbox'][3]}.",
         "Open-gap check: all 10 poses, 28 gap windows mapped from raw strip coords; every 5x5 sample block clear "
         f"(>= {GAP_BLOCK_CLEAR_MIN:.0%} clear alpha; narrow cell gaps are 4-5 px wide at this scale), "
         f"window clear alpha >= {GAP_CLEAR_MIN:.2f}, near-ink px <= {GAP_INK_MAX} (no pocket-seal ink fill).",
@@ -736,7 +757,7 @@ def _draw_summary(board: Image.Image, rows: list[dict], hitboxes: dict, spawns: 
     spec = [
         "480×400 px cells, one pose per cell; 10 cells cover the 3 Batch 4 strips (fireball 3, dp 3, super 4).",
         "Guides: lowest opaque row 385 on ground line y=386; feet anchor x=170 for all three clips (no center-anchor fallback).",
-        f"Fit scales: fireball 350/634 (0.5521), dp 350/641 (0.5460), super 350/500 (0.7000). Heights: fireball {heights['fireball']}, dp {heights['dp']}, super {heights['super']} px.",
+        f"Fit scales: fireball 350/634 (0.5521), dp 350/641 (0.5460), super 352/486 (0.7243). Heights: fireball {heights['fireball']}, dp {heights['dp']}, super {heights['super']} px. Size-normalization pass S1 multipliers: dp {mul_text('dp')}; super strip 350/500 -> 352/486.",
         "Split: shared pocket-seal split (split_volt). Gold two-tone cleanup after each cell. Fit retakes: fireball pose 3 fingertips pulled 40 px back; dp pose 2 leg-gap mouth widened 4 px per side; dp pose 3 thigh-gap neck widened 7 px per side.",
         "Design cells: the real config builds these cells in the full 31-clip sheet (70 frames, full 31-clip G3 PASS); compiled and wired in G4 (567/567 checks); Batches 0–3 cells unchanged.",
     ]
@@ -751,7 +772,7 @@ def _draw_summary(board: Image.Image, rows: list[dict], hitboxes: dict, spawns: 
         "fireball pose 3 retake: salute fingertips stay whole, pulled 40 px back along the finger axis; old fringe cleared. 6,110 px arm/head gap stays open through split_volt (2/2 samples clear, 19 px ink).",
         "dp retakes: pose 2 raised-knee gap mouth widened 4 source px per side over 30 source rows (240 px); pose 3 thigh-gap neck widened 7 source px per side over 24 source rows (336 px) in dp/raw_p3_fit.png, 0 sealed pocket. dp pose 2 under-jaw wedge (121 px, ~6×8 cell px) is retained neck shadow, not a limb gap.",
         "dp hitbox: live make_dp_attack box x170..302 y30..280, active 9.2-48.5% (poses 1+2). Pose 1 lead hand and pose 2 forward fist are 100% in box; the raised overhead rear fist sits 31 px left of box x170.",
-        "Spawn note: 70 px is a fit tolerance (20% of the 350 px figure height, about one glove-to-forearm drop), not a roster measurement: fireball 67 px below palm, super 48 px; red line and crosshair mark the live spawn point on pose 2.",
+        f"Spawn note: 70 px is a fit tolerance (20% of the 350 px figure height, about one glove-to-forearm drop), not a roster measurement: fireball {fb['gap_below']} px below palm, super {su['gap_below']} px; red line and crosshair mark the live spawn point on pose 2.",
         "All 10 cells use feet anchor x=170; the real config builds them at the same fit scales and feet anchor; wired in G4 (567/567 checks). Batches 0–3 unchanged. Gap rule: 5×5 sample block ≥60% clear, window ≥60% clear alpha, ink ≤60 px; 28 windows checked.",
     ]
     titles = ("CELL SPEC & FIT",

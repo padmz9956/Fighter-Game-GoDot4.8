@@ -3,12 +3,13 @@ Cell: 480x400  •  ground line y=386 (lowest opaque row 385)  •  anchor x=170
 Source: G1 raw copies in raw/ (4/4 hash-match .tools/sprites/raw_volt). Split: shared pocket-seal split (split_volt).
 Suit cleanup: simplify_suit_gold (two cloth tones: light 240,177,41 / shadow 198,125,12; ink, edges, other colours and alpha untouched).
 Fit table (G2 approved; shared with tools/sprite_configs/volt.py for Batch 1): jab 350/660=0.530303  •  straight 350/650=0.538462  •  hk 0.605000  •  chk 0.580000
+Size-normalization pass S1 (playtest: sprites looked bigger/smaller from clip to clip): chk per-pose fit multipliers: pose 0 x1.070, pose 1 x0.800, pose 2 x0.910 (chk 213/292/253 -> 228/234/230 px; same fit in volt_common BATCH1_FRAME_SCALE_MUL and volt.py).
 G2 fit retakes: straight pose 2 trailing limbs tucked 90 px; chk pose 2 sweeping leg lifted 41 deg into the sweep box; hk pose 2 high open hand tucked 18 px from the cell edge (raw strips rebuilt; G1 check passes 12/12; sources in .tools/volt_attacks/batch1/g2/retake/).
 Skin & cowl retouch: exposed face skin recolored to design Warm Skin #9A5C3D (base 154,92,61; shadow 110,64,42; light 184,118,74) on all 12 poses; hk pose 2 side hair + exposed ear repainted as Midnight Navy cowl with a cyan temple bolt; silver top hair kept (retouch_skin_mask.py, raw strips rebuilt; G1 check passes 12/12).
 Jab arm/gap retouch: pose 1 rear arm bent outward and pose 2 palm-out hand replaced with a relaxed hanging hand under the wrist seam; both arm-to-torso gaps open to the outer green, so the shared cutout keeps them transparent (retouch_jab_arm.py via retouch_skin_mask.py).
 Hitboxes: read live from scripts/game_data.gd ATTACKS lp/hp/hk/chk = [x_forward, y_from_feet, width, height]; cell rect = [170+x_forward .. +width, 386+y_from_feet-height .. 386+y_from_feet].
 Strike point: forward-most knuckle / heel contact edge (jab, straight, hk) or sweep-boot centre (chk), measured from the built cell.
-G2 status: APPROVED — 12/12 cells pass; partial pose 2 limb overlaps accepted (straight 59% glove, hk 19% boot, chk 78% boot, toe 22 px past box).
+G2 status: APPROVED — 12/12 cells pass; partial pose 2 limb overlaps reported (jab 100% glove, straight 59% glove, hk 19% boot, chk 79% boot, toe 24 px inside box).
 
 pose           cell     bbox x/y              size     margins L/R/T/B    lowest  ground  anchor x (feet)  err     holes  clean px  status
 jab#0         480x400  x 84..262 y 36..385  179x350  L 84 R217 T36 B14    385    y=386  170.3  +0.31     0    9755    OK
@@ -20,22 +21,22 @@ straight#2    480x400  x100..258 y 36..385  159x350  L100 R221 T36 B14    385   
 hk#0          480x400  x122..289 y 36..385  168x350  L122 R190 T36 B14    385    y=386  170.3  +0.25     0   12335    OK
 hk#1          480x400  x 12..340 y 41..385  329x345  L 12 R139 T41 B14    385    y=386  169.6  -0.43     0    6432    OK
 hk#2          480x400  x 64..309 y 39..385  246x347  L 64 R170 T39 B14    385    y=386  170.4  +0.37     0   11503    OK
-chk#0         480x400  x 72..291 y173..385  220x213  L 72 R188 T173 B14    385    y=386  169.6  -0.41     0    7926    OK
-chk#1         480x400  x 80..400 y 94..385  321x292  L 80 R 79 T94 B14    385    y=386  170.4  +0.39     0    8985    OK
-chk#2         480x400  x 77..282 y133..385  206x253  L 77 R197 T133 B14    385    y=386  169.7  -0.32     0   10011    OK
+chk#0         480x400  x 66..300 y158..385  235x228  L 66 R179 T158 B14    385    y=386  170.2  +0.20     0    9251    OK
+chk#1         480x400  x 98..354 y152..385  257x234  L 98 R125 T152 B14    385    y=386  170.3  +0.33     0    5317    OK
+chk#2         480x400  x 85..272 y156..385  188x230  L 85 R207 T156 B14    385    y=386  169.6  -0.43     0    8072    OK
 
 Hitbox overlay check (pose 2 = active hit pose):
 pose           hitbox (cell px)      strike pt   box fwd/high (game units)   limb px  in-box px  limb in box  strike in box  status
 jab#1         x220..320 y 80..128    (311,107)    50–150 fwd / 258–306 high        742       742       100%        YES          OK
 straight#1    x226..354 y 64..122    (250,100)    56–184 fwd / 264–322 high        642       380        59%        YES          OK
 hk#1          x228..364 y 44..114    (340,107)    58–194 fwd / 272–342 high       1962       372        19%        YES          OK
-chk#1         x212..378 y238..288    (354,258)    42–208 fwd / 98–148 high       1789      1400        78%        YES          OK
+chk#1         x212..378 y238..288    (318,283)    42–208 fwd / 98–148 high       1155       916        79%        YES          OK
 
 Fit notes (visible on the overlay; computed from the measured overlay data):
   jab#1: strike point (311,107) inside the lp box x220..320 y80..128; 742/742 striking-limb px in box (100%). Lead glove fully inside the box.
   straight#1: strike point (250,100) inside the hp box x226..354 y64..122; 380/642 striking-limb px in box (59%). Punch knuckles and fist centre inside; wrist/back half of the glove starts behind the box left edge.
   hk#1: strike point (340,107) inside the hk box x228..364 y44..114; 372/1962 striking-limb px in box (19%). Rightmost heel contact edge inside; upper boot overlaps the box and the lower heel hangs below it.
-  chk#1: strike point (354,258) inside the chk box x212..378 y238..288; 1400/1789 striking-limb px in box (78%). Sweeping shin and boot sit in the box height band; toe tip x400 reaches 22 px past the box right edge.
+  chk#1: strike point (318,283) inside the chk box x212..378 y238..288; 916/1155 striking-limb px in box (79%). Sweeping boot sits in the box height band; toe tip x354 ends 24 px inside the box right edge.
 
 Skin check (design Warm Skin #9A5C3D; palette shadow 110,64,42 / base 154,92,61 / light 184,118,74):
 SKIN: 12/12 cells pass  •  min near-palette 92.9%
@@ -49,9 +50,9 @@ straight#2       464    140, 89, 47     95.3%        OK
 hk#0             153    154, 91, 60     93.5%        OK
 hk#1             146    152, 90, 60     95.9%        OK
 hk#2             499    155, 92, 60     95.6%        OK
-chk#0            247    153, 90, 58     94.7%        OK
-chk#1            404    153, 91, 60     97.0%        OK
-chk#2            329    154, 91, 60     97.3%        OK
+chk#0            274    153, 91, 59     96.4%        OK
+chk#1            263    152, 90, 59     97.0%        OK
+chk#2            266    154, 92, 60     98.1%        OK
 HK#1 cowl check (cell rect x124..144 y68..86): navy 90%  •  cyan temple bolt 56 px  •  side hair 0 px  •  exposed side skin 0 px  •  OK
 Jab arm gap check (cell alpha clear in the arm-to-torso gap; old ink pockets fail):
 jab#0         4/4 5x5 gap sample blocks clear  •  726 near-ink px in gap ROI x110..148 y149..242  •  OK  •  (165,300)->(134,165) clear (165,340)->(134,186) clear (160,370)->(131,202) clear (140,428)->(121,233) clear
@@ -59,6 +60,6 @@ jab#1         4/4 5x5 gap sample blocks clear  •  477 near-ink px in gap ROI x
 
 raw sync: raw/ copies match .tools/sprites/raw_volt for 4/4 strips  •  Batch 0 raw copies unchanged 12/12
 TOTAL 12/12 cells OK  •  overflow 0  •  border cuts 0  •  enclosed holes>=30px 0  •  ground line mismatches 0  •  max anchor error 0.43px  •  hitbox checks 4/4  •  skin checks 12/12  •  HK#1 cowl OK  •  jab arm gap checks 2/2
-MIN margins: left 11px  right 79px  top 35px  bottom 14px
-SUIT cleanup: 110164px changed in 12/12 poses (interior gold snapped to the two cloth tones; fold lines kept; no alpha change).
+MIN margins: left 11px  right 125px  top 35px  bottom 14px
+SUIT cleanup: 105882px changed in 12/12 poses (interior gold snapped to the two cloth tones; fold lines kept; no alpha change).
 STATUS: ALL CELLS PASS

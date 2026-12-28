@@ -37,10 +37,12 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tools" / "sprite_configs"))
 sys.path.insert(0, str(OUT))
 import volt_attack_common as vac  # noqa: E402
+from volt_common import BATCH1_FRAME_SCALE_MUL, BATCH1_SCALE  # noqa: E402
 
 # Fit table for the 12 Batch 1 cells. G2 approved: the real builder config
-# (tools/sprite_configs/volt.py) uses these same scales and raw copies for the
-# Batch 1 attack entries.
+# (tools/sprite_configs/volt.py) uses these same scales, raw copies and
+# size-normalization multipliers for the Batch 1 attack entries; both read the
+# shared tables in tools/sprite_configs/volt_common.py.
 # strike_roi = cell rectangle that contains only the striking glove / boot
 # navy pixels; strike_min = minimum connected navy area (drops small bits);
 # strike_mode 'front' = forward-most knuckle / heel contact edge,
@@ -49,30 +51,30 @@ import volt_attack_common as vac  # noqa: E402
 FIT = {
     "jab": vac.clip_info(
         "jab", attack="lp",
-        scale=350.0 / 660.0, strike_roi=(250, 80, 322, 132),
+        scale=BATCH1_SCALE["jab"], strike_roi=(250, 80, 322, 132),
         strike_min=250, strike_mode="front",
         note="Lead fist and forearm are fully inside the lp box.",
     ),
     "straight": vac.clip_info(
         "straight", attack="hp",
-        scale=350.0 / 650.0, strike_roi=(210, 75, 320, 130),
+        scale=BATCH1_SCALE["straight"], strike_roi=(210, 75, 320, 130),
         strike_min=250, strike_mode="front",
         note="Punch knuckles and fist centre are inside the hp box; the wrist/back half of the "
              "glove starts behind the box left edge.",
     ),
     "hk": vac.clip_info(
         "hk", attack="hk",
-        scale=0.605, strike_roi=(250, 55, 372, 190),
+        scale=BATCH1_SCALE["hk"], strike_roi=(250, 55, 372, 190),
         strike_min=300, strike_mode="front",
         note="Heel contact edge sits inside the hk box; the lower heel hangs below the box "
              "(upper boot overlaps the box).",
     ),
     "chk": vac.clip_info(
         "chk", attack="chk",
-        scale=0.58, strike_roi=(225, 220, 425, 305),
+        scale=BATCH1_SCALE["chk"], strike_roi=(205, 240, 372, 335),
+        muls={i: m for (strip, i), m in BATCH1_FRAME_SCALE_MUL.items() if strip == "chk"},
         strike_min=300, strike_mode="centroid",
-        note="Sweeping boot sits in the 98–148 high box; 78% of boot pixels are inside. "
-             "The toe tip reaches x400 (22 px past the box right edge).",
+        note="Sweeping boot sits in the 98–148 high box; see the measured toe tip in the report.",
     ),
 }
 CLIPS = ["jab", "straight", "hk", "chk"]
@@ -159,9 +161,28 @@ def hit_tail(key: str, hit: dict, hb: dict, clip: dict) -> str:
     if key == "chk":
         lx = hit["limb_bbox"][2]
         over = lx - hb["x1"]
-        return (f" Sweeping shin and boot sit in the box height band; toe tip x{lx} "
-                f"reaches {over} px past the box right edge.")
+        if over > 0:
+            return (f" Sweeping boot sits in the box height band; toe tip x{lx} "
+                    f"reaches {over} px past the box right edge.")
+        return (f" Sweeping boot sits in the box height band; toe tip x{lx} "
+                f"ends {-over} px inside the box right edge.")
     return ""
+
+
+def box_phrase(key: str, hit: dict, hb: dict) -> str:
+    """Measured toe-tip phrase for the chk box (px inside or past the right edge)."""
+    over = hit["limb_bbox"][2] - hb["x1"]
+    if over > 0:
+        return f"toe {over} px past box"
+    return f"toe {-over} px inside box"
+
+
+def mul_text(strip: str) -> str:
+    """Size-normalization pass S1 multipliers for one strip, for the report text."""
+    muls = {i: m for (s, i), m in BATCH1_FRAME_SCALE_MUL.items() if s == strip}
+    if not muls:
+        return "none"
+    return ", ".join(f"pose {i} x{m:.3f}" for i, m in sorted(muls.items()))
 
 
 def write_report(rows: list[dict], hitboxes: dict[str, dict]) -> bool:
@@ -174,6 +195,8 @@ def write_report(rows: list[dict], hitboxes: dict[str, dict]) -> bool:
         "Suit cleanup: simplify_suit_gold (two cloth tones: light 240,177,41 / shadow 198,125,12; ink, edges, other colours and alpha untouched).",
         "Fit table (G2 approved; shared with tools/sprite_configs/volt.py for Batch 1): "
         "jab 350/660=0.530303  •  straight 350/650=0.538462  •  hk 0.605000  •  chk 0.580000",
+        "Size-normalization pass S1 (playtest: sprites looked bigger/smaller from clip to clip): chk per-pose fit multipliers: "
+        f"{mul_text('chk')} (chk 213/292/253 -> 228/234/230 px; same fit in volt_common BATCH1_FRAME_SCALE_MUL and volt.py).",
         "G2 fit retakes: straight pose 2 trailing limbs tucked 90 px; chk pose 2 sweeping leg lifted 41 deg into the sweep box; "
         "hk pose 2 high open hand tucked 18 px from the cell edge (raw strips rebuilt; G1 check passes 12/12; sources in .tools/volt_attacks/batch1/g2/retake/).",
         "Skin & cowl retouch: exposed face skin recolored to design Warm Skin #9A5C3D (base 154,92,61; shadow 110,64,42; light 184,118,74) "
@@ -183,7 +206,11 @@ def write_report(rows: list[dict], hitboxes: dict[str, dict]) -> bool:
         "both arm-to-torso gaps open to the outer green, so the shared cutout keeps them transparent (retouch_jab_arm.py via retouch_skin_mask.py).",
         "Hitboxes: read live from scripts/game_data.gd ATTACKS lp/hp/hk/chk = [x_forward, y_from_feet, width, height]; cell rect = [170+x_forward .. +width, 386+y_from_feet-height .. 386+y_from_feet].",
         "Strike point: forward-most knuckle / heel contact edge (jab, straight, hk) or sweep-boot centre (chk), measured from the built cell.",
-        "G2 status: APPROVED — 12/12 cells pass; partial pose 2 limb overlaps accepted (straight 59% glove, hk 19% boot, chk 78% boot, toe 22 px past box).",
+        "G2 status: APPROVED — 12/12 cells pass; partial pose 2 limb overlaps reported ("
+        + ", ".join(f"{r['strip']} {int(round(r['hit']['frac'] * 100))}% "
+                    f"{'boot' if r['strip'] not in ('jab', 'straight') else 'glove'}"
+                    + (f", {box_phrase(r['strip'], r['hit'], hitboxes[r['strip']])}" if r['strip'] == 'chk' else '')
+                    for r in rows if r.get('hit')) + ").",
     ]
     gap_rows = [r for r in rows if r.get("gap")]
     gap_block = [
@@ -221,7 +248,12 @@ def draw_summary(board, rows: list[dict], hitboxes: dict[str, dict]):
     spec = [
         "480×400 px cells, one pose per cell; 12 cells cover the 4 signature strips (3 poses each).",
         "Feet sit on ground line y = 386 (lowest opaque row 385). Anchor x = 170 for all 12 poses (feet band, same as Batch 0 standing/movement cells).",
-        "Fit scales: jab 350/660 (0.5303), straight 350/650 (0.5385), hk 0.6050, chk 0.5800. Cell heights: jab 350/351/348, straight 350/350/350, hk 350/345/347, chk 213/292/253.",
+        "Fit scales: jab 350/660 (0.5303), straight 350/650 (0.5385), hk 0.6050, chk 0.5800. Cell heights: jab "
+        + "/".join(str(r["bh"]) for r in rows if r["strip"] == "jab") + ", straight "
+        + "/".join(str(r["bh"]) for r in rows if r["strip"] == "straight") + ", hk "
+        + "/".join(str(r["bh"]) for r in rows if r["strip"] == "hk") + ", chk "
+        + "/".join(str(r["bh"]) for r in rows if r["strip"] == "chk")
+        + f". Size-normalization pass S1 multipliers: chk {mul_text('chk')} (shared with volt_common and volt.py).",
         "Split: shared pocket-seal split. Gold two-tone cleanup applied after each cell. The same fit now builds in tools/sprite_configs/volt.py (Batch 1 entries, 20 clips / 36 frames).",
     ]
     hits = {r["strip"]: r["hit"] for r in rows if r["hit"]}
@@ -262,8 +294,12 @@ def draw_summary(board, rows: list[dict], hitboxes: dict[str, dict]):
         "Skin: all 12 faces recolored to Warm Skin #9A5C3D (shadow 110,64,42 / base 154,92,61 / light 184,118,74) so raw and G2 previews match.",
         "HK#1 cowl: side hair + exposed ear repainted as Midnight Navy cowl with a cyan temple bolt; silver top hair kept (sources: retouch_skin_mask.py).",
         "Jab arm fix: pose 1 rear arm bent outward; pose 2 palm-out hand redrawn relaxed and hanging under the wrist seam. Both arm-to-torso gaps are open (retouch_jab_arm.py).",
-        f"Visible fit notes: straight glove {sp}% in box (knuckles and fist centre inside); hk heel contact edge inside while the lower heel hangs below the box ({hp}% of boot px); chk toe tip x{chk_lx} reaches {chk_over} px past the box right edge ({cp}% of boot px inside). Same-clip poses keep one scale.",
-        "G2 approved: partial pose 2 limb overlaps accepted (straight glove 59%, hk boot 19%, chk boot 78% with toe 22 px past the box). This script writes design cells only; the real config builds the sheet.",
+        f"Visible fit notes: straight glove {sp}% in box (knuckles and fist centre inside); hk heel contact edge inside while the lower heel hangs below the box ({hp}% of boot px); chk boot {cp}% in box, {box_phrase('chk', hits['chk'], hitboxes['chk'])} (toe tip x{chk_lx}). Size-normalization pass S1: chk {mul_text('chk')}.",
+        "G2 approved: partial pose 2 limb overlaps reported ("
+        + ", ".join(f"{k} {int(round(hits[k]['frac'] * 100))}% {'glove' if k in ('jab', 'straight') else 'boot'}"
+                    + (f" with {box_phrase('chk', hits['chk'], hitboxes['chk'])}" if k == 'chk' else '')
+                    for k in CLIPS if k in hits)
+        + "). This script writes design cells only; the real config builds the sheet.",
     ]
     titles = ("CELL SPEC & FIT",
               "G2 CHECKS — ALL PASS" if n_ok == len(rows) else "G2 CHECKS — CHECK FAILED",

@@ -92,23 +92,23 @@ STEADY_STRIPS = ("idle", "walk_f", "jump", "block", "hit", "hit_crouch", "win")
 TRANSITION_STRIPS = ("knockdown", "getup")
 # Attack height rule: jab / straight / hk are near-standing and must stay
 # within HEIGHT_LIMIT; the crouched, sweeping, air, special and super attack
-# strips must stay inside their G2 cell height bands: chk 213/292/253, lk
-# 349/332/350, clp 286/294/330, chp 354/370/360, clk 322/325/330, alp 350/323/341,
-# ahp 350/340/349, alk 349/350/345, ahk 350/336/347, fireball 349/341/350, dp
-# 348/349/350, super 337/328/350/340 px.
+# strips must stay inside their G2 cell height bands after size-normalization
+# pass S1: chk 228/234/230, lk 349/345/350, clp 295/294/351, chp 300/370/349,
+# clk 289/349/352, alp 350/323/341, ahp 350/340/349, alk 349/350/345, ahk
+# 350/336/347, fireball 349/341/350, dp 313/349/350, super 349/339/362/352 px.
 ATTACK_HEIGHT_BOUNDS = {
-    "chk": (150, 330),
-    "lk": (300, 380),
-    "clp": (250, 360),
-    "chp": (320, 400),
-    "clk": (280, 360),
+    "chk": (200, 270),
+    "lk": (330, 370),
+    "clp": (270, 370),
+    "chp": (285, 390),
+    "clk": (270, 370),
     "alp": (310, 370),
     "ahp": (320, 370),
     "alk": (320, 370),
     "ahk": (315, 370),
     "fireball": (315, 370),
-    "dp": (320, 370),
-    "super": (310, 370),
+    "dp": (295, 370),
+    "super": (310, 380),
 }
 HEIGHT_LIMIT = 10
 
@@ -450,22 +450,24 @@ def write_report(d: dict) -> str:
         "Raw source: docs/design/volt/movement_strip/raw (Batch 0) + docs/design/volt/attack_strips/raw (Batch 1 G2 approved; Batch 2 G2 checked; Batch 3 G2 checked; Batch 4 G2 checked); approved G1 copies, hash-checked against .tools/sprites/raw_volt",
         "Outputs: assets/fighters/volt/volt_sheet.png + volt_manifest.json",
         "Single owner: tools/sprite_configs/volt_common.py owns split_volt, simplify_suit_gold and the Batch 0 + Batch 1 + Batch 2 + Batch 3 + Batch 4 tables; fit_check_config.py re-exports the helpers and Batch 0 tables; cleanup runs via CONFIG['post_frame'] after each cell build.",
+        "Size-normalization pass S1 (playtest: sprites looked bigger/smaller from clip to clip): per-pose frame_scale_mul entries and the super strip scale normalize the character size against idle (352 px) and crouch (300 px); the G2 design cells, reports and boards were rebuilt at the same fit, so every built cell again equals its G2 cell.",
         "",
         f"SCOPE: {d['scope_label']} — {len(d['present'])}/31 clips, {len(rows)}/{PLAN_FULL_FRAMES} frames.",
     ]
     if all(c in d["present"] for c in BATCH1_CLIPS):
-        lines.append("Batch 1 (G2 approved): jab, straight, hk and chk use the approved G2 cells and fit scales; "
-                     "partial pose 2 limb overlaps accepted (straight 59% glove, hk 19% boot, chk 78% boot, toe 22 px past box).")
+        lines.append("Batch 1 (G2 approved): jab, straight, hk and chk use the approved G2 cells, fit scales and size-normalization "
+                     "multipliers; partial pose 2 limb overlaps reported (straight 59% glove, hk 19% boot, chk 79% boot, toe 24 px inside the box right edge).")
     if all(c in d["present"] for c in BATCH2_CLIPS):
-        lines.append("Batch 2 (G2 checked): lk, clp, chp and clk use the Batch 2 G2 cells and fit scales in plan order; "
-                     "partial pose 2 limb overlaps reported (lk 85% boot, chp 34% glove top, clk 62% boot).")
+        lines.append("Batch 2 (G2 checked): lk, clp, chp and clk use the Batch 2 G2 cells, fit scales and size-normalization "
+                     "multipliers in plan order; partial pose 2 limb overlaps reported (lk 98% boot, chp 34% glove top, clk 71% boot).")
     if all(c in d["present"] for c in BATCH3_CLIPS):
         lines.append("Batch 3 (G2 checked, shared center anchor): alp, ahp, alk and ahk use the Batch 3 G2 cells, fit scales "
                      "and center anchor in plan order; strike points and strike limbs sit in the live boxes "
                      "(alp 100% glove, ahp 100% fist, alk 99% boot, ahk 100% boot).")
     if all(c in d["present"] for c in BATCH4_CLIPS):
-        lines.append("Batch 4 (G2 checked, feet anchor): fireball, dp and super use the Batch 4 G2 cells, fit scales "
-                     "and feet anchor in plan order; live dp hitbox 2/2 on active poses 1+2, live spawn heights 2/2 "
+        lines.append("Batch 4 (G2 checked, feet anchor): fireball, dp and super use the Batch 4 G2 cells, fit scales, "
+                     "size-normalization multipliers (dp pose 0 x0.90, super strip 352/486) and feet anchor in plan order; "
+                     "live dp hitbox 2/2 on active poses 1+2, live spawn heights 2/2 "
                      "(fireball 198 px, super 182 px), skin 10/10 and open gaps 10/10 over 28 windows.")
     if d["missing"]:
         lines += [
@@ -625,7 +627,7 @@ def draw_board(d: dict) -> Image.Image:
         f"make_sprites.py + tools/sprite_configs/volt.py: {len(rows)} unique frames, {len(d['present'])} clips ({d['scope_label']}).",
         f"No PROBLEM lines: {len(d['log_problem_lines'])}. Overflow: {d['problems']}. Enclosed holes >= 30 px: {d['holes_total']}. Ground mismatches: {d['ground_bad']}.",
         f"Atlas {sheet.width}×{sheet.height} RGBA; manifest {len(d['manifest'].get('frames', {}))} frames; {d['spare']} spare cell(s). Max anchor error {d['max_anchor_err']:.2f} px.",
-        f"Body height checks: {height_ok}/{len(d['heights'])} pass (standing/walk/block/hit/win span <= {HEIGHT_LIMIT} px; knockdown/getup transitions by design; attack bands chk 150-330, lk 300-380, clp 250-360, chp 320-400, clk 280-360, alp/super 310-370, ahp/alk/dp 320-370, ahk/fireball 315-370 px).",
+        f"Body height checks: {height_ok}/{len(d['heights'])} pass (standing/walk/block/hit/win span <= {HEIGHT_LIMIT} px; knockdown/getup transitions by design; attack bands (size-normalization pass S1) chk 200-270, lk 330-370, clp 270-370, chp 285-390, clk 270-370, alp 310-370, ahp/alk 320-370, dp 295-370, super 310-380, ahk/fireball 315-370 px).",
     ]
     checks = [
         f"{d['g2_match_count']}/{len(rows)} built cells are pixel-identical to the approved G2 cells.",

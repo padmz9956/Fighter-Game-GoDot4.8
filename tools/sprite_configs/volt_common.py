@@ -13,6 +13,9 @@ Single owner for:
   table and center-anchor fallback (air normals)
 - the Batch 4 strip list, raw paths, scale table and 3-clip attack animation
   table (specials and super, feet anchor)
+- the size-normalization pass S1 per-pose frame_scale_mul tables (BATCH0/1/2/4
+  *_FRAME_SCALE_MUL, merged into ATTACK_FRAME_SCALE_MUL) that keep every clip
+  at the idle (352 px) / crouch (300 px) character size
 - the 31-clip plan list, the plan-ordered attack animation / strip / scale /
   fallback-anchor tables and the full 70-frame budget
 
@@ -128,7 +131,15 @@ BATCH0_SCALE = {
 }
 
 BATCH0_STRIPS = {name: {'split': split_volt} for name in BATCH0_STRIP_NAMES}
-BATCH0_FRAME_SCALE_MUL = {}
+# Size-normalization pass S1 (playtest: sprites looked bigger/smaller from clip to
+# clip). Per-pose multiplier on the strip scale, keyed by (strip, pose index), so
+# the head and body keep the same size as idle: win 363/360 -> 349/345 (big head),
+# getup pose 1 336 -> 319 (big head).
+BATCH0_FRAME_SCALE_MUL = {
+    ('getup', 1): 0.95,
+    ('win', 0): 0.96,
+    ('win', 1): 0.96,
+}
 BATCH0_FALLBACK_ANCHOR = {'knockdown': 'center'}
 
 BATCH0_CLIPS = [entry[0] for entry in BATCH0_ANIMS]
@@ -136,8 +147,9 @@ BATCH0_CLIPS = [entry[0] for entry in BATCH0_ANIMS]
 # ---------------------------------------------------------------------------
 # Approved Batch 1 data (signature attacks: 4 strips, 12 frames, 4 clips)
 # G2 approved: cells, fit, skin/cowl, Jab arm gap and hitbox overlay checks
-# pass; partial pose 2 limb overlaps accepted (straight 59% glove, hk 19% boot,
-# chk 78% boot with the toe 22 px past the box edge).
+# pass; partial pose 2 limb overlaps reported (straight 59% glove, hk 19% boot,
+# chk 79% boot with the toe 24 px inside the box edge after size-normalization
+# pass S1; before S1: 78% and toe 22 px past the box edge).
 # ---------------------------------------------------------------------------
 BATCH1_STRIP_NAMES = ('jab', 'straight', 'hk', 'chk')
 
@@ -159,7 +171,13 @@ BATCH1_SCALE = {
     'hk': 0.605,
     'chk': 0.58,
 }
-BATCH1_FRAME_SCALE_MUL = {}
+# Size-normalization pass S1: chk 213/292/253 -> 228/234/230 (pose 2 was 1.24x
+# pose 0 and its toe stood 22 px past the box edge).
+BATCH1_FRAME_SCALE_MUL = {
+    ('chk', 0): 1.07,
+    ('chk', 1): 0.80,
+    ('chk', 2): 0.91,
+}
 BATCH1_FALLBACK_ANCHOR = {}
 
 # (name, [(source, pose index), ...], fps, loop) -- same fps and loop flags as
@@ -175,8 +193,10 @@ BATCH1_CLIPS = [entry[0] for entry in BATCH1_ANIMS]
 # ---------------------------------------------------------------------------
 # Batch 2 data (grounded normals: 4 strips, 12 frames, 4 clips)
 # G2 checked: 12/12 cells pass against the live lk/clp/chp/clk hitboxes;
-# partial pose 2 limb overlaps reported (lk 85% boot, chp 34% glove top,
-# clk 62% boot). G2 fit retakes: lk pose 2 leg warp, chp pose 2 gap mouth.
+# partial pose 2 limb overlaps reported after size-normalization pass S1
+# (lk 98% boot with heel 3 px below the box, chp 34% glove top, clk 71% boot
+# with heel 19 px below the box; before S1: lk 85%, clk 62%). G2 fit retakes:
+# lk pose 2 leg warp, chp pose 2 gap mouth.
 # ---------------------------------------------------------------------------
 BATCH2_STRIP_NAMES = ('lk', 'clp', 'chp', 'clk')
 
@@ -195,7 +215,22 @@ BATCH2_SCALE = {
     'chp': 370.0 / 637.0,
     'clk': 330.0 / 631.0,
 }
-BATCH2_FRAME_SCALE_MUL = {}
+# Size-normalization pass S1 (crouch poses): chp 354/370/360 -> 300/370/349
+# (pose 0 was a giant; pose 1 stays at the approved G2 fit: its uppercut fist
+# top sits 15 px inside the thin in-cell chp box bottom y96 and the 5x5
+# under-nose gap block clears only at that fit), clk 322/325/330 ->
+# 289/349/352 (standing flick was smaller than idle), clp 286/294/330 ->
+# 295/294/351, lk 349/332/350 -> 349/345/350.
+BATCH2_FRAME_SCALE_MUL = {
+    ('lk', 1): 1.04,
+    ('clp', 0): 1.03,
+    ('clp', 2): 1.065,
+    ('chp', 0): 0.847,
+    ('chp', 2): 0.972,
+    ('clk', 0): 0.90,
+    ('clk', 1): 1.075,
+    ('clk', 2): 1.066,
+}
 BATCH2_FALLBACK_ANCHOR = {}
 
 # (name, [(source, pose index), ...], fps, loop) -- same fps and loop flags as
@@ -268,9 +303,13 @@ BATCH4_STRIPS = {
 BATCH4_SCALE = {
     'fireball': 350.0 / 634.0,
     'dp': 350.0 / 641.0,
-    'super': 350.0 / 500.0,
+    # Size-normalization pass S1: super 337/328/350/340 -> 349/339/362/352.
+    'super': 352.0 / 486.0,
 }
-BATCH4_FRAME_SCALE_MUL = {}
+# Size-normalization pass S1: dp pose 0 (wide stance, live-active) 348 -> 313.
+BATCH4_FRAME_SCALE_MUL = {
+    ('dp', 0): 0.90,
+}
 BATCH4_FALLBACK_ANCHOR = {}
 
 # (name, [(source, pose index), ...], fps, loop) -- same fps and loop flags as
@@ -298,7 +337,8 @@ _ATTACK_STRIPS = {**BATCH1_STRIPS, **BATCH2_STRIPS, **BATCH3_STRIPS, **BATCH4_ST
 ATTACK_STRIPS = {entry[0]: _ATTACK_STRIPS[entry[0]] for entry in ATTACK_ANIMS}
 _ATTACK_SCALE = {**BATCH1_SCALE, **BATCH2_SCALE, **BATCH3_SCALE, **BATCH4_SCALE}
 ATTACK_SCALE = {entry[0]: _ATTACK_SCALE[entry[0]] for entry in ATTACK_ANIMS}
-ATTACK_FRAME_SCALE_MUL = {}
+ATTACK_FRAME_SCALE_MUL = {**BATCH1_FRAME_SCALE_MUL, **BATCH2_FRAME_SCALE_MUL,
+                           **BATCH3_FRAME_SCALE_MUL, **BATCH4_FRAME_SCALE_MUL}
 _ATTACK_FALLBACK_ANCHOR = {**BATCH1_FALLBACK_ANCHOR, **BATCH2_FALLBACK_ANCHOR, **BATCH3_FALLBACK_ANCHOR, **BATCH4_FALLBACK_ANCHOR}
 ATTACK_FALLBACK_ANCHOR = {entry[0]: _ATTACK_FALLBACK_ANCHOR[entry[0]] for entry in ATTACK_ANIMS
                           if entry[0] in _ATTACK_FALLBACK_ANCHOR}

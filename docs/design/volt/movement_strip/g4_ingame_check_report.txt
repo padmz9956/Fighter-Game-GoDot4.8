@@ -100,3 +100,24 @@ NOTES
   than list order; plan order is preserved in the manifest and G3 check.
   The Volt pack is committed and pushed on GitHub main (`60141a4`, on top of `96249d9`)
   and ships in the release zip with the full `docs/` folder.
+
+SIZE-NORMALIZATION PASS S1 RE-RUN (2026-12-28)
+  Change: 19 Volt frames were re-fitted for character size after the playtest note
+  ("some of his sprites look like they get bigger and others get smaller depending
+  on the animation"); see docs/design/volt/README.md (Size-normalization pass S1).
+  Atlas layout, frame order, clip names, fps, loop flags, hitboxes and timing are
+  unchanged. G3 check: PASS, 70/70 built cells equal the rebuilt G2 cells
+  pixel-for-pixel, 0 PROBLEM lines, 0 enclosed holes, 26/26 strip height checks.
+  Hashes after S1: volt_sheet.png 9dfbfc0e7a51690dda19818dac513e62bbd427b68f32b03fa97d6e994aa5e2ca;
+          volt_manifest.json 6a79c2bfbebf1e6f1f0b147402d82e4b0c4f2b77fc25e96135c776e4f9558171 (unchanged);
+          volt_frames.tres e52d221218db459f089e29ec9d57a10c90319c70831ff139c0348ceb98fa0309 (unchanged).
+  Re-run on 2026-12-28:
+    RES=960x540 bash .tools/xrun_long.sh .tools/gui_volt_s1.log 280 res://tests/gui_volt_shots.tscn
+    exit 0; [VOLT] checks=567 failed=0; [VOLT] DONE.
+    Logic tests: LOGIC TESTS: passed=783 failed=0 (exit 0).
+    E2E boot: [E2E] RESULT passed=99 failed=0 (exit 0).
+  Artifacts refreshed: g4_ingame_log.txt (COMMAND line, 89 [VOLT] lines, EXIT: 0) and
+  g4_ingame_proof_sheet.png + tests/volt_proof_sheet.png (rebuilt by
+  tools/make_volt_proof_sheet.py from the S1 screenshots and viewed; the Breakdance
+  Sweep tile shows the smaller normalized sweep pose). The 40 numbered shots were not
+  all viewed by eye.

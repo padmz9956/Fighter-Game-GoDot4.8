@@ -700,7 +700,9 @@ def build_g2_cells(batch: int, clips: Sequence[str], fit: dict, hitboxes: dict, 
     place. `gap_check(cleaned, key, pos, info, origins)` and
     `cowl_check(cleaned, key, pos)` are optional batch-specific pose checks.
     `fallback_anchor` maps clip keys to an anchor mode (e.g. {'alp': 'center'}),
-    like the config's fallback_anchor table.
+    like the config's fallback_anchor table. A clip entry can carry
+    `muls={pose_index: multiplier}` (size-normalization pass S1); it becomes the
+    builder frame_scale_mul for that clip, like the shared tables in volt_common.
     """
     fallback_anchor = fallback_anchor or {}
     cells_dir = OUT_DIR / "g2" / "cells"
@@ -719,7 +721,7 @@ def build_g2_cells(batch: int, clips: Sequence[str], fit: dict, hitboxes: dict, 
         "review_name": "page_%d.png",
         "strips": {k: {"split": vc.split_volt} for k in clips},
         "scale": {k: fit[k]["scale"] for k in clips},
-        "frame_scale_mul": {},
+        "frame_scale_mul": {(k, i): m for k in clips for i, m in fit[k].get("muls", {}).items()},
         "fallback_anchor": dict(fallback_anchor),
         "anims": [(k, [(k, i) for i in range(fit[k]["poses"])], 12.0, False) for k in clips],
     }
