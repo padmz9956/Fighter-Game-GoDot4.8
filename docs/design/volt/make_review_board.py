@@ -172,13 +172,13 @@ def draw_header(board: Image.Image) -> None:
     draw.rounded_rectangle((note_x, 66, note_x + 284, 102), radius=18, fill=(19, 26, 54, 255), outline=(48, 62, 116, 255), width=2)
     draw.text((note_x + 16, 76), "FULL BODYSUIT  •  MASK  •  NO CAPE", font=f_tiny, fill=CYAN_SOFT)
 
-    # Current Volt thumbnail for comparison.
+    # Original street-kickboxer Volt thumbnail (before the redesign) for comparison.
     thumb = rounded_image(Image.open(OUT / "current_volt_reference.jpg"), (70, 70), 14)
     tx, ty = W - 48 - 70, 22
     draw.rounded_rectangle((tx - 3, ty - 3, tx + 73, ty + 73), radius=16, fill=GOLD)
     board.alpha_composite(thumb, (tx, ty))
-    draw.text((tx - 14, ty + 8), "CURRENT VOLT", font=f_tiny2, fill=MUTED, anchor="ra")
-    draw.text((tx - 14, ty + 27), "STREET KICKBOXER", font=f_tiny2, fill=(124, 136, 178), anchor="ra")
+    draw.text((tx - 14, ty + 8), "ORIGINAL VOLT", font=f_tiny2, fill=MUTED, anchor="ra")
+    draw.text((tx - 14, ty + 27), "OLD LOOK", font=f_tiny2, fill=(124, 136, 178), anchor="ra")
     draw.text((tx - 14, ty + 46), "FOR COMPARISON", font=f_tiny2, fill=(124, 136, 178), anchor="ra")
 
 

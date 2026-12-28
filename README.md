@@ -164,7 +164,8 @@ fur mantle, copper braids, a winged circlet and frost-rune wind attacks.
 **Kaito, Titan and Volt** are rendered with animated texture sprites: an `AnimatedSprite2D` plays `SpriteFrames`
 built from `assets/fighters/kaito/kaito_sheet.png`, `assets/fighters/titan/titan_sheet.png` and
 `assets/fighters/volt/volt_sheet.png` (hand-inked style art matched to their character-select portraits;
-Titan's sheet was built from his cyberpunk portrait, Volt's from the LIVE WIRE model sheet).
+Titan's sheet was built from his cyberpunk portrait, Volt's from the LIVE WIRE model sheet, and Volt's
+character-select portrait `assets/portraits/volt.jpg` shows the same masked LIVE WIRE look).
 All fighter animation names are covered: idle, walk (forward and back), crouch, jump/fall, land, block,
 block-crouch, hit and crouch-hit, knockdown, get-up, KO, win, every ground and air normal, the fireball,
 the rising uppercut and the super. Timed moves stretch their clip to the move's own duration, so the

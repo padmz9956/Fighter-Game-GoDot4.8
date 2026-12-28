@@ -1,7 +1,7 @@
-COMMAND: RES=960x540 bash .tools/xrun_long.sh .tools/volt_g4_main_final.log 180 res://tests/gui_volt_shots.tscn
+COMMAND: RES=960x540 bash .tools/xrun_long.sh .tools/gui_volt_after_portrait.log 240 res://tests/gui_volt_shots.tscn
 [VOLT] start: 31-clip in-game proof
 [VOLT] frames resource: 31 animations, 70 unique atlas frames, atlas (3840.0, 3600.0)
-[VOLT] select preview: volt anim=idle frame=3/4 playing=true speed=1.00
+[VOLT] select preview: volt anim=idle frame=0/4 playing=true speed=1.00
 [VOLT] shot volt_select.png (1280, 720)
 [VOLT] after intro phase=fight p1: anim=idle frame=3/4 playing=true speed=1.00 | p2: vector
 [VOLT] shot volt_00_battle_intro.png (960, 540)
