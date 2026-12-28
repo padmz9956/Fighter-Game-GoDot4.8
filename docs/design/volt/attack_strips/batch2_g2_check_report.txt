@@ -3,7 +3,7 @@ Cell: 480x400  •  ground line y=386 (lowest opaque row 385)  •  anchor x=170
 Source: G1 raw copies in raw/ (4/4 hash-match .tools/sprites/raw_volt), after the G2 fit retakes for lk pose 2 and chp pose 2. Split: shared pocket-seal split (split_volt).
 Suit cleanup: simplify_suit_gold (two cloth tones: light 240,177,41 / shadow 198,125,12; ink, edges, other colours and alpha untouched).
 Fit table (shared with tools/sprite_configs/volt.py for Batch 2): lk 350/652=0.536810  •  clp 330/612=0.539216  •  chp 370/637=0.580848  •  clk 330/631=0.522979
-Size-normalization pass S1 (playtest: sprites looked bigger/smaller from clip to clip): lk per-pose multipliers: pose 1 x1.040  •  clp: pose 0 x1.030, pose 2 x1.065  •  chp: pose 0 x0.847, pose 2 x0.972  •  clk: pose 0 x0.900, pose 1 x1.075, pose 2 x1.066 (shared with volt_common BATCH2_FRAME_SCALE_MUL and volt.py).
+Size-normalization passes S1 + S2 (live playtests: sprites looked bigger/smaller from clip to clip): lk per-pose multipliers: pose 1 x1.040  •  clp: pose 0 x1.030, pose 2 x0.930  •  chp: pose 0 x0.790, pose 1 x0.955, pose 2 x0.990  •  clk: pose 0 x0.900, pose 1 x1.075, pose 2 x1.066 (shared with volt_common BATCH2_FRAME_SCALE_MUL and volt.py).
 G2 fit retakes (sources in .tools/volt_attacks/batch2/g2/retake/): lk pose 2 lifted leg swung down 10 deg about the hip and tucked 0.78x (polar warp, torso/arms/support leg unchanged); chp pose 2 raised arm moved 10 px further right and down at the source (24 px right / 18 px down from the generated pose) so the under-nose gap mouth clears the shared pocket-seal split. Raw strips rebuilt; G1 check passes 12/12.
 Hitboxes: read live from scripts/game_data.gd ATTACKS lk/clp/chp/clk = [x_forward, y_from_feet, width, height]; cell rect = [170+x_forward .. +width, 386+y_from_feet-height .. 386+y_from_feet]. chp box y-94..96: the top part (94 px) is above the cell; only y0..96 is on the cell.
 Strike point: forward-most toe / glove contact edge (lk, clp, clk) or top of the uppercut fist (chp), measured from the built cell.
@@ -15,10 +15,10 @@ lk#1          480x400  x113..349 y 41..385  237x345  L113 R130 T41 B14    385   
 lk#2          480x400  x 90..260 y 36..385  171x350  L 90 R219 T36 B14    385    y=386  169.9  -0.09     0    6306    OK
 clp#0         480x400  x 69..292 y 91..385  224x295  L 69 R187 T91 B14    385    y=386  169.7  -0.34     0    7897    OK
 clp#1         480x400  x 77..316 y 92..385  240x294  L 77 R163 T92 B14    385    y=386  169.8  -0.18     0    7581    OK
-clp#2         480x400  x 42..282 y 35..385  241x351  L 42 R197 T35 B14    385    y=386  170.5  +0.46     0    9661    OK
-chp#0         480x400  x 87..281 y 86..385  195x300  L 87 R198 T86 B14    385    y=386  169.8  -0.18     0    8367    OK
-chp#1         480x400  x 51..307 y 16..385  257x370  L 51 R172 T16 B14    385    y=386  170.5  +0.48     0   12692    OK
-chp#2         480x400  x 58..290 y 37..385  233x349  L 58 R189 T37 B14    385    y=386  170.5  +0.46     0    8198    OK
+clp#2         480x400  x 58..268 y 79..385  211x307  L 58 R211 T79 B14    385    y=386  170.5  +0.49     0    7003    OK
+chp#0         480x400  x 93..274 y106..385  182x280  L 93 R205 T106 B14    385    y=386  170.4  +0.41     0    7125    OK
+chp#1         480x400  x 56..300 y 33..385  245x353  L 56 R179 T33 B14    385    y=386  169.9  -0.10     0   11433    OK
+chp#2         480x400  x 56..292 y 30..385  237x356  L 56 R187 T30 B14    385    y=386  170.4  +0.42     0    8561    OK
 clk#0         480x400  x 70..244 y 97..385  175x289  L 70 R235 T97 B14    385    y=386  170.0  -0.03     0    7815    OK
 clk#1         480x400  x 54..326 y 37..385  273x349  L 54 R153 T37 B14    385    y=386  169.5  -0.47     0    7433    OK
 clk#2         480x400  x 48..242 y 34..385  195x352  L 48 R237 T34 B14    385    y=386  170.4  +0.43     0    8891    OK
@@ -27,27 +27,27 @@ Hitbox overlay check (pose 2 = active hit pose):
 pose           hitbox (cell px)      strike pt   box fwd/high (game units)   limb px  in-box px  limb in box  strike in box  status
 lk#1          x224..344 y144..194    (343,146)    54–174 fwd / 192–242 high        994       976        98%        YES          OK
 clp#1         x218..320 y130..176    (314,164)    48–150 fwd / 210–256 high        997       992        99%        YES          OK
-chp#1         x212..314 y-94.. 96    (290, 81)    42–144 fwd / 290–480 high        823       280        34%        YES          OK
+chp#1         x212..314 y-94.. 96    (284, 95)    42–144 fwd / 290–480 high        747        10         1%        YES          OK
 clk#1         x216..332 y212..268    (324,233)    46–162 fwd / 118–174 high       2635      2175        83%        YES          OK
 
 Fit notes (visible on the overlay; computed from the measured overlay data):
   lk#1: strike point (343,146) inside the lk box x224..344 y144..194; 976/994 striking-limb px in box (98%). Boot toe and front edge inside; the lower heel hangs 3 px below the box bottom y194.
   clp#1: strike point (314,164) inside the clp box x218..320 y130..176; 992/997 striking-limb px in box (99%). Lead glove fully inside the box.
-  chp#1: strike point (290,81) inside the chp box x212..314 y-94..96; 280/823 striking-limb px in box (34%). Top of the uppercut fist is 15 px inside the box bottom line y96; the box top y-94 is above the cell, and the glove body below y96 sits below the box.
+  chp#1: strike point (284,95) inside the chp box x212..314 y-94..96; 10/747 striking-limb px in box (1%). Top of the uppercut fist is 1 px inside the box bottom line y96; the box top y-94 is above the cell, and the glove body below y96 sits below the box.
   clk#1: strike point (324,233) inside the clk box x216..332 y212..268; 2175/2635 striking-limb px in box (83%). Toe end inside; the heel hangs 19 px below the box bottom y268.
 
 Skin check (design Warm Skin #9A5C3D; palette shadow 110,64,42 / base 154,92,61 / light 184,118,74):
-SKIN: 12/12 cells pass  •  min near-palette 91.0%
+SKIN: 12/12 cells pass  •  min near-palette 92.6%
 pose           skin px  median RGB   near-palette  status
 lk#0             292    154,107, 45     95.2%        OK
 lk#1             212    134, 90, 38     93.4%        OK
 lk#2            1034    139, 92, 40     94.9%        OK
 clp#0            516    132, 89, 39     93.6%        OK
 clp#1            386    148, 98, 44     93.5%        OK
-clp#2            420    129, 90, 36     91.0%        OK
-chp#0           1049    134, 89, 37     95.2%        OK
-chp#1            743    146,100, 46     95.2%        OK
-chp#2            513    134, 90, 40     93.8%        OK
+clp#2            324    131, 90, 38     92.6%        OK
+chp#0            914    133, 88, 37     96.6%        OK
+chp#1            661    145, 98, 45     94.6%        OK
+chp#2            540    134, 90, 39     94.1%        OK
 clk#0            961    133, 90, 39     94.0%        OK
 clk#1            220    164,111, 41     93.6%        OK
 clk#2            428    150, 98, 47     96.5%        OK
@@ -56,12 +56,12 @@ Open limb gap check (cell alpha clear in the gap windows; an ink pocket seal fai
 lk#1          3/3 5x5 gap sample blocks clear  •  OK  •  under-kick 3/3 clear, alpha-clear 92%, ink 30px [(700,420)->(246,222)C (720,430)->(257,228)C (760,400)->(279,211)C] OK
 lk#2          2/2 5x5 gap sample blocks clear  •  OK  •  between-legs 2/2 clear, alpha-clear 100%, ink 0px [(1190,520)->(172,282)C (1180,512)->(166,278)C] OK
 clp#1         3/3 5x5 gap sample blocks clear  •  OK  •  punch-arm 2/2 clear, alpha-clear 100%, ink 0px [(760,400)->(236,218)C (775,392)->(244,213)C] OK  •  rear-arm 1/1 clear, alpha-clear 100%, ink 0px [(540,430)->(117,234)C] OK
-chp#0         4/4 5x5 gap sample blocks clear  •  OK  •  arm-to-leg 1/1 clear, alpha-clear 69%, ink 20px [(240,565)->(187,313)C] OK  •  between-legs 3/3 clear, alpha-clear 99%, ink 3px [(202,588)->(169,325)C (220,599)->(178,330)C (231,607)->(183,334)C] OK
-chp#1         6/6 5x5 gap sample blocks clear  •  OK  •  under-nose 1/1 clear, alpha-clear 94%, ink 1px [(860,182)->(279,78)C] OK  •  fist-to-chin 2/2 clear, alpha-clear 100%, ink 0px [(849,202)->(272,89)C (850,206)->(273,92)C] OK  •  arm-to-chest 3/3 clear, alpha-clear 99%, ink 0px [(846,246)->(271,115)C (846,252)->(271,118)C (848,258)->(272,122)C] OK
+chp#0         4/4 5x5 gap sample blocks clear  •  OK  •  arm-to-leg 1/1 clear, alpha-clear 66%, ink 19px [(240,565)->(187,318)C] OK  •  between-legs 3/3 clear, alpha-clear 99%, ink 2px [(202,588)->(169,329)C (220,599)->(177,334)C (231,607)->(182,337)C] OK
+chp#1         6/6 5x5 gap sample blocks clear  •  OK  •  under-nose 1/1 clear, alpha-clear 98%, ink 0px [(862,184)->(275,93)C] OK  •  fist-to-chin 2/2 clear, alpha-clear 100%, ink 0px [(849,202)->(267,103)C (850,206)->(268,105)C] OK  •  arm-to-chest 3/3 clear, alpha-clear 99%, ink 0px [(846,246)->(266,127)C (846,252)->(266,131)C (848,258)->(267,134)C] OK
 clk#1         2/2 5x5 gap sample blocks clear  •  OK  •  arm-to-leg 2/2 clear, alpha-clear 100%, ink 0px [(800,370)->(243,193)C (820,360)->(254,188)C] OK
 
 raw sync: raw/ copies match .tools/sprites/raw_volt for 4/4 strips  •  Batch 1 raw copies unchanged 4/4  •  Batch 0 raw copies unchanged 12/12
-TOTAL 12/12 cells OK  •  overflow 0  •  border cuts 0  •  enclosed holes>=30px 0  •  ground line mismatches 0  •  max anchor error 0.48px  •  hitbox checks 4/4  •  skin checks 12/12  •  open-gap checks 6/6
-MIN margins: left 42px  right 130px  top 16px  bottom 14px
-SUIT cleanup: 97669px changed in 12/12 poses (interior gold snapped to the two cloth tones; fold lines kept; no alpha change).
+TOTAL 12/12 cells OK  •  overflow 0  •  border cuts 0  •  enclosed holes>=30px 0  •  ground line mismatches 0  •  max anchor error 0.49px  •  hitbox checks 4/4  •  skin checks 12/12  •  open-gap checks 6/6
+MIN margins: left 48px  right 130px  top 30px  bottom 14px
+SUIT cleanup: 92873px changed in 12/12 poses (interior gold snapped to the two cloth tones; fold lines kept; no alpha change).
 STATUS: ALL CELLS PASS

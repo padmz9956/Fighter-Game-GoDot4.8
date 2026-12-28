@@ -13,9 +13,9 @@ Single owner for:
   table and center-anchor fallback (air normals)
 - the Batch 4 strip list, raw paths, scale table and 3-clip attack animation
   table (specials and super, feet anchor)
-- the size-normalization pass S1 per-pose frame_scale_mul tables (BATCH0/1/2/4
-  *_FRAME_SCALE_MUL, merged into ATTACK_FRAME_SCALE_MUL) that keep every clip
-  at the idle (352 px) / crouch (300 px) character size
+- the size-normalization passes S1 and S2 per-pose frame_scale_mul tables
+  (BATCH0/1/2/4 *_FRAME_SCALE_MUL, merged into ATTACK_FRAME_SCALE_MUL) that
+  keep every clip at the idle (352 px) / crouch (300 px) character size
 - the 31-clip plan list, the plan-ordered attack animation / strip / scale /
   fallback-anchor tables and the full 70-frame budget
 
@@ -131,14 +131,17 @@ BATCH0_SCALE = {
 }
 
 BATCH0_STRIPS = {name: {'split': split_volt} for name in BATCH0_STRIP_NAMES}
-# Size-normalization pass S1 (playtest: sprites looked bigger/smaller from clip to
-# clip). Per-pose multiplier on the strip scale, keyed by (strip, pose index), so
-# the head and body keep the same size as idle: win 363/360 -> 349/345 (big head),
-# getup pose 1 336 -> 319 (big head).
+# Size-normalization passes S1 + S2 (playtest: sprites looked bigger/smaller from
+# clip to clip). Per-pose multiplier on the strip scale, keyed by (strip, pose
+# index), so the head and body keep the same size as idle. S1: win 363/360 ->
+# 349/345 (big head), getup pose 1 336 -> 319. S2 (second live playtest: win and
+# getup still read bulky, bigger head and shoulders than idle): win 349/346 ->
+# 316/308 (head and shoulders down to the idle size), getup 271/319 -> 244/289.
 BATCH0_FRAME_SCALE_MUL = {
-    ('getup', 1): 0.95,
-    ('win', 0): 0.96,
-    ('win', 1): 0.96,
+    ('getup', 0): 0.90,
+    ('getup', 1): 0.86,
+    ('win', 0): 0.870,
+    ('win', 1): 0.855,
 }
 BATCH0_FALLBACK_ANCHOR = {'knockdown': 'center'}
 
@@ -171,12 +174,15 @@ BATCH1_SCALE = {
     'hk': 0.605,
     'chk': 0.58,
 }
-# Size-normalization pass S1: chk 213/292/253 -> 228/234/230 (pose 2 was 1.24x
-# pose 0 and its toe stood 22 px past the box edge).
+# Size-normalization passes S1 + S2. S1: chk 213/292/253 -> 228/234/230 (pose 2
+# was 1.24x pose 0 and its toe stood 22 px past the box edge). S2 (second live
+# playtest: pose 1 read tiny, poses 0 and 2 stocky): chk 228/234/230 ->
+# 209/292/245 with the raw-consistent per-pose scale, so all three sweep poses
+# have the same head size (pose 0 x0.98, pose 1 x1.00, pose 2 x0.97).
 BATCH1_FRAME_SCALE_MUL = {
-    ('chk', 0): 1.07,
-    ('chk', 1): 0.80,
-    ('chk', 2): 0.91,
+    ('chk', 0): 0.98,
+    ('chk', 1): 1.00,
+    ('chk', 2): 0.97,
 }
 BATCH1_FALLBACK_ANCHOR = {}
 
@@ -215,18 +221,21 @@ BATCH2_SCALE = {
     'chp': 370.0 / 637.0,
     'clk': 330.0 / 631.0,
 }
-# Size-normalization pass S1 (crouch poses): chp 354/370/360 -> 300/370/349
-# (pose 0 was a giant; pose 1 stays at the approved G2 fit: its uppercut fist
-# top sits 15 px inside the thin in-cell chp box bottom y96 and the 5x5
-# under-nose gap block clears only at that fit), clk 322/325/330 ->
-# 289/349/352 (standing flick was smaller than idle), clp 286/294/330 ->
-# 295/294/351, lk 349/332/350 -> 349/345/350.
+# Size-normalization passes S1 + S2 (crouch poses). S1: chp 354/370/360 ->
+# 300/370/349 (pose 0 was a giant), clk 322/325/330 -> 289/349/352 (standing
+# flick was smaller than idle), clp 286/294/330 -> 295/294/351, lk 349/332/350 ->
+# 349/345/350. S2 (second live playtest: chp pose 0 and 1 still read big, clp
+# pose 2 stood up out of the crouch band): chp 300/370/349 -> 280/353/356 (pose 1
+# shrunk to x0.955, the hitbox limit: the uppercut fist top stays inside the thin
+# in-cell chp box bottom y96), clp pose 2 351 -> 306 (back in the 290-306 crouch
+# band of the clip), clk unchanged.
 BATCH2_FRAME_SCALE_MUL = {
     ('lk', 1): 1.04,
     ('clp', 0): 1.03,
-    ('clp', 2): 1.065,
-    ('chp', 0): 0.847,
-    ('chp', 2): 0.972,
+    ('clp', 2): 0.93,
+    ('chp', 0): 0.79,
+    ('chp', 1): 0.955,
+    ('chp', 2): 0.99,
     ('clk', 0): 0.90,
     ('clk', 1): 1.075,
     ('clk', 2): 1.066,
@@ -304,11 +313,23 @@ BATCH4_SCALE = {
     'fireball': 350.0 / 634.0,
     'dp': 350.0 / 641.0,
     # Size-normalization pass S1: super 337/328/350/340 -> 349/339/362/352.
+    # S2: super 349/339/362/352 -> 384/356/384/363 (see BATCH4_FRAME_SCALE_MUL).
     'super': 352.0 / 486.0,
 }
-# Size-normalization pass S1: dp pose 0 (wide stance, live-active) 348 -> 313.
+# Size-normalization passes S1 + S2. S1: dp pose 0 (wide stance, live-active)
+# 348 -> 313. S2 (second live playtest: dp poses 1 and 2 and the super poses
+# read slim and small next to idle): dp 313/349/350 -> 313/384/382 (poses 1 and
+# 2 fill the cell, top margin 2-4 px), super 349/339/362/352 -> 384/356/384/363
+# (super pose 1 is capped at x1.05: its thrust palm lower edge must stay within
+# 70 px above the live spawn point y204).
 BATCH4_FRAME_SCALE_MUL = {
     ('dp', 0): 0.90,
+    ('dp', 1): 1.10,
+    ('dp', 2): 1.09,
+    ('super', 0): 1.10,
+    ('super', 1): 1.05,
+    ('super', 2): 1.06,
+    ('super', 3): 1.03,
 }
 BATCH4_FALLBACK_ANCHOR = {}
 

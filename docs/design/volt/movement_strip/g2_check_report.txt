@@ -24,14 +24,14 @@ hit_crouch#1   480x400  x 80..294 y 88..385  215x298  L 80 R185 T88 B14     385 
 knockdown#0    480x400  x 79..260 y 34..385  182x352  L 79 R219 T34 B14     385      y=386  170.0 (center)  +0.00     0       9653    OK
 knockdown#1    480x400  x 58..281 y160..385  224x226  L 58 R198 T160 B14     385      y=386  170.0 (center)  +0.00     0       5427    OK
 knockdown#2    480x400  x 50..290 y268..385  241x118  L 50 R189 T268 B14     385      y=386  170.5 (center)  +0.50     0       4769    OK
-getup#0        480x400  x 55..315 y115..385  261x271  L 55 R164 T115 B14     385      y=386  169.7 (feet)  -0.32     0      13245    OK
-getup#1        480x400  x 51..287 y 67..385  237x319  L 51 R192 T67 B14     385      y=386  170.0 (feet)  +0.01     0      10913    OK
-win#0          480x400  x 68..278 y 37..385  211x349  L 68 R201 T37 B14     385      y=386  169.7 (feet)  -0.34     0      13716    OK
-win#1          480x400  x 73..279 y 40..385  207x346  L 73 R200 T40 B14     385      y=386  170.4 (feet)  +0.36     0      13357    OK
+getup#0        480x400  x 67..301 y142..385  235x244  L 67 R178 T142 B14     385      y=386  170.3 (feet)  +0.26     0      10483    OK
+getup#1        480x400  x 63..276 y 97..385  214x289  L 63 R203 T97 B14     385      y=386  170.4 (feet)  +0.45     0       8713    OK
+win#0          480x400  x 78..268 y 70..385  191x316  L 78 R211 T70 B14     385      y=386  170.0 (feet)  +0.01     0      11019    OK
+win#1          480x400  x 83..266 y 78..385  184x308  L 83 R213 T78 B14     385      y=386  169.5 (feet)  -0.45     0      10314    OK
 
 raw sync: raw/ copies match .tools/sprites/raw_volt for 12/12 files
 TOTAL 24/24 cells OK  •  overflow 0  •  border cuts 0  •  enclosed holes>=30px 0  •  ground line mismatches 0  •  max anchor error 0.50px
 MIN margins: left 46px  right 110px  top 27px  bottom 14px
-SUIT cleanup: 255879px changed in 24/24 poses (interior gold snapped to the two cloth tones; fold lines kept; no alpha change).
+SUIT cleanup: 245177px changed in 24/24 poses (interior gold snapped to the two cloth tones; fold lines kept; no alpha change).
 NOTE: Batch 0 has no attack hitboxes. Hitbox overlay checks start with the attack batches.
 STATUS: ALL CELLS PASS

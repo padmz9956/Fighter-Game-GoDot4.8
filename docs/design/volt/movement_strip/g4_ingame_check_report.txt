@@ -121,3 +121,48 @@ SIZE-NORMALIZATION PASS S1 RE-RUN (2026-12-28)
   tools/make_volt_proof_sheet.py from the S1 screenshots and viewed; the Breakdance
   Sweep tile shows the smaller normalized sweep pose). The 40 numbered shots were not
   all viewed by eye.
+
+SIZE-NORMALIZATION PASS S2 RE-RUN (2026-12-28)
+  Change: a second live playtest of Volt (crouch HP/LK/LP, sweep, DP, super, win,
+  getup) still showed size pops. The per-pose multipliers in volt_common.py were
+  retuned: win x0.870/x0.855 (316/308 px), getup x0.90/x0.86 (244/289 px),
+  chk x0.98/x1.00/x0.97 (209/292/245 px), chp x0.79/x0.955/x0.99 (280/353/356 px),
+  clp pose 2 x0.93 (307 px), dp x0.90/x1.10/x1.09 (313/384/382 px),
+  super x1.10/x1.05/x1.06/x1.03 (384/356/384/363 px); clk unchanged.
+  See docs/design/volt/README.md (Size-normalization pass S2).
+  Atlas layout, frame order, clip names, fps, loop flags, hitboxes and timing are
+  unchanged. G3 check: PASS, 70/70 built cells equal the rebuilt G2 cells
+  pixel-for-pixel, 0 PROBLEM lines, 0 enclosed holes, 26/26 strip height checks.
+  Hashes after S2: volt_sheet.png fd3421c9957af26e7866fba5180ecba84f436a491e016ce05af022c0bad87572;
+          volt_manifest.json 6a79c2bfbebf1e6f1f0b147402d82e4b0c4f2b77fc25e96135c776e4f9558171 (unchanged);
+          volt_frames.tres e52d221218db459f089e29ec9d57a10c90319c70831ff139c0348ceb98fa0309 (unchanged).
+  Re-run on 2026-12-28:
+    RES=960x540 bash .tools/xrun_long.sh .tools/volt_g4_s2.log 180 res://tests/gui_volt_shots.tscn
+    exit 0; [VOLT] checks=567 failed=0; [VOLT] DONE.
+    Logic tests: LOGIC TESTS: passed=783 failed=0 (exit 0).
+    E2E boot: [E2E] RESULT passed=99 failed=0 (exit 0).
+  Live playtest after S2 (temporary driver tests/volt_live_boot.tscn, removed after
+  the run; real key events in the real battle scene): training P1 Volt vs dummy
+  Kaito (idle, crouch, clp, chp, clk, chk, dp, super), arcade P1 Volt vs CPU Titan
+  (win, getup). 119 rendered 1280x720 frames saved with their state data
+  (idle 4, crouch 4, clp 6, chp 12, clk 7, chk 13, dp 18, super 16, win 30,
+  getup 9) and viewed at 1:1 against idle and crouch. Result per clip:
+    - crouch LP (clp), crouch HP (chp), crouch LK (clk), DP, super, win: every
+      frame reads the same character size as idle/crouch. clp pose 2 is back at
+      crouch size; chp pose 0 is compact but its head matches poses 1 and 2.
+    - sweep (chk): pose 1 reads full size, poses 0 and 2 match it; pose 0 is a
+      crouch-height frame (209 px, inside the 200-300 crouch band) and its head
+      reads about 10% below idle at 1:1 - the smallest frame of the set, but a
+      crouch pose, not a pop.
+    - getup: the 9 getup frames of this run had Volt at x=377 directly behind
+      Titan (x~490), so they do not show getup size. A second arcade run with the
+      same temporary driver method (101 frames, 12 knockdowns, P1 kept at 100 HP)
+      gave a clean capture: Volt at x=186 with Titan 251 px away (getup f0 kneel
+      244 px, f1 stand 289 px - same as the G2 cells and idle). Getup reads the
+      same size as idle in the clean frames. Files: .tools/liveplay_s2/
+      live_getup2_*.jpg + getup_retry_log.json, sheet .tools/live_s2_getup_best.png
+      (local evidence, not in the zip).
+  Artifacts refreshed: g4_ingame_log.txt (COMMAND line, 89 [VOLT] lines, EXIT: 0) and
+  g4_ingame_proof_sheet.png + tests/volt_proof_sheet.png (rebuilt by
+  tools/make_volt_proof_sheet.py from the S2 screenshots). The 40 numbered shots were not
+  all viewed by eye. The release zip was rebuilt after S2.

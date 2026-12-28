@@ -124,6 +124,44 @@ def hit_zone(key: str) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Fit-table and toe-tip helpers (shared by the Batch 1-4 G2 scripts)
+# ---------------------------------------------------------------------------
+def strip_muls(mul_table: dict, strip: str) -> dict:
+    """Pose-index -> multiplier map for one strip from a BATCH*_FRAME_SCALE_MUL table."""
+    return {i: m for (s, i), m in mul_table.items() if s == strip}
+
+
+def mul_text(mul_table: dict, strip: str) -> str:
+    """Size-normalization pass S1 + S2 multipliers for one strip, for report text."""
+    muls = strip_muls(mul_table, strip)
+    if not muls:
+        return "none"
+    return ", ".join(f"pose {i} x{m:.3f}" for i, m in sorted(muls.items()))
+
+
+def toe_over(hit: dict, hb: dict) -> int:
+    """Sweeping-boot toe tip past the box right edge in px (negative = inside the box)."""
+    return hit["limb_bbox"][2] - hb["x1"]
+
+
+def toe_sentence(hit: dict, hb: dict) -> str:
+    """Fit-note sentence for the sweeping-boot toe tip against the chk box right edge."""
+    lx = hit["limb_bbox"][2]
+    over = toe_over(hit, hb)
+    if over > 0:
+        return f"toe tip x{lx} reaches {over} px past the box right edge."
+    return f"toe tip x{lx} ends {-over} px inside the box right edge."
+
+
+def box_phrase(hit: dict, hb: dict) -> str:
+    """Short toe-tip phrase for the chk box, e.g. 'toe 6 px inside box'."""
+    over = toe_over(hit, hb)
+    if over > 0:
+        return f"toe {over} px past box"
+    return f"toe {-over} px inside box"
+
+
+# ---------------------------------------------------------------------------
 # Text helpers
 # ---------------------------------------------------------------------------
 PROBE = ImageDraw.Draw(Image.new("RGB", (8, 8)))
@@ -701,7 +739,7 @@ def build_g2_cells(batch: int, clips: Sequence[str], fit: dict, hitboxes: dict, 
     `cowl_check(cleaned, key, pos)` are optional batch-specific pose checks.
     `fallback_anchor` maps clip keys to an anchor mode (e.g. {'alp': 'center'}),
     like the config's fallback_anchor table. A clip entry can carry
-    `muls={pose_index: multiplier}` (size-normalization pass S1); it becomes the
+    `muls={pose_index: multiplier}` (size-normalization passes S1 + S2); it becomes the
     builder frame_scale_mul for that clip, like the shared tables in volt_common.
     """
     fallback_anchor = fallback_anchor or {}

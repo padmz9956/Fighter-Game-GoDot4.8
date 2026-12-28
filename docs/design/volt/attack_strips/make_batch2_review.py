@@ -117,7 +117,7 @@ def _extra_lines(results: dict, all_ok: bool) -> list[str]:
         "right and down at the source (24 px right / 18 px down from the generated pose) so the under-nose "
         "gap mouth clears the pocket seal. Sources and scripts in .tools/volt_attacks/batch2/g2/retake/.",
         "G2 RESULT: see batch2_g2_check_report.txt and batch2_g2_review_board.png for the current cell, "
-        "hitbox overlay (pose 2 strike points, limb fit after size-normalization pass S1), skin and open-gap results.",
+        "hitbox overlay (pose 2 strike points, limb fit after size-normalization passes S1 + S2), skin and open-gap results.",
         "G2 WATCH NOTES: lk pose 1 lead hand is a low glove fist (not open); lk pose 3 is a wide staggered "
         "landing (not a tight cross-step); clk pose 1 keeps the lifted rear boot tucked under the body; "
         "chp pose 2 is a grounded uppercut with a rear leg drive. Per-pose fit values are in "

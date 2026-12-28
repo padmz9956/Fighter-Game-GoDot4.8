@@ -49,44 +49,34 @@ from volt_common import BATCH2_FRAME_SCALE_MUL, BATCH2_SCALE  # noqa: E402
 # navy pixels; strike_min = minimum connected navy area (drops small bits);
 # strike_mode 'front' = forward-most toe / glove contact edge, 'top' = top of
 # the uppercut fist. Strike points are measured from the built cells.
-def _muls(strip: str) -> dict:
-    return {i: m for (s, i), m in BATCH2_FRAME_SCALE_MUL.items() if s == strip}
-
-
-def mul_text(strip: str) -> str:
-    """Size-normalization pass S1 multipliers for one strip, for the report text."""
-    muls = _muls(strip)
-    if not muls:
-        return "none"
-    return ", ".join(f"pose {i} x{m:.3f}" for i, m in sorted(muls.items()))
-
-
+# Size-normalization multipliers come from BATCH2_FRAME_SCALE_MUL through the
+# shared helpers in volt_attack_common.py (strip_muls, mul_text).
 FIT = {
     "lk": vac.clip_info(
         "lk", attack="lk",
         scale=BATCH2_SCALE["lk"], strike_roi=(265, 110, 372, 222),
-        muls=_muls("lk"),
+        muls=vac.strip_muls(BATCH2_FRAME_SCALE_MUL, "lk"),
         strike_min=300, strike_mode="front",
         note="Lead boot sits in the lk box; see the report for the measured boot px in box and heel drop below the box bottom.",
     ),
     "clp": vac.clip_info(
         "clp", attack="clp",
         scale=BATCH2_SCALE["clp"], strike_roi=(240, 130, 340, 190),
-        muls=_muls("clp"),
+        muls=vac.strip_muls(BATCH2_FRAME_SCALE_MUL, "clp"),
         strike_min=300, strike_mode="front",
         note="Lead glove is fully inside the clp box (99% of glove navy in box).",
     ),
     "chp": vac.clip_info(
         "chp", attack="chp",
         scale=BATCH2_SCALE["chp"], strike_roi=(270, 70, 320, 150),
-        muls=_muls("chp"),
+        muls=vac.strip_muls(BATCH2_FRAME_SCALE_MUL, "chp"),
         strike_min=150, strike_mode="top",
         note="Top of the uppercut fist is inside the chp box; the box top is above the cell and the box bottom line y96 cuts the glove at the fist base.",
     ),
     "clk": vac.clip_info(
         "clk", attack="clk",
         scale=BATCH2_SCALE["clk"], strike_roi=(225, 200, 368, 312),
-        muls=_muls("clk"),
+        muls=vac.strip_muls(BATCH2_FRAME_SCALE_MUL, "clk"),
         strike_min=300, strike_mode="front",
         note="Toe end of the flick boot sits in the clk box; see the report for the measured boot px in box and heel drop below the box bottom.",
     ),
@@ -104,7 +94,7 @@ GAP_CHECKS = {
         dict(label="between-legs", roi=(193, 582, 235, 613), samples=[(202, 588), (220, 599), (231, 607)]),
     ],
     ("chp", 1): [
-        dict(label="under-nose", roi=(856, 178, 866, 188), samples=[(860, 182)]),
+        dict(label="under-nose", roi=(856, 178, 866, 188), samples=[(862, 184)]),
         dict(label="fist-to-chin", roi=(846, 198, 854, 208), samples=[(849, 202), (850, 206)]),
         dict(label="arm-to-chest", roi=(840, 240, 852, 262), samples=[(846, 246), (846, 252), (848, 258)]),
     ],
@@ -195,8 +185,8 @@ def write_report(rows: list[dict], hitboxes: dict[str, dict]) -> bool:
         "Suit cleanup: simplify_suit_gold (two cloth tones: light 240,177,41 / shadow 198,125,12; ink, edges, other colours and alpha untouched).",
         "Fit table (shared with tools/sprite_configs/volt.py for Batch 2): "
         "lk 350/652=0.536810  •  clp 330/612=0.539216  •  chp 370/637=0.580848  •  clk 330/631=0.522979",
-        "Size-normalization pass S1 (playtest: sprites looked bigger/smaller from clip to clip): lk per-pose multipliers: "
-        f"{mul_text('lk')}  •  clp: {mul_text('clp')}  •  chp: {mul_text('chp')}  •  clk: {mul_text('clk')} "
+        "Size-normalization passes S1 + S2 (live playtests: sprites looked bigger/smaller from clip to clip): lk per-pose multipliers: "
+        f"{vac.mul_text(BATCH2_FRAME_SCALE_MUL, 'lk')}  •  clp: {vac.mul_text(BATCH2_FRAME_SCALE_MUL, 'clp')}  •  chp: {vac.mul_text(BATCH2_FRAME_SCALE_MUL, 'chp')}  •  clk: {vac.mul_text(BATCH2_FRAME_SCALE_MUL, 'clk')} "
         "(shared with volt_common BATCH2_FRAME_SCALE_MUL and volt.py).",
         "G2 fit retakes (sources in .tools/volt_attacks/batch2/g2/retake/): "
         "lk pose 2 lifted leg swung down 10 deg about the hip and tucked 0.78x (polar warp, torso/arms/support leg unchanged); "
@@ -243,7 +233,7 @@ def draw_summary(board, rows: list[dict], hitboxes: dict[str, dict]):
         "Feet sit on ground line y = 386 (lowest opaque row 385). Anchor x = 170 for all 12 poses (feet band, same as Batch 0 standing/movement cells).",
         f"Fit scales: lk 350/652 (0.5368), clp 330/612 (0.5392), chp 370/637 (0.5808), clk 330/631 (0.5230). "
         f"Cell heights: lk {heights['lk']}, clp {heights['clp']}, chp {heights['chp']}, clk {heights['clk']}. "
-        f"Size-normalization pass S1 multipliers: lk {mul_text('lk')}; clp {mul_text('clp')}; chp {mul_text('chp')}; clk {mul_text('clk')}.",
+        f"Size-normalization pass S1 + S2 multipliers: lk {vac.mul_text(BATCH2_FRAME_SCALE_MUL, 'lk')}; clp {vac.mul_text(BATCH2_FRAME_SCALE_MUL, 'clp')}; chp {vac.mul_text(BATCH2_FRAME_SCALE_MUL, 'chp')}; clk {vac.mul_text(BATCH2_FRAME_SCALE_MUL, 'clk')}.",
         "Split: shared pocket-seal split (split_volt). Gold two-tone cleanup applied after each cell. The same fit now builds in tools/sprite_configs/volt.py (Batch 2 entries, 24 clips / 48 frames).",
     ]
     hits = {r["strip"]: r["hit"] for r in rows if r["hit"]}
@@ -286,8 +276,8 @@ def draw_summary(board, rows: list[dict], hitboxes: dict[str, dict]):
         "clp/clk pose 2: no retake needed. clp glove " + f"{sp}% in box; clk toe edge inside, boot {kp}% in box, heel {clk_heel} px below the box bottom.",
         "Sky-high chp box: in-cell part y0..96 is drawn with a red top-edge bar (box continues 94 px above the cell). "
         "Open-gap windows are checked in the built cells, not in the raw strips.",
-        "G2 check pass: partial pose 2 limb overlaps reported (same pattern as Batch 1: straight 59%, hk 19%, chk 79% boot, toe 24 px inside the box right edge). "
-        "Size-normalization pass S1: crouch and flick poses re-fitted per pose (see CELL SPEC & FIT). This script writes design cells only; the real config builds the sheet.",
+        "G2 check pass: partial pose 2 limb overlaps reported (same pattern as Batch 1: straight 59%, hk 19%, chk boot 100% in box, toe 6 px inside the box right edge). "
+        "Size-normalization pass S1 + S2: crouch and flick poses re-fitted per pose (see CELL SPEC & FIT). This script writes design cells only; the real config builds the sheet.",
     ]
     titles = ("CELL SPEC & FIT",
               "G2 CHECKS — ALL PASS" if n_ok == len(rows) else "G2 CHECKS — CHECK FAILED",

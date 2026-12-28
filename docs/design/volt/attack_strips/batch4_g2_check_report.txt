@@ -3,10 +3,10 @@ Cell: 480x400  •  ground line y=386 (lowest opaque row 385)  •  feet anchor 
 Source: G1 raw copies in raw/ (3/3 hash-match .tools/sprites/raw_volt), after the G2 fit retakes: fireball pose 3 salute fingertip pair pulled 40 px back along the finger axis (old finger fringe cleared); dp pose 2 raised-knee gap mouth widened 4 source px per side over 30 source rows in dp/raw_p2_fit.png; dp pose 3 thigh-gap neck widened 7 source px per side over 24 source rows (336 px) in dp/raw_p3_fit.png. Split: shared pocket-seal split (split_volt).
 Suit cleanup: simplify_suit_gold (two cloth tones: light 240,177,41 / shadow 198,125,12; ink, edges, other colours and alpha untouched).
 Fit table: fireball 350/634=0.552050 (3 poses)  •  dp 350/641=0.546022 (3 poses)  •  super 352/486=0.724280 (4 poses). Anchor: feet x=170 for all three clips (no center-anchor fallback).
-Size-normalization pass S1 (playtest: sprites looked bigger/smaller from clip to clip): fireball per-pose multipliers: none  •  dp: pose index 0 x0.900  •  super: none (super strip scale 350/500 -> 352/486, super 337/328/350/340 -> 349/339/362/352 px; shared with volt_common BATCH4_FRAME_SCALE_MUL/BATCH4_SCALE and volt.py).
+Size-normalization passes S1 + S2 (live playtests: sprites looked bigger/smaller from clip to clip): fireball per-pose multipliers: none  •  dp: pose 0 x0.900, pose 1 x1.100, pose 2 x1.090  •  super: pose 0 x1.100, pose 1 x1.050, pose 2 x1.060, pose 3 x1.030 (super strip scale 350/500 -> 352/486; S1: super 337/328/350/340 -> 349/339/362/352 px, dp pose 0 348 -> 313; S2: dp 313/349/350 -> 313/384/382 px, super 349/339/362/352 -> 384/356/384/363 px; super pose 1 is capped at x1.05 by the live spawn height; shared with volt_common BATCH4_FRAME_SCALE_MUL/BATCH4_SCALE and volt.py).
 Live dp hitbox: scripts/game_data.gd make_dp_attack() box [0.0, -356.0, 132.0, 250.0], read with fighter.gd get_active_hitbox() (top = feet + box[1], extends down by box[3]) -> cell rect x170..302 y30..280 (the live ATTACKS table has no dp entry). Live dp timing: startup 0.07/1.06 + active 0.30/1.06 inside the 0.72 s state -> active 9.2-48.5%, covering pose 1 and the first half of pose 2. Strike limbs: pose 1 lead hand (ROI x215..300 y60..160) and pose 2 forward lead fist (ROI x205..290 y80..145); strike point = forward-most contact edge, measured from the built cell.
 Live spawn heights: scripts/game_data.gd SPECIALS["volt"]["height"]=198.0 (fireball), SUPERS["volt"]["height"]=182.0 (super); spawn x offset 78.0 from scripts/battle.gd spawn_projectile(). Spawn point = (170+78, 386-height) = fireball (248,188), super (248,204).
-Spawn-height rule: spawn x inside the pose 2 palm x-span or <= 12 px outside it (behind or ahead); spawn y 0..70 px below the palm lower edge. The 70 px limit is a fit tolerance (20% of the 350 px figure height, about one glove-to-forearm drop), not a roster measurement; fireball sits 67 px below palm y121 and super 56 px below palm y148.
+Spawn-height rule: spawn x inside the pose 2 palm x-span or <= 12 px outside it (behind or ahead); spawn y 0..70 px below the palm lower edge. The 70 px limit is a fit tolerance (20% of the 350 px figure height, about one glove-to-forearm drop), not a roster measurement; fireball sits 67 px below palm y121 and super 68 px below palm y136.
 Open-gap check: all 10 poses, 28 gap windows mapped from raw strip coords; every 5x5 sample block clear (>= 60% clear alpha; narrow cell gaps are 4-5 px wide at this scale), window clear alpha >= 0.60, near-ink px <= 60 (no pocket-seal ink fill).
 
 pose           cell     bbox x/y              size     margins L/R/T/B    lowest  ground  anchor x (feet)  err     holes  clean px  status
@@ -14,26 +14,26 @@ fireball#0    480x400  x 86..324 y 37..385  239x349  L 86 R155 T37 B14    385   
 fireball#1    480x400  x 72..313 y 45..385  242x341  L 72 R166 T45 B14    385    y=386  169.6  -0.36     0    5588    OK
 fireball#2    480x400  x 90..267 y 36..385  178x350  L 90 R212 T36 B14    385    y=386  169.9  -0.08     0    5127    OK
 dp#0          480x400  x 68..280 y 73..385  213x313  L 68 R199 T73 B14    385    y=386  170.3  +0.27     0    5502    OK
-dp#1          480x400  x 92..274 y 37..385  183x349  L 92 R205 T37 B14    385    y=386  170.0  -0.04     0    3791    OK
-dp#2          480x400  x148..318 y 36..385  171x350  L148 R161 T36 B14    385    y=386  170.5  +0.50     0    4855    OK
-super#0       480x400  x 68..271 y 37..385  204x349  L 68 R208 T37 B14    385    y=386  169.5  -0.46     0    5575    OK
-super#1       480x400  x 84..308 y 47..385  225x339  L 84 R171 T47 B14    385    y=386  170.4  +0.37     0    4439    OK
-super#2       480x400  x 61..295 y 24..385  235x362  L 61 R184 T24 B14    385    y=386  169.9  -0.07     0    5450    OK
-super#3       480x400  x 75..270 y 34..385  196x352  L 75 R209 T34 B14    385    y=386  170.3  +0.27     0    5233    OK
+dp#1          480x400  x 84..284 y  2..385  201x384  L 84 R195 T 2 B14    385    y=386  169.6  -0.40     0    4763    OK
+dp#2          480x400  x145..331 y  4..385  187x382  L145 R148 T 4 B14    385    y=386  170.2  +0.19     0    6059    OK
+super#0       480x400  x 59..282 y  2..385  224x384  L 59 R197 T 2 B14    385    y=386  170.5  +0.47     0    7000    OK
+super#1       480x400  x 79..315 y 30..385  237x356  L 79 R164 T30 B14    385    y=386  170.0  -0.05     0    5083    OK
+super#2       480x400  x 54..303 y  2..385  250x384  L 54 R176 T 2 B14    385    y=386  169.9  -0.12     0    6279    OK
+super#3       480x400  x 72..273 y 23..385  202x363  L 72 R206 T23 B14    385    y=386  170.2  +0.19     0    5601    OK
 
 Hitbox overlay check (dp live-active poses 1+2; live box read with fighter.gd get_active_hitbox):
 pose           hitbox (cell px)      strike pt   box fwd/high (game units)   limb px  in-box px  limb in box  strike in box  status
 dp#0          x170..302 y 30..280    (279, 90)    0–132 fwd / 106–356 high        939       939       100%        YES          OK
-dp#1          x170..302 y 30..280    (273,104)    0–132 fwd / 106–356 high        592       592       100%        YES          OK
+dp#1          x170..302 y 30..280    (274, 81)    0–132 fwd / 106–356 high        372       372       100%        YES          OK
 
 Fit notes (visible on the overlay; computed from the measured overlay data):
   dp#0: strike point (279,90) inside the dp box x170..302 y30..280; 939/939 striking-limb px in box (100%). Pose 1 is live-active (9.2-33.3% of the 0.72 s dp state): lead hand x238..279 y74..140 fully inside the box (strike point (279,90) inside); the lead hand is the checked pose 1 strike limb.
-  dp#1: strike point (273,104) inside the dp box x170..302 y30..280; 592/592 striking-limb px in box (100%). Pose 2 is live-active until 48.5% of the 0.72 s dp state: forward lead fist x229..273 y93..125 fully inside the box (strike point (273,104) inside); the forward lead fist is the checked pose 2 strike limb. Raised overhead rear fist x121..139 y37..84 sits 31 px left of the box left x170 (0/576 px in box) and is outside the overlay.
+  dp#1: strike point (274,81) inside the dp box x170..302 y30..280; 372/372 striking-limb px in box (100%). Pose 2 is live-active until 48.5% of the 0.72 s dp state: forward lead fist x235..274 y80..98 fully inside the box (strike point (274,81) inside); the forward lead fist is the checked pose 2 strike limb. Raised overhead rear fist x116..130 y25..54 sits 40 px left of the box left x170 (0/349 px in box) and is outside the overlay.
 
 Live spawn-height / spawn-point check (pose 2 = spawn pose; heights read from scripts/game_data.gd, x offset from scripts/battle.gd spawn_projectile):
 clip       live height  spawn pt (cell)  palm bbox (cell)        gap below palm lower edge   x placement                       nearest palm px   status
 fireball   198 px      (248,188)       x256..312 y75..121     67 px below palm y121 (limit 70)    8 px behind lead glove x256 (limit 12)     68 px (261,121)   OK
-super      182 px      (248,204)       x208..307 y114..148     56 px below palm y148 (limit 70)    inside palm span x208..307                 56 px (244,148)   OK
+super      182 px      (248,204)       x209..314 y100..136     68 px below palm y136 (limit 70)    inside palm span x209..314                 68 px (248,136)   OK
 SPAWN: 2/2 projectile poses pass  •  fireball 198 px (SPECIALS["volt"]["height"])  •  super 182 px (SUPERS["volt"]["height"])  •  spawn x = x170 + 78 = 248  •  limits: spawn y 0..70 px below palm lower edge, spawn x inside or <= 12 px outside palm span
 
 Skin check (design Warm Skin #9A5C3D; palette shadow 110,64,42 / base 154,92,61 / light 184,118,74):
@@ -43,27 +43,27 @@ fireball#0       267    155, 98, 53     93.6%        OK
 fireball#1       388    154,100, 53     95.4%        OK
 fireball#2       290    142, 96, 55     96.2%        OK
 dp#0             325    139, 93, 44     94.2%        OK
-dp#1             262    142, 92, 49     95.8%        OK
-dp#2             155    155,108, 58     96.8%        OK
-super#0          315    138, 93, 43     95.9%        OK
-super#1          575    143, 99, 41     97.6%        OK
-super#2          263    130, 87, 43     97.0%        OK
-super#3          429    134, 89, 41     93.9%        OK
+dp#1             296    150, 98, 50     94.3%        OK
+dp#2             177    163,110, 58     98.3%        OK
+super#0          398    136, 91, 44     94.7%        OK
+super#1          644    150,102, 42     96.1%        OK
+super#2          299    130, 90, 42     94.0%        OK
+super#3          454    136, 89, 42     96.0%        OK
 Open limb gap check (cell alpha clear in the gap windows; an ink pocket seal fails):
 fireball#0    6/6 5x5 gap sample blocks clear  •  OK  •  pose 1 raised-hand gap 2/2 clear, alpha-clear 89%, ink 8px [(183,150)->(168,76):88%C (183,172)->(168,88):100%C] OK  •  pose 1 under rear-arm gap 2/2 clear, alpha-clear 100%, ink 0px [(112,305)->(129,161):100%C (126,330)->(136,175):100%C] OK  •  pose 1 between-legs gap 2/2 clear, alpha-clear 100%, ink 0px [(200,560)->(177,302):100%C (225,595)->(191,321):100%C] OK
 fireball#1    2/2 5x5 gap sample blocks clear  •  OK  •  pose 2 between-legs gap 2/2 clear, alpha-clear 100%, ink 0px [(706,545)->(168,293):100%C (740,585)->(187,316):100%C] OK
 fireball#2    6/6 5x5 gap sample blocks clear  •  OK  •  pose 3 salute-arm gap 2/2 clear, alpha-clear 88%, ink 19px [(1125,175)->(140,89):100%C (1134,185)->(145,95):100%C] OK  •  pose 3 arm-to-torso gap 2/2 clear, alpha-clear 100%, ink 0px [(1242,375)->(204,199):100%C (1262,392)->(215,209):100%C] OK  •  pose 3 between-legs gap 2/2 clear, alpha-clear 94%, ink 15px [(1180,570)->(170,307):100%C (1200,615)->(181,332):100%C] OK
 dp#0          6/6 5x5 gap sample blocks clear  •  OK  •  pose 1 under raised-arm gap 2/2 clear, alpha-clear 94%, ink 8px [(325,185)->(211,127):100%C (342,210)->(219,139):92%C] OK  •  pose 1 between-legs gap 2/2 clear, alpha-clear 100%, ink 0px [(245,560)->(171,311):100%C (295,605)->(196,333):100%C] OK  •  pose 1 rear-arm gap 2/2 clear, alpha-clear 78%, ink 19px [(160,448)->(129,256):100%C (156,462)->(127,263):100%C] OK
-dp#1          8/8 5x5 gap sample blocks clear  •  OK  •  pose 2 raised-knee gap 2/2 clear, alpha-clear 94%, ink 10px [(672,458)->(138,247):100%C (684,480)->(144,259):100%C] OK  •  pose 2 arm-to-torso gap 2/2 clear, alpha-clear 91%, ink 19px [(777,285)->(195,153):100%C (807,305)->(212,164):100%C] OK  •  pose 2 boot-to-leg gap 2/2 clear, alpha-clear 86%, ink 10px [(710,575)->(159,311):100%C (712,620)->(160,336):100%C] OK  •  pose 2 raised-arm gap 2/2 clear, alpha-clear 99%, ink 1px [(650,315)->(126,169):100%C (664,340)->(133,183):100%C] OK
-dp#2          8/8 5x5 gap sample blocks clear  •  OK  •  pose 3 raised-arm gap 2/2 clear, alpha-clear 99%, ink 5px [(1285,170)->(280,90):100%C (1292,200)->(284,106):100%C] OK  •  pose 3 rear-arm gap 2/2 clear, alpha-clear 99%, ink 3px [(1090,340)->(174,182):100%C (1105,360)->(182,193):100%C] OK  •  pose 3 between-legs gap 2/2 clear, alpha-clear 100%, ink 0px [(1152,556)->(208,300):100%C (1160,568)->(212,307):100%C] OK  •  pose 3 thigh gap 2/2 clear, alpha-clear 99%, ink 1px [(1218,465)->(244,251):100%C (1210,490)->(239,264):100%C] OK
-super#0       6/6 5x5 gap sample blocks clear  •  OK  •  pose 1 under left raised arm 2/2 clear, alpha-clear 100%, ink 0px [(122,295)->(131,83):100%C (140,320)->(144,101):100%C] OK  •  pose 1 under right raised arm 2/2 clear, alpha-clear 100%, ink 0px [(215,292)->(198,81):100%C (232,315)->(211,98):100%C] OK  •  pose 1 between-legs gap 2/2 clear, alpha-clear 100%, ink 2px [(180,580)->(173,290):100%C (208,628)->(193,325):100%C] OK
-super#1       6/6 5x5 gap sample blocks clear  •  OK  •  pose 2 forearm gap 2/2 clear, alpha-clear 88%, ink 11px [(533,315)->(209,98):96%C (536,332)->(211,110):100%C] OK  •  pose 2 under-arms gap 2/2 clear, alpha-clear 100%, ink 0px [(555,420)->(225,174):100%C (580,448)->(243,194):100%C] OK  •  pose 2 between-legs gap 2/2 clear, alpha-clear 100%, ink 0px [(475,585)->(167,293):100%C (497,640)->(183,333):100%C] OK
-super#2       4/4 5x5 gap sample blocks clear  •  OK  •  pose 3 low-arm gap 2/2 clear, alpha-clear 100%, ink 0px [(960,450)->(238,196):100%C (975,472)->(249,212):100%C] OK  •  pose 3 between-legs gap 2/2 clear, alpha-clear 100%, ink 0px [(866,580)->(170,290):100%C (888,638)->(186,332):100%C] OK
-super#3       4/4 5x5 gap sample blocks clear  •  OK  •  pose 4 left-arm gap 2/2 clear, alpha-clear 88%, ink 16px [(1172,435)->(137,185):100%C (1168,450)->(134,196):100%C] OK  •  pose 4 legs gap 2/2 clear, alpha-clear 87%, ink 55px [(1215,585)->(168,293):100%C (1235,632)->(183,327):100%C] OK
+dp#1          8/8 5x5 gap sample blocks clear  •  OK  •  pose 2 raised-knee gap 2/2 clear, alpha-clear 95%, ink 11px [(672,458)->(134,233):100%C (684,480)->(142,246):100%C] OK  •  pose 2 arm-to-torso gap 2/2 clear, alpha-clear 92%, ink 28px [(777,285)->(198,129):100%C (807,305)->(216,141):100%C] OK  •  pose 2 boot-to-leg gap 2/2 clear, alpha-clear 88%, ink 14px [(710,575)->(157,304):100%C (712,620)->(158,331):100%C] OK  •  pose 2 raised-arm gap 2/2 clear, alpha-clear 99%, ink 2px [(650,315)->(121,147):100%C (664,340)->(130,162):100%C] OK
+dp#2          8/8 5x5 gap sample blocks clear  •  OK  •  pose 3 raised-arm gap 2/2 clear, alpha-clear 99%, ink 6px [(1285,170)->(289,62):100%C (1292,200)->(293,80):100%C] OK  •  pose 3 rear-arm gap 2/2 clear, alpha-clear 99%, ink 3px [(1090,340)->(173,164):100%C (1105,360)->(182,175):100%C] OK  •  pose 3 between-legs gap 2/2 clear, alpha-clear 100%, ink 0px [(1152,556)->(210,292):100%C (1160,568)->(215,299):100%C] OK  •  pose 3 thigh gap 2/2 clear, alpha-clear 99%, ink 1px [(1218,465)->(249,238):100%C (1210,490)->(244,253):100%C] OK
+super#0       6/6 5x5 gap sample blocks clear  •  OK  •  pose 1 under left raised arm 2/2 clear, alpha-clear 100%, ink 0px [(122,295)->(128,53):100%C (140,320)->(143,73):100%C] OK  •  pose 1 under right raised arm 2/2 clear, alpha-clear 100%, ink 0px [(215,292)->(202,51):100%C (232,315)->(216,69):100%C] OK  •  pose 1 between-legs gap 2/2 clear, alpha-clear 100%, ink 2px [(180,580)->(175,280):100%C (208,628)->(197,318):100%C] OK
+super#1       6/6 5x5 gap sample blocks clear  •  OK  •  pose 2 forearm gap 2/2 clear, alpha-clear 81%, ink 15px [(533,315)->(210,83):80%C (536,332)->(212,96):100%C] OK  •  pose 2 under-arms gap 2/2 clear, alpha-clear 100%, ink 0px [(555,420)->(227,163):100%C (580,448)->(246,184):100%C] OK  •  pose 2 between-legs gap 2/2 clear, alpha-clear 100%, ink 0px [(475,585)->(166,289):100%C (497,640)->(182,330):100%C] OK
+super#2       4/4 5x5 gap sample blocks clear  •  OK  •  pose 3 low-arm gap 2/2 clear, alpha-clear 100%, ink 0px [(960,450)->(241,184):100%C (975,472)->(253,201):100%C] OK  •  pose 3 between-legs gap 2/2 clear, alpha-clear 100%, ink 0px [(866,580)->(169,284):100%C (888,638)->(186,328):100%C] OK
+super#3       4/4 5x5 gap sample blocks clear  •  OK  •  pose 4 left-arm gap 2/2 clear, alpha-clear 88%, ink 17px [(1172,435)->(136,178):100%C (1168,450)->(133,189):100%C] OK  •  pose 4 legs gap 2/2 clear, alpha-clear 88%, ink 47px [(1215,585)->(168,290):100%C (1235,632)->(183,325):100%C] OK
 Sealed-ink shading note: dp pose 2 keeps a 121 raw-strip px (~6x8 cell px) ink wedge under the jaw between jaw and collar (neck shadow, not a limb gap, no gap window covers it). dp pose 3 thigh gap: 0 sealed pocket px.
 
 raw sync: raw/ copies match .tools/sprites/raw_volt for 3/3 strips  •  Batch 3 raw copies unchanged 4/4  •  Batch 2 raw copies unchanged 4/4  •  Batch 1 raw copies unchanged 4/4  •  Batch 0 raw copies unchanged 12/12
-TOTAL 10/10 cells OK  •  overflow 0  •  border cuts 0  •  enclosed holes>=30px 0  •  ground line mismatches 0  •  max anchor error 0.50px  •  hitbox checks 2/2  •  skin checks 10/10  •  open-gap checks 10/10  •  spawn-height checks 2/2
-MIN margins: left 61px  right 155px  top 24px  bottom 14px
-SUIT cleanup: 50673px changed in 10/10 poses (interior gold snapped to the two cloth tones; fold lines kept; no alpha change).
+TOTAL 10/10 cells OK  •  overflow 0  •  border cuts 0  •  enclosed holes>=30px 0  •  ground line mismatches 0  •  max anchor error 0.47px  •  hitbox checks 2/2  •  skin checks 10/10  •  open-gap checks 10/10  •  spawn-height checks 2/2
+MIN margins: left 54px  right 148px  top 2px  bottom 14px
+SUIT cleanup: 56115px changed in 10/10 poses (interior gold snapped to the two cloth tones; fold lines kept; no alpha change).
 STATUS: ALL CELLS PASS

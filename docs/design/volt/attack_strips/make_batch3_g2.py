@@ -42,35 +42,39 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tools" / "sprite_configs"))
 sys.path.insert(0, str(OUT))
 import volt_attack_common as vac  # noqa: E402
+from volt_common import BATCH3_SCALE  # noqa: E402
 
 # Fit table for the 12 Batch 3 cells. The same scales, center anchor and raw
 # copies build the Batch 3 entries in the real builder config
-# (tools/sprite_configs/volt.py). strike_roi = cell rectangle that contains
-# only the striking glove / boot navy pixels; strike_min = minimum connected
-# navy area (drops small bits); strike_mode 'front' = forward-most toe / glove
-# contact edge. Strike points are measured from the built cells.
+# (tools/sprite_configs/volt.py); both read the shared tables in
+# tools/sprite_configs/volt_common.py. Batch 3 has no size-normalization
+# multipliers (BATCH3_FRAME_SCALE_MUL is empty). strike_roi = cell rectangle
+# that contains only the striking glove / boot navy pixels; strike_min =
+# minimum connected navy area (drops small bits); strike_mode 'front' =
+# forward-most toe / glove contact edge. Strike points are measured from the
+# built cells.
 FIT = {
     "alp": vac.clip_info(
         "alp", attack="alp",
-        scale=350.0 / 641.0, strike_roi=(225, 104, 302, 162),
+        scale=BATCH3_SCALE["alp"], strike_roi=(225, 104, 302, 162),
         strike_min=300, strike_mode="front",
         note="Open palm glove sits fully inside the alp box (100% of glove navy in box).",
     ),
     "ahp": vac.clip_info(
         "ahp", attack="ahp",
-        scale=350.0 / 623.0, strike_roi=(221, 96, 305, 165),
+        scale=BATCH3_SCALE["ahp"], strike_roi=(221, 96, 305, 165),
         strike_min=300, strike_mode="front",
         note="Lead fist sits fully inside the ahp box (100% of fist navy in box); the navy cowl is above the box.",
     ),
     "alk": vac.clip_info(
         "alk", attack="alk",
-        scale=350.0 / 629.0, strike_roi=(200, 145, 315, 215),
+        scale=BATCH3_SCALE["alk"], strike_roi=(200, 145, 315, 215),
         strike_min=300, strike_mode="front",
         note="Kicking boot sits in the alk box (99% of boot navy in box); the heel edge sits 2 px left of the box left x218.",
     ),
     "ahk": vac.clip_info(
         "ahk", attack="ahk",
-        scale=350.0 / 634.0, strike_roi=(210, 112, 305, 208),
+        scale=BATCH3_SCALE["ahk"], strike_roi=(210, 112, 305, 208),
         strike_min=300, strike_mode="front",
         note="Kicking boot sits fully inside the ahk box (100% of boot navy in box); the rear open glove is above the box.",
     ),

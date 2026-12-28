@@ -69,7 +69,7 @@ from volt_common import BATCH4_FRAME_SCALE_MUL, BATCH4_SCALE  # noqa: E402
 
 # Fit table for the 10 Batch 4 cells. All three clips use the shared feet
 # anchor x=170 (lowest opaque row 385 on ground y=386). Scales and
-# size-normalization pass S1 multipliers come from the shared tables in
+# size-normalization pass S1 + S2 multipliers come from the shared tables in
 # tools/sprite_configs/volt_common.py (same as tools/sprite_configs/volt.py).
 # dp strike_roi = cell rectangle that contains only the forward lead fist navy
 # pixels; strike_min drops small navy bits; strike_mode 'front' = forward-most
@@ -79,35 +79,22 @@ DP_POSE1_MIN = 250
 DP_POSE2_ROI = (205, 80, 290, 145)
 DP_POSE2_MIN = 250
 
-
-def _muls(strip: str) -> dict:
-    return {i: m for (s, i), m in BATCH4_FRAME_SCALE_MUL.items() if s == strip}
-
-
-def mul_text(strip: str) -> str:
-    """Size-normalization pass S1 multipliers for one strip, for the report text."""
-    muls = _muls(strip)
-    if not muls:
-        return "none"
-    return ", ".join(f"pose index {i} x{m:.3f}" for i, m in sorted(muls.items()))
-
-
 FIT = {
     "fireball": vac.clip_info(
         "fireball", attack="fireball", poses=3,
-        scale=BATCH4_SCALE["fireball"], muls=_muls("fireball"),
+        scale=BATCH4_SCALE["fireball"], muls=vac.strip_muls(BATCH4_FRAME_SCALE_MUL, "fireball"),
         palm_roi=(230, 50, 330, 150), palm_min=250,
         note="Pose 2 palm thrust; live spawn point sits below the lead palm.",
     ),
     "dp": vac.clip_info(
         "dp", attack="dp", poses=3,
-        scale=BATCH4_SCALE["dp"], muls=_muls("dp"),
+        scale=BATCH4_SCALE["dp"], muls=vac.strip_muls(BATCH4_FRAME_SCALE_MUL, "dp"),
         strike_roi=DP_POSE2_ROI, strike_min=DP_POSE2_MIN, strike_mode="front",
         note="Live active 9.2-48.5% covers poses 1+2: pose 1 lead hand and pose 2 forward lead fist are checked; the raised overhead rear fist sits left of box x170.",
     ),
     "super": vac.clip_info(
         "super", attack="super", poses=4,
-        scale=BATCH4_SCALE["super"], muls=_muls("super"),
+        scale=BATCH4_SCALE["super"], muls=vac.strip_muls(BATCH4_FRAME_SCALE_MUL, "super"),
         palm_roi=(190, 90, 330, 180), palm_min=250,
         note="Pose 2 storm push; live spawn point sits below the thrust palms.",
     ),
@@ -117,7 +104,8 @@ CLIPS = ["fireball", "dp", "super"]
 # Spawn-height check tolerances (cell px). These are fit tolerances, not a
 # roster measurement: vertical 70 px is 20% of the 350 px figure height (about
 # one glove-to-forearm drop) below the pose 2 palm lower edge; fireball lands
-# 67 px below the palm and super 48 px. Horizontal: the spawn x must sit
+# 67 px below the palm and super 68 px (super pose 1 is capped at x1.05 so the
+# thrust palm stays inside this limit). Horizontal: the spawn x must sit
 # inside the palm x-span or at most 12 px outside it (behind or ahead).
 SPAWN_GAP_MAX = 70.0
 SPAWN_BACK_MAX = 12.0
@@ -431,9 +419,11 @@ def write_report(rows: list[dict], hitboxes: dict[str, dict], spawns: dict[str, 
         "Suit cleanup: simplify_suit_gold (two cloth tones: light 240,177,41 / shadow 198,125,12; ink, edges, other colours and alpha untouched).",
         "Fit table: fireball 350/634=0.552050 (3 poses)  •  dp 350/641=0.546022 (3 poses)  •  super 352/486=0.724280 (4 poses). "
         "Anchor: feet x=170 for all three clips (no center-anchor fallback).",
-        "Size-normalization pass S1 (playtest: sprites looked bigger/smaller from clip to clip): fireball per-pose multipliers: "
-        f"{mul_text('fireball')}  •  dp: {mul_text('dp')}  •  super: {mul_text('super')} (super strip scale 350/500 -> 352/486, "
-        "super 337/328/350/340 -> 349/339/362/352 px; shared with volt_common BATCH4_FRAME_SCALE_MUL/BATCH4_SCALE and volt.py).",
+        "Size-normalization passes S1 + S2 (live playtests: sprites looked bigger/smaller from clip to clip): fireball per-pose multipliers: "
+        f"{vac.mul_text(BATCH4_FRAME_SCALE_MUL, 'fireball')}  •  dp: {vac.mul_text(BATCH4_FRAME_SCALE_MUL, 'dp')}  •  super: {vac.mul_text(BATCH4_FRAME_SCALE_MUL, 'super')} (super strip scale 350/500 -> 352/486; "
+        "S1: super 337/328/350/340 -> 349/339/362/352 px, dp pose 0 348 -> 313; S2: dp 313/349/350 -> 313/384/382 px, "
+        "super 349/339/362/352 -> 384/356/384/363 px; super pose 1 is capped at x1.05 by the live spawn height; "
+        "shared with volt_common BATCH4_FRAME_SCALE_MUL/BATCH4_SCALE and volt.py).",
         "Live dp hitbox: scripts/game_data.gd make_dp_attack() box [0.0, -356.0, 132.0, 250.0], read with fighter.gd get_active_hitbox() "
         f"(top = feet + box[1], extends down by box[3]) -> cell rect x{dp_hb['x0']}..{dp_hb['x1']} y{dp_hb['y0']}..{dp_hb['y1']} "
         "(the live ATTACKS table has no dp entry). "
@@ -757,7 +747,7 @@ def _draw_summary(board: Image.Image, rows: list[dict], hitboxes: dict, spawns: 
     spec = [
         "480×400 px cells, one pose per cell; 10 cells cover the 3 Batch 4 strips (fireball 3, dp 3, super 4).",
         "Guides: lowest opaque row 385 on ground line y=386; feet anchor x=170 for all three clips (no center-anchor fallback).",
-        f"Fit scales: fireball 350/634 (0.5521), dp 350/641 (0.5460), super 352/486 (0.7243). Heights: fireball {heights['fireball']}, dp {heights['dp']}, super {heights['super']} px. Size-normalization pass S1 multipliers: dp {mul_text('dp')}; super strip 350/500 -> 352/486.",
+        f"Fit scales: fireball 350/634 (0.5521), dp 350/641 (0.5460), super 352/486 (0.7243). Heights: fireball {heights['fireball']}, dp {heights['dp']}, super {heights['super']} px. Size-normalization pass S1 + S2 multipliers: dp {vac.mul_text(BATCH4_FRAME_SCALE_MUL, 'dp')}; super {vac.mul_text(BATCH4_FRAME_SCALE_MUL, 'super')} (strip 350/500 -> 352/486).",
         "Split: shared pocket-seal split (split_volt). Gold two-tone cleanup after each cell. Fit retakes: fireball pose 3 fingertips pulled 40 px back; dp pose 2 leg-gap mouth widened 4 px per side; dp pose 3 thigh-gap neck widened 7 px per side.",
         "Design cells: the real config builds these cells in the full 31-clip sheet (70 frames, full 31-clip G3 PASS); compiled and wired in G4 (567/567 checks); Batches 0–3 cells unchanged.",
     ]

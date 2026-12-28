@@ -37,7 +37,7 @@ Real builder files and outputs:
 
 | File | What it is |
 | --- | --- |
-| [`tools/sprite_configs/volt_common.py`](../../../../tools/sprite_configs/volt_common.py) | Single owner of the pocket-seal split (`split_volt`), G2 two-tone cleanup (`simplify_suit_gold`), Batch 0 + Batch 1 + Batch 2 + Batch 3 + Batch 4 tables (including the S1 per-pose frame scale entries), plan-ordered attack tables/fallback anchors and the 31-clip plan list |
+| [`tools/sprite_configs/volt_common.py`](../../../../tools/sprite_configs/volt_common.py) | Single owner of the pocket-seal split (`split_volt`), G2 two-tone cleanup (`simplify_suit_gold`), Batch 0 + Batch 1 + Batch 2 + Batch 3 + Batch 4 tables (including the S1 + S2 per-pose frame scale entries), plan-ordered attack tables/fallback anchors and the 31-clip plan list |
 | [`tools/sprite_configs/volt.py`](../../../../tools/sprite_configs/volt.py) | Real Volt config: Batch 0 + Batch 1 + Batch 2 + Batch 3 + Batch 4 strips, scale table, feet/center anchors, all 31 clips in plan order and the `post_frame` cleanup hook |
 | [`assets/fighters/volt/volt_sheet.png`](../../../../assets/fighters/volt/volt_sheet.png) | Full 31-clip RGBA atlas (wired; rows, columns and spare cells are in the G3 report) |
 | [`assets/fighters/volt/volt_manifest.json`](../../../../assets/fighters/volt/volt_manifest.json) | Frame cells and 31 animation clips for the full 31-clip atlas |
@@ -58,7 +58,7 @@ Run `python3 tools/make_sprites.py tools/sprite_configs/volt.py`, then `python3 
 - **Two-tone pass in G3:** the builder's optional `post_frame` hook calls `simplify_suit_gold` after each cell build, before the hole guard and atlas packing. It changes interior gold in every pose; alpha is unchanged; every final cell and atlas crop is pixel-identical to its G2 cell. Per-batch cleanup totals are in [`g3_check_report.txt`](g3_check_report.txt).
 - **Single owner:** `split_volt`, `simplify_suit_gold` and the Batch 0 + Batch 1 + Batch 2 + Batch 3 + Batch 4 tables live only in [`tools/sprite_configs/volt_common.py`](../../../../tools/sprite_configs/volt_common.py). `tools/sprite_configs/volt.py` imports them directly; `fit_check_config.py` re-exports the Batch 0 tables for `make_g2.py`. No duplicate cleanup code exists.
 - **Geometry:** anchor errors stay inside the gate limit; all margins are clear. Maximum anchor error, smallest margins and the poses that set them are in [`g3_check_report.txt`](g3_check_report.txt).
-- **Heights:** standing/walk/block/hit/win strips stay steady (per-strip spans are in the report); crouch and block_crouch are single poses; knockdown and getup are transitions by design. `jab`, `straight` and `hk` stay within their span limit. The attack clips stay inside their attack height bands after size-normalization pass S1 (bands and per-clip heights are in the report). All strip height checks pass.
+- **Heights:** standing/walk/block/hit/win strips stay steady (per-strip spans are in the report); crouch and block_crouch are single poses; knockdown and getup are transitions by design. `jab`, `straight` and `hk` stay within their span limit. The attack clips stay inside their attack height bands after size-normalization passes S1 + S2 (bands and per-clip heights are in the report). All strip height checks pass.
 - **Shared builder regression check:** Kaito and Titan have no `post_frame` hook, so the optional hook stays off for them and their build path is unchanged; their shipped atlases rebuild byte-identically.
 
 | G3 gate item | Full 31-clip result |
@@ -88,11 +88,11 @@ Evidence: [`g4_ingame_check_report.txt`](g4_ingame_check_report.txt), [`g4_ingam
 
 Source: the approved G1 raw copies in `raw/` (unchanged). The cells were built with the shared `tools/make_sprites.py` builder (`SpriteBuilder`, `resize_rgba`, `anchor_of`), the scale table and the pocket-seal split. Rebuild with `python3 docs/design/volt/movement_strip/make_g2.py` from the repo root. Full per-pose numbers and fit notes are in [`g2_check_report.txt`](g2_check_report.txt) and on [`g2_review_board.png`](g2_review_board.png).
 
-- **Cell fit:** the design cells are 480×400, one pose per cell. No overflow, no border cuts, no cut hands or feet; margins are clear (smallest margins after size-normalization pass S1 are in the report).
+- **Cell fit:** the design cells are 480×400, one pose per cell. No overflow, no border cuts, no cut hands or feet; margins are clear (smallest margins after size-normalization passes S1 + S2 are in the report).
 - **Ground line:** every pose sits on ground line **y = 386** (lowest opaque row 385 in every cell).
 - **Anchor:** anchor **x = 170** within the gate limit. Every strip uses the feet-band anchor. `knockdown` uses the shared center fallback (same as Kaito), so its pose bounding-box centre sits at x = 170.
 - **Holes:** no enclosed holes ≥30 px. The pocket-seal split closes the small `walk_f` arm gap.
-- **Cell heights:** per-strip cell heights after size-normalization pass S1 are in [`g2_check_report.txt`](g2_check_report.txt) and on [`g2_review_board.png`](g2_review_board.png).
+- **Cell heights:** per-strip cell heights after size-normalization passes S1 + S2 are in [`g2_check_report.txt`](g2_check_report.txt) and on [`g2_review_board.png`](g2_review_board.png).
 - **Hitboxes:** Batch 0 has no attack hitboxes. The hitbox overlay check starts with the attack batches; this gate checks fit, ground line, anchor and cuts.
 - **Raw copies:** hash-match `.tools/sprites/raw_volt/` for every raw file.
 

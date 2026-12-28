@@ -18,10 +18,10 @@ hit_crouch#1       pos= 1  left=  80 top=  88  size=215x298  anchor= 89.9
 knockdown#0        pos= 0  left=  79 top=  34  size=182x352  anchor= 91.0
 knockdown#1        pos= 1  left=  58 top= 160  size=224x226  anchor=112.0
 knockdown#2        pos= 2  left=  50 top= 268  size=241x118  anchor=120.5
-getup#0            pos= 0  left=  55 top= 115  size=261x271  anchor=114.7
-getup#1            pos= 1  left=  51 top=  67  size=237x319  anchor=119.0
-win#0              pos= 0  left=  68 top=  37  size=211x349  anchor=101.7
-win#1              pos= 1  left=  73 top=  40  size=207x346  anchor= 97.4
+getup#0            pos= 0  left=  67 top= 142  size=235x244  anchor=103.3
+getup#1            pos= 1  left=  63 top=  97  size=214x289  anchor=107.4
+win#0              pos= 0  left=  78 top=  70  size=191x316  anchor= 92.0
+win#1              pos= 1  left=  83 top=  78  size=184x308  anchor= 86.5
 jab#0              pos= 0  left=  84 top=  36  size=179x350  anchor= 86.3
 jab#1              pos= 1  left=  64 top=  35  size=252x351  anchor=106.3
 jab#2              pos= 2  left=  84 top=  38  size=177x348  anchor= 85.9
@@ -36,16 +36,16 @@ hk#1               pos= 1  left=  12 top=  41  size=329x345  anchor=157.6
 hk#2               pos= 2  left=  64 top=  39  size=246x347  anchor=106.4
 clp#0              pos= 0  left=  69 top=  91  size=224x295  anchor=100.7
 clp#1              pos= 1  left=  77 top=  92  size=240x294  anchor= 92.8
-clp#2              pos= 2  left=  42 top=  35  size=241x351  anchor=128.5
-chp#0              pos= 0  left=  87 top=  86  size=195x300  anchor= 82.8
-chp#1              pos= 1  left=  51 top=  16  size=257x370  anchor=119.5
-chp#2              pos= 2  left=  58 top=  37  size=233x349  anchor=112.5
+clp#2              pos= 2  left=  58 top=  79  size=211x307  anchor=112.5
+chp#0              pos= 0  left=  93 top= 106  size=182x280  anchor= 77.4
+chp#1              pos= 1  left=  56 top=  33  size=245x353  anchor=113.9
+chp#2              pos= 2  left=  56 top=  30  size=237x356  anchor=114.4
 clk#0              pos= 0  left=  70 top=  97  size=175x289  anchor=100.0
 clk#1              pos= 1  left=  54 top=  37  size=273x349  anchor=115.5
 clk#2              pos= 2  left=  48 top=  34  size=195x352  anchor=122.4
-chk#0              pos= 0  left=  66 top= 158  size=235x228  anchor=104.2
-chk#1              pos= 1  left=  98 top= 152  size=257x234  anchor= 72.3
-chk#2              pos= 2  left=  85 top= 156  size=188x230  anchor= 84.6
+chk#0              pos= 0  left=  75 top= 177  size=215x209  anchor= 95.4
+chk#1              pos= 1  left=  80 top=  94  size=321x292  anchor= 90.4
+chk#2              pos= 2  left=  80 top= 141  size=200x245  anchor= 90.0
 alp#0              pos= 0  left=  67 top=  36  size=206x350  anchor=103.0
 alp#1              pos= 1  left=  43 top=  63  size=254x323  anchor=127.0
 alp#2              pos= 2  left= 102 top=  45  size=135x341  anchor= 67.5
@@ -62,14 +62,14 @@ fireball#0         pos= 0  left=  86 top=  37  size=239x349  anchor= 83.7
 fireball#1         pos= 1  left=  72 top=  45  size=242x341  anchor= 97.6
 fireball#2         pos= 2  left=  90 top=  36  size=178x350  anchor= 79.9
 dp#0               pos= 0  left=  68 top=  73  size=213x313  anchor=102.3
-dp#1               pos= 1  left=  92 top=  37  size=183x349  anchor= 78.0
-dp#2               pos= 2  left= 148 top=  36  size=171x350  anchor= 22.5
-super#0            pos= 0  left=  68 top=  37  size=204x349  anchor=101.5
-super#1            pos= 1  left=  84 top=  47  size=225x339  anchor= 86.4
-super#2            pos= 2  left=  61 top=  24  size=235x362  anchor=108.9
-super#3            pos= 3  left=  75 top=  34  size=196x352  anchor= 95.3
+dp#1               pos= 1  left=  84 top=   2  size=201x384  anchor= 85.6
+dp#2               pos= 2  left= 145 top=   4  size=187x382  anchor= 25.2
+super#0            pos= 0  left=  59 top=   2  size=224x384  anchor=111.5
+super#1            pos= 1  left=  79 top=  30  size=237x356  anchor= 91.0
+super#2            pos= 2  left=  54 top=   2  size=250x384  anchor=115.9
+super#3            pos= 3  left=  72 top=  23  size=202x363  anchor= 98.2
 quality: enclosed holes >=30px = 0
-atlas 3840x3600, 70 frames, 31 animations -> assets/fighters/volt/volt_sheet.png (4385 KB)
+atlas 3840x3600, 70 frames, 31 animations -> assets/fighters/volt/volt_sheet.png (4371 KB)
 review page .tools/sprites/volt/review_page_1.png (804, 1008)
 review page .tools/sprites/volt/review_page_2.png (402, 1008)
 review page .tools/sprites/volt/review_page_3.png (603, 1008)

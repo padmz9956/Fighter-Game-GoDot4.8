@@ -3,13 +3,13 @@ Builder: tools/make_sprites.py tools/sprite_configs/volt.py
 Raw source: docs/design/volt/movement_strip/raw (Batch 0) + docs/design/volt/attack_strips/raw (Batch 1 G2 approved; Batch 2 G2 checked; Batch 3 G2 checked; Batch 4 G2 checked); approved G1 copies, hash-checked against .tools/sprites/raw_volt
 Outputs: assets/fighters/volt/volt_sheet.png + volt_manifest.json
 Single owner: tools/sprite_configs/volt_common.py owns split_volt, simplify_suit_gold and the Batch 0 + Batch 1 + Batch 2 + Batch 3 + Batch 4 tables; fit_check_config.py re-exports the helpers and Batch 0 tables; cleanup runs via CONFIG['post_frame'] after each cell build.
-Size-normalization pass S1 (playtest: sprites looked bigger/smaller from clip to clip): per-pose frame_scale_mul entries and the super strip scale normalize the character size against idle (352 px) and crouch (300 px); the G2 design cells, reports and boards were rebuilt at the same fit, so every built cell again equals its G2 cell.
+Size-normalization passes S1 + S2 (live playtests: sprites looked bigger/smaller from clip to clip): per-pose frame_scale_mul entries and the super strip scale normalize the character size against idle (352 px) and crouch (300 px); the G2 design cells, reports and boards were rebuilt at the same fit, so every built cell again equals its G2 cell.
 
 SCOPE: Full 31 clips — 31/31 clips, 70/70 frames.
-Batch 1 (G2 approved): jab, straight, hk and chk use the approved G2 cells, fit scales and size-normalization multipliers; partial pose 2 limb overlaps reported (straight 59% glove, hk 19% boot, chk 79% boot, toe 24 px inside the box right edge).
-Batch 2 (G2 checked): lk, clp, chp and clk use the Batch 2 G2 cells, fit scales and size-normalization multipliers in plan order; partial pose 2 limb overlaps reported (lk 98% boot, chp 34% glove top, clk 83% boot).
+Batch 1 (G2 approved): jab, straight, hk and chk use the approved G2 cells, fit scales and size-normalization multipliers; partial pose 2 limb overlaps reported (straight 59% glove, hk 19% boot, chk boot 100% in box, toe 6 px inside the box right edge).
+Batch 2 (G2 checked): lk, clp, chp and clk use the Batch 2 G2 cells, fit scales and size-normalization multipliers in plan order; partial pose 2 limb overlaps reported (lk 98% boot, chp 1% glove top with the fist top 1 px inside the box bottom line y96, clk 83% boot).
 Batch 3 (G2 checked, shared center anchor): alp, ahp, alk and ahk use the Batch 3 G2 cells, fit scales and center anchor in plan order; strike points and strike limbs sit in the live boxes (alp 100% glove, ahp 100% fist, alk 99% boot, ahk 100% boot).
-Batch 4 (G2 checked, feet anchor): fireball, dp and super use the Batch 4 G2 cells, fit scales, size-normalization multipliers (dp pose 0 x0.90, super strip 352/486) and feet anchor in plan order; live dp hitbox 2/2 on active poses 1+2, live spawn heights 2/2 (fireball 198 px, super 182 px), skin 10/10 and open gaps 10/10 over 28 windows.
+Batch 4 (G2 checked, feet anchor): fireball, dp and super use the Batch 4 G2 cells, fit scales, size-normalization multipliers (dp x0.90/x1.10/x1.09, super x1.10/x1.05/x1.06/x1.03, super strip 352/486) and feet anchor in plan order; live dp hitbox 2/2 on active poses 1+2, live spawn heights 2/2 (fireball 198 px, super 182 px), skin 10/10 and open gaps 10/10 over 28 windows.
 All 31 plan clips are present; the full 31-clip G3 gate is checked below.
 
 Builder log: g3_builder_log.txt
@@ -38,10 +38,10 @@ hit_crouch#1    match     9727   x 80..294 y 88..385  215x298  L 80 R185 T88 B14
 knockdown#0     match     9653   x 79..260 y 34..385  182x352  L 79 R219 T34 B14     385      170.0 (center)  +0.00    0    OK
 knockdown#1     match     5427   x 58..281 y160..385  224x226  L 58 R198 T160 B14     385      170.0 (center)  +0.00    0    OK
 knockdown#2     match     4769   x 50..290 y268..385  241x118  L 50 R189 T268 B14     385      170.5 (center)  +0.50    0    OK
-getup#0         match    13245   x 55..315 y115..385  261x271  L 55 R164 T115 B14     385      169.7 (feet)  -0.32    0    OK
-getup#1         match    10913   x 51..287 y 67..385  237x319  L 51 R192 T67 B14     385      170.0 (feet)  +0.01    0    OK
-win#0           match    13716   x 68..278 y 37..385  211x349  L 68 R201 T37 B14     385      169.7 (feet)  -0.34    0    OK
-win#1           match    13357   x 73..279 y 40..385  207x346  L 73 R200 T40 B14     385      170.4 (feet)  +0.36    0    OK
+getup#0         match    10483   x 67..301 y142..385  235x244  L 67 R178 T142 B14     385      170.3 (feet)  +0.26    0    OK
+getup#1         match     8713   x 63..276 y 97..385  214x289  L 63 R203 T97 B14     385      170.4 (feet)  +0.45    0    OK
+win#0           match    11019   x 78..268 y 70..385  191x316  L 78 R211 T70 B14     385      170.0 (feet)  +0.01    0    OK
+win#1           match    10314   x 83..266 y 78..385  184x308  L 83 R213 T78 B14     385      169.5 (feet)  -0.45    0    OK
 jab#0           match     9755   x 84..262 y 36..385  179x350  L 84 R217 T36 B14     385      170.3 (feet)  +0.31    0    OK
 jab#1           match    11420   x 64..315 y 35..385  252x351  L 64 R164 T35 B14     385      170.3 (feet)  +0.33    0    OK
 jab#2           match     8919   x 84..260 y 38..385  177x348  L 84 R219 T38 B14     385      169.9 (feet)  -0.12    0    OK
@@ -56,16 +56,16 @@ hk#1            match     6432   x 12..340 y 41..385  329x345  L 12 R139 T41 B14
 hk#2            match    11503   x 64..309 y 39..385  246x347  L 64 R170 T39 B14     385      170.4 (feet)  +0.37    0    OK
 clp#0           match     7897   x 69..292 y 91..385  224x295  L 69 R187 T91 B14     385      169.7 (feet)  -0.34    0    OK
 clp#1           match     7581   x 77..316 y 92..385  240x294  L 77 R163 T92 B14     385      169.8 (feet)  -0.18    0    OK
-clp#2           match     9661   x 42..282 y 35..385  241x351  L 42 R197 T35 B14     385      170.5 (feet)  +0.46    0    OK
-chp#0           match     8367   x 87..281 y 86..385  195x300  L 87 R198 T86 B14     385      169.8 (feet)  -0.18    0    OK
-chp#1           match    12692   x 51..307 y 16..385  257x370  L 51 R172 T16 B14     385      170.5 (feet)  +0.48    0    OK
-chp#2           match     8198   x 58..290 y 37..385  233x349  L 58 R189 T37 B14     385      170.5 (feet)  +0.46    0    OK
+clp#2           match     7003   x 58..268 y 79..385  211x307  L 58 R211 T79 B14     385      170.5 (feet)  +0.49    0    OK
+chp#0           match     7125   x 93..274 y106..385  182x280  L 93 R205 T106 B14     385      170.4 (feet)  +0.41    0    OK
+chp#1           match    11433   x 56..300 y 33..385  245x353  L 56 R179 T33 B14     385      169.9 (feet)  -0.10    0    OK
+chp#2           match     8561   x 56..292 y 30..385  237x356  L 56 R187 T30 B14     385      170.4 (feet)  +0.42    0    OK
 clk#0           match     7815   x 70..244 y 97..385  175x289  L 70 R235 T97 B14     385      170.0 (feet)  -0.03    0    OK
 clk#1           match     7433   x 54..326 y 37..385  273x349  L 54 R153 T37 B14     385      169.5 (feet)  -0.47    0    OK
 clk#2           match     8891   x 48..242 y 34..385  195x352  L 48 R237 T34 B14     385      170.4 (feet)  +0.43    0    OK
-chk#0           match     9251   x 66..300 y158..385  235x228  L 66 R179 T158 B14     385      170.2 (feet)  +0.20    0    OK
-chk#1           match     5317   x 98..354 y152..385  257x234  L 98 R125 T152 B14     385      170.3 (feet)  +0.33    0    OK
-chk#2           match     8072   x 85..272 y156..385  188x230  L 85 R207 T156 B14     385      169.6 (feet)  -0.43    0    OK
+chk#0           match     7540   x 75..289 y177..385  215x209  L 75 R190 T177 B14     385      170.4 (feet)  +0.39    0    OK
+chk#1           match     8985   x 80..400 y 94..385  321x292  L 80 R 79 T94 B14     385      170.4 (feet)  +0.39    0    OK
+chk#2           match     9326   x 80..279 y141..385  200x245  L 80 R200 T141 B14     385      170.0 (feet)  +0.02    0    OK
 alp#0           match     7769   x 67..272 y 36..385  206x350  L 67 R207 T36 B14     385      170.0 (center)  +0.00    0    OK
 alp#1           match     8158   x 43..296 y 63..385  254x323  L 43 R183 T63 B14     385      170.0 (center)  +0.00    0    OK
 alp#2           match     7774   x102..236 y 45..385  135x341  L102 R243 T45 B14     385      169.5 (center)  -0.50    0    OK
@@ -82,17 +82,17 @@ fireball#0      match     5113   x 86..324 y 37..385  239x349  L 86 R155 T37 B14
 fireball#1      match     5588   x 72..313 y 45..385  242x341  L 72 R166 T45 B14     385      169.6 (feet)  -0.36    0    OK
 fireball#2      match     5127   x 90..267 y 36..385  178x350  L 90 R212 T36 B14     385      169.9 (feet)  -0.08    0    OK
 dp#0            match     5502   x 68..280 y 73..385  213x313  L 68 R199 T73 B14     385      170.3 (feet)  +0.27    0    OK
-dp#1            match     3791   x 92..274 y 37..385  183x349  L 92 R205 T37 B14     385      170.0 (feet)  -0.04    0    OK
-dp#2            match     4855   x148..318 y 36..385  171x350  L148 R161 T36 B14     385      170.5 (feet)  +0.50    0    OK
-super#0         match     5575   x 68..271 y 37..385  204x349  L 68 R208 T37 B14     385      169.5 (feet)  -0.46    0    OK
-super#1         match     4439   x 84..308 y 47..385  225x339  L 84 R171 T47 B14     385      170.4 (feet)  +0.37    0    OK
-super#2         match     5450   x 61..295 y 24..385  235x362  L 61 R184 T24 B14     385      169.9 (feet)  -0.07    0    OK
-super#3         match     5233   x 75..270 y 34..385  196x352  L 75 R209 T34 B14     385      170.3 (feet)  +0.27    0    OK
+dp#1            match     4763   x 84..284 y  2..385  201x384  L 84 R195 T 2 B14     385      169.6 (feet)  -0.40    0    OK
+dp#2            match     6059   x145..331 y  4..385  187x382  L145 R148 T 4 B14     385      170.2 (feet)  +0.19    0    OK
+super#0         match     7000   x 59..282 y  2..385  224x384  L 59 R197 T 2 B14     385      170.5 (feet)  +0.47    0    OK
+super#1         match     5083   x 79..315 y 30..385  237x356  L 79 R164 T30 B14     385      170.0 (feet)  -0.05    0    OK
+super#2         match     6279   x 54..303 y  2..385  250x384  L 54 R176 T 2 B14     385      169.9 (feet)  -0.12    0    OK
+super#3         match     5601   x 72..273 y 23..385  202x363  L 72 R206 T23 B14     385      170.2 (feet)  +0.19    0    OK
 
 CELLS: 70/70 pass  •  70/70 atlas cells match the approved G2 cells pixel-for-pixel  •  26/26 strip height checks pass
-G2 TWO-TONE: 597228 px changed by post_frame in 70/70 poses; alpha unchanged in 70/70; final cells equal the approved G2 cells in 70/70
+G2 TWO-TONE: 590383 px changed by post_frame in 70/70 poses; alpha unchanged in 70/70; final cells equal the approved G2 cells in 70/70
 GEOMETRY: overflow 0  •  enclosed holes>=30px 0  •  ground-line mismatches 0  •  border cuts 0  •  max anchor error 0.50 px
-MIN margins: left 11 px  right 110 px  top 16 px  bottom 14 px
+MIN margins: left 11 px  right 79 px  top 2 px  bottom 14 px
 
 Body heights by strip (px):
   idle          352 / 355 / 359 / 355  steady  span 7 px (limit <= 10 px)  OK
@@ -104,23 +104,23 @@ Body heights by strip (px):
   hit           347 / 345              steady  span 2 px (limit <= 10 px)  OK
   hit_crouch    302 / 298              steady  span 4 px (limit <= 10 px)  OK
   knockdown     352 / 226 / 118        transition (by design)  OK
-  getup         271 / 319              transition (by design)  OK
-  win           349 / 346              steady  span 3 px (limit <= 10 px)  OK
+  getup         244 / 289              transition (by design)  OK
+  win           316 / 308              steady  span 8 px (limit <= 10 px)  OK
   jab           350 / 351 / 348        steady  OK
   straight      350 / 350 / 350        steady  OK
   lk            349 / 345 / 350        attack band 330-370 px (by design)  OK
   hk            350 / 345 / 347        steady  OK
-  clp           295 / 294 / 351        attack band 270-370 px (by design)  OK
-  chp           300 / 370 / 349        attack band 285-390 px (by design)  OK
+  clp           295 / 294 / 307        attack band 270-320 px (by design)  OK
+  chp           280 / 353 / 356        attack band 270-365 px (by design)  OK
   clk           289 / 349 / 352        attack band 270-370 px (by design)  OK
-  chk           228 / 234 / 230        attack band 200-270 px (by design)  OK
+  chk           209 / 292 / 245        attack band 200-300 px (by design)  OK
   alp           350 / 323 / 341        attack band 310-370 px (by design)  OK
   ahp           350 / 340 / 349        attack band 320-370 px (by design)  OK
   alk           349 / 350 / 345        attack band 320-370 px (by design)  OK
   ahk           350 / 336 / 347        attack band 315-370 px (by design)  OK
   fireball      349 / 341 / 350        attack band 315-370 px (by design)  OK
-  dp            313 / 349 / 350        attack band 295-370 px (by design)  OK
-  super         349 / 339 / 362 / 352  attack band 310-380 px (by design)  OK
+  dp            313 / 384 / 382        attack band 300-395 px (by design)  OK
+  super         384 / 356 / 384 / 363  attack band 340-395 px (by design)  OK
 
 Aliases add no unique frames: intro = idle, walk_b = walk_f reversed, fall = jump#1, land = jump#1 + crouch#0, ko = knockdown#2.
 
