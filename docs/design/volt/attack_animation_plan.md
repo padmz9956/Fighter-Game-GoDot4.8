@@ -502,7 +502,7 @@ No frames are drawn until the user approves this plan and the production model s
    as fallback. **G4 in-game proof passes:** `tests/gui_volt_shots.tscn`, 31 clips, 567/567 checks.
 7. **Final checks later (partly done):** G4 GUI proof passes (31 clips, 567/567 checks) and the
    proof sheet is in `movement_strip/g4_ingame_proof_sheet.png`; logic/e2e/GUI flow regressions and
-   docs are checked separately. Release zip rebuild not done in G4.
+   docs are checked separately. Release zip rebuilt after G4 with Volt and `docs/`; fresh extract checked.
 
 ---
 

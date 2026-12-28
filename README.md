@@ -270,11 +270,11 @@ assets/
   are not tracked in Git; the ready-made sheets, `*_frames.tres` and audio in `assets/` work as they are.
   Those build tools are development helpers and are not part of the release zip. Animation names, frame rate and
   loop flags live in that manifest. The full step-by-step recipe (raw art rules, cutout, animation scenarios,
-  checks and a checklist for the next character) is in `docs/SPRITE_BUILD_GUIDE.md` (also repository only).
+  checks and a checklist for the next character) is in `docs/SPRITE_BUILD_GUIDE.md` (also in the release zip with the rest of `docs/`).
   `tools/make_proof_sheet.py`, `tools/make_titan_proof_sheet.py` and `tools/make_volt_proof_sheet.py` rebuild
   `tests/kaito_proof_sheet.png`, `tests/titan_proof_sheet.png` and `tests/volt_proof_sheet.png` from the GUI test
   screenshots, `tools/make_titan_super_live_sheet.py` rebuilds `tests/titan_super_live_sheet.png` from the live
-  super capture, and `tools/make_zip.py` rebuilds the release zip from the shipped game files only.
+  super capture, and `tools/make_zip.py` rebuilds the release zip from the shipped game files plus `docs/`.
   For Reina: color palette,
   proportions and rig drawing in `scripts/game_data.gd` + `scripts/fighter_visual.gd`.
 - **New stage**: add an entry to `GameData.STAGES` in `scripts/game_data.gd` with explicit fields:

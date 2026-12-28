@@ -3,7 +3,7 @@ Status: PASS
 Date: 2026-12-27
 Base: GitHub main 96249d9 ("Merge pull request #11 ... Give the Astral Colosseum its own music
   track"), fetched and checked against the GitHub API on 2026-12-27. The old cloud-import base
-  (d88c6ee) was replaced by current main, and all Volt work was re-applied on top of main.
+  (d88c6ee) was replaced by base 96249d9, and all Volt work was re-applied on top of it.
 
 COMMAND
   RES=960x540 bash .tools/xrun_long.sh .tools/volt_g4_main_final.log 180 res://tests/gui_volt_shots.tscn
@@ -71,7 +71,7 @@ OBSERVED IN THE GUI TEST
 
 ARTIFACTS
   docs/design/volt/movement_strip/g4_ingame_log.txt — COMMAND line, all 89 [VOLT] lines,
-    EXIT: 0 (final run on current main).
+    EXIT: 0 (final run on base 96249d9).
   docs/design/volt/movement_strip/g4_ingame_proof_sheet.png — 1920x1200 proof sheet
     (also tests/volt_proof_sheet.png), rebuilt by tools/make_volt_proof_sheet.py from the
     final run and viewed. Tiles: portrait, select preview, battle idle, five normals

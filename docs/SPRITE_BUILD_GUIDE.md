@@ -14,10 +14,10 @@ character).
 - Part 8: checklist for the next character
 - Part 9: problems found on Kaito and the rules they created
 
-Developer tools (`tools/`), raw strips (`.tools/sprites/raw/`), screenshots (`tests/`),
-the proof sheet script and this guide (`docs/`) live in the repository only. They are not
-part of the release zip (`dist/NeonRivals_Godot48.zip`); `tools/make_zip.py` builds that
-zip from the shipped game files only.
+Developer tools (`tools/`), local raw strips (`.tools/sprites/raw/`), test scripts and
+screenshots (`tests/`) live in the repository only. They are not part of the release zip
+(`dist/NeonRivals_Godot48.zip`); `tools/make_zip.py` builds that zip from the shipped game
+files plus `docs/` (this guide and the `docs/design/volt/` pack).
 
 ---
 
@@ -653,11 +653,11 @@ over the fighter. View the finished sheet.
 ### 7.5 Release zip
 
 When shipped files changed (README.md, project.godot, icon.svg or .import, or anything
-under `assets/`, `scripts/`, `scenes/`, `autoload/`), rebuild the zip and test a fresh
-extract:
+under `assets/`, `scripts/`, `scenes/`, `autoload/`, `docs/`), rebuild the zip and test a
+fresh extract:
 
 ```bash
-# Build dist/NeonRivals_Godot48.zip (game files only, prefix NeonRivals/)
+# Build dist/NeonRivals_Godot48.zip (game files and docs, prefix NeonRivals/)
 python3 tools/make_zip.py
 
 # Fresh-extract check
@@ -665,13 +665,16 @@ rm -rf /tmp/ziptest && mkdir -p /tmp/ziptest && cd /tmp/ziptest
 unzip -q <repo>/dist/NeonRivals_Godot48.zip && cd NeonRivals
 godot --headless --path . --import          # 0 errors
 godot --headless --audio-driver Dummy --path . --quit-after 120   # boot 120 frames, no script errors
-# compare hashes of extracted assets/fighters/kaito/* with the working copies: sha256sum ...
+# compare hashes of extracted assets/fighters/kaito/*, assets/fighters/volt/* and docs/* with the working copies: sha256sum ...
 ```
 
 `tools/make_zip.py` packs only README.md, project.godot, icon.svg, icon.svg.import,
-`autoload/`, `scenes/`, `scripts/` and `assets/`. It never includes `.godot/`, `.git/`,
-`.tools/`, `tools/`, `tests/`, `docs/` or `dist/`. Also verify the zip prefix
-(`NeonRivals/`), file count and SHA-256: `sha256sum dist/NeonRivals_Godot48.zip`.
+`autoload/`, `scenes/`, `scripts/`, `assets/` and `docs/`. It never includes `.godot/`,
+`.git/`, `.tools/`, `tools/`, `tests/` or `dist/`. `docs/.gdignore` ships in the zip, so
+Godot skips `docs/` on import. Also verify the zip prefix (`NeonRivals/`), file count and
+SHA-256: `sha256sum dist/NeonRivals_Godot48.zip`. For Volt (2026-12-28) the rebuilt zip
+held 316 files, 167 of them under `docs/`; the fresh extract passed import, boot, logic
+783/0, e2e 99/0 and the GUI Volt check 567/0.
 
 ---
 
@@ -840,8 +843,8 @@ on the charge or coil), sprite wired through `SPRITE_SHEETS` in
 `scripts/fighter_visual.gd`, checks passing (logic 227/0, e2e 44/0, GUI flow done, GUI
 shots clean, playtest quick all checks passed), zip rebuilt and fresh-extract checked.
 
-Final Volt state for reference: applied on top of current GitHub main (`96249d9`,
-2026-12-27). Raw strips in `.tools/sprites/raw_volt/` and `docs/design/volt/`, config
+Final Volt state for reference: applied on base `96249d9` (2026-12-27) and now on
+GitHub main (`60141a4`). Raw strips in `.tools/sprites/raw_volt/` and `docs/design/volt/`, config
 `tools/sprite_configs/volt.py` (with the shared builder's optional `post_frame` hook in
 `tools/make_sprites.py` for the G2 gold cleanup), atlas 3840 × 3600, 70 frames,
 31 animations, 0 enclosed holes ≥ 30 px, no `PROBLEM` lines, G3 report/board in
@@ -850,4 +853,6 @@ Final Volt state for reference: applied on top of current GitHub main (`96249d9`
 70 atlas frames), shots test `tests/gui_volt_shots.tscn` (960 × 540) passes 567/567 checks,
 proof sheet `docs/design/volt/movement_strip/g4_ingame_proof_sheet.png` (also
 `tests/volt_proof_sheet.png`) from `tools/make_volt_proof_sheet.py`, wired through
-`SPRITE_SHEETS` in `scripts/fighter_visual.gd`. Checks on main: logic 783/0, e2e 99/0.
+`SPRITE_SHEETS` in `scripts/fighter_visual.gd`. Committed and pushed on GitHub main
+(`60141a4`). Checks on GitHub main: logic 783/0, e2e 99/0. Release zip rebuilt with Volt
+and `docs/`; fresh extract checked.
