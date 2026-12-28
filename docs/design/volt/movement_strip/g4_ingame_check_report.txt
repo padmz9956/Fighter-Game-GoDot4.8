@@ -93,4 +93,5 @@ NOTES
   regions against volt_manifest.json. SpriteFrames.get_animation_names() returns names
   alphabetically, so the test checks the exact 31-name set plus per-clip data rather
   than list order; plan order is preserved in the manifest and G3 check.
-  All Volt changes on top of main remain uncommitted and unpushed.
+  The Volt pack is committed and pushed on GitHub main (`60141a4`, on top of `96249d9`)
+  and ships in the release zip with the full `docs/` folder.
