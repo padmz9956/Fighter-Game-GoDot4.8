@@ -117,7 +117,7 @@ After Batch 0: Batch 1 G2 is approved; Batches 2, 3 and 4 G2 pass; all 15 attack
 - **Base figure:** right-facing three-quarter guard on flat chroma green. The exposed ear was painted under the navy mask.
 - **Pose budget:** 11 strips, 24 poses — `idle` 4, `walk_f` 3, `crouch` 1, `jump` 2, `block` 2, `block_crouch` 1, `hit` 2, `hit_crouch` 2, `knockdown` 3, `getup` 2, `win` 2. Aliases add no art: `intro` = `idle`, `walk_b` = `walk_f` reversed, `fall` = `jump#1`, `land` = `jump#1` + `crouch#0`, `ko` = `knockdown#2`.
 - **Changes made before G1 approval:** idle was rebuilt as a clear breathing loop (shoulders and fists lift, knees straighten, boots planted). Block was redrawn as a two-forearm shield. Crouch, block_crouch and hit_crouch were redrawn as deep squats. Hit was redrawn with a strong recoil. Knockdown lying poses were mirrored so the head falls left.
-- **G1 checks:** all 11 strips split into 24/24 poses. Raw heights, gaps, edge clearance and the flat-green check are in [`qa_report.txt`](qa_report.txt) and on [`raw_strip_review.png`](raw_strip_review.png).
+- **G1 checks:** all 11 strips split cleanly into 24 poses. Raw heights, gaps, edge clearance and the flat-green check are in [`qa_report.txt`](qa_report.txt) and on [`raw_strip_review.png`](raw_strip_review.png).
 - **G1 decisions (approved):** approve the base, the 11 raw strips and the clearer idle breathing loop. Accepted the suit linework cleanup in G2 and the `walk_f` arm-gap seal in the shared pocket-seal split (active in G2 and reused in G3).
 
 ## Non-game fit check

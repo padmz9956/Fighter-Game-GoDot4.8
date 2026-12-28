@@ -116,21 +116,15 @@ def _extra_lines(results: dict, all_ok: bool) -> list[str]:
         "(polar warp; torso, arms and support leg unchanged); chp pose 2 raised arm moved 10 px further "
         "right and down at the source (24 px right / 18 px down from the generated pose) so the under-nose "
         "gap mouth clears the pocket seal. Sources and scripts in .tools/volt_attacks/batch2/g2/retake/.",
-        "G2 RESULT (v1.3): 12/12 cells pass at 480x400, ground y=386, anchor x=170 (max error 0.50 px), "
-        "0 overflow / border cuts / holes, live hitboxes 4/4 with the pose 2 strike point inside each box "
-        "(lk 85% boot, clp 99% glove, chp 34% glove top, clk 62% boot), skin 12/12, open-gap checks 6/6. "
-        "See batch2_g2_review_board.png and batch2_g2_check_report.txt.",
-        "G2 WATCH NOTES (after G2 retakes): lk pose 2 boot toe sits inside the live 54-174 fwd / 192-242 high "
-        "box (85% of boot px; the lower heel hangs 10 px below the box bottom y194); lk pose 1 lead hand is a "
-        "low glove fist (not open); lk pose 3 is a wide staggered landing (not a tight cross-step); clk pose 1 "
-        "keeps the lifted rear boot tucked under the body. clp pose 2 glove is 99% inside the 48-150 fwd / "
-        "210-256 high box. chp pose 2 is a grounded uppercut with a rear leg drive; the top of the uppercut "
-        "fist sits 15 px inside the box bottom line y96 (34% of glove px in the 42-144 fwd / 290-480 high box; "
-        "the box top y-94 is above the cell). clk pose 2 toe edge sits inside the 46-162 fwd / 118-174 high box "
-        "(62% of boot px in box; the heel hangs 26 px below the box bottom y268).",
-        "SCOPE: G1 raw check on the post-G2 raw strips. Batch 2 is now in the sprite config "
-        "tools/sprite_configs/volt.py: Batch 2 G2 cells are in g2/cells and the Batch 0 + 1 + 2 G3 builder "
-        "check passes 48/48 cells (24 clips, 48 frames, atlas 3840x2400, 0 spare cells). G4 compile/wiring done (31 clips, 567/567 checks). "
+        "G2 RESULT: see batch2_g2_check_report.txt and batch2_g2_review_board.png for the current cell, "
+        "hitbox overlay (pose 2 strike points, limb fit after size-normalization pass S1), skin and open-gap results.",
+        "G2 WATCH NOTES: lk pose 1 lead hand is a low glove fist (not open); lk pose 3 is a wide staggered "
+        "landing (not a tight cross-step); clk pose 1 keeps the lifted rear boot tucked under the body; "
+        "chp pose 2 is a grounded uppercut with a rear leg drive. Per-pose fit values are in "
+        "batch2_g2_check_report.txt.",
+        "SCOPE: G1 raw check on the post-G2 raw strips. Batch 2 is in the sprite config "
+        "tools/sprite_configs/volt.py; Batch 2 G2 cells are in g2/cells and the full 31-clip G3 builder "
+        "check passes (see ../movement_strip/g3_check_report.txt). G4 compile/wiring is done. "
         "Batches 0 and 1 are unchanged.",
         "",
         "STATUS: BATCH 2 G1 RAW STRIP CHECK: " + ("PASS — POST-G2 STRIPS RE-CHECKED" if all_ok else "FAILED"),
