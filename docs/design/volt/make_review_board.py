@@ -251,7 +251,7 @@ def build_board() -> Image.Image:
 
     draw = ImageDraw.Draw(board)
     f_tiny = font(FONT_RUSSO, 13)
-    draw.text((48, H - 26), "CONCEPT ART ONLY  •  NOT IMPLEMENTED IN GAME", font=f_tiny, fill=MUTED)
+    draw.text((48, H - 26), "PROTOTYPE PACK  •  LIVE WIRE IS THE IMPLEMENTED LOOK", font=f_tiny, fill=MUTED)
     draw.text((W - 48, H - 26), "NEON RIVALS // VOLT REDESIGN // REVIEW SHEET", font=f_tiny, fill=(124, 136, 178), anchor="ra")
     return board
 
