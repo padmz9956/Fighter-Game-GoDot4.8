@@ -259,9 +259,7 @@ func _build_palette() -> void:
 				"cloth2": Color("1b2748"), "cloth2_sh": Color("0f1932"), "cloth2_hi": Color("344b7c"),
 				"accent": Color("27e3ea"), "accent_sh": Color("128b9c"), "accent_hi": Color("a8fbff"),
 				"hair": Color("d4d6dc"), "hair_sh": Color("8c93a3"), "hair_hi": Color("ffffff"),
-				"hair2": Color("27e3ea"), "hair2_sh": Color("128b9c"),
-				"trim": Color("f8fbff"), "trim_sh": Color("b7c4d9"),
-				"eye": Color("f8fbff"), "lip": Color("3a1620"),
+				"trim": Color("f8fbff"),
 				"aura": Color("ffe14a"), "aura2": Color("65e8ff"), "head_scale": 1.04
 			}
 			if alt_palette:
@@ -851,10 +849,10 @@ func _draw_leg(side: String, j: Dictionary, p: Dictionary) -> void:
 			var pt2 := knee + lside * (w1 * 0.20)
 			_chain([pt0, pt1, pt2], [w0 * 0.38, w0 * 0.34, w1 * 0.34], _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 4.0, is_back)
 			_chain([pt0 - lside * (w0 * 0.14), pt1 - lside * (w0 * 0.12), pt2 - lside * (w1 * 0.085)], [4.6, 4.4, 4.0], _c("accent"), _c("accent_sh"), _c("accent_hi"), 2.4, is_back)
-			# Tall navy hero boot with a cyan cuff.
-			var boot_top := knee.lerp(ankle, 0.28)
+			# Tall navy hero boot with a slim cyan cuff band at the top.
+			var boot_top := knee.lerp(ankle, 0.24)
 			_chain([boot_top, ankle], [w2 + 5.0, w2 + 6.0], _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 5.0, is_back)
-			_chain([boot_top, boot_top.lerp(ankle, 0.20)], [w2 + 6.2, w2 + 5.8], _c("accent"), _c("accent_sh"), _c("accent_hi"), 3.0, is_back)
+			_chain([boot_top, boot_top.lerp(ankle, 0.25)], [w2 + 5.6, w2 + 5.4], _c("accent"), _c("accent_sh"), _c("accent_hi"), 2.8, is_back)
 			_draw_foot(ankle, toe, _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 25.0, is_back, _c("cloth2_sh"), 5.0)
 			_line(toe + Vector2(-17.0, -8.0), toe + Vector2(-6.0, -5.0), Color(_c("cloth2_hi"), 0.95), 3.0)
 			_line(ankle + Vector2(4.0, -6.0), ankle + Vector2(11.0, 1.0), Color(_c("cloth2_hi"), 0.8), 2.6)
@@ -972,12 +970,12 @@ func _draw_arm(side: String, j: Dictionary, p: Dictionary) -> void:
 			else:
 				_fur_cuff(shoulder + Vector2(-2.0, -6.0), Vector2.DOWN, 20.0, 9.0, is_back)
 		"volt":
-			# Full warm-gold sleeve, navy mid-forearm glove with a cyan cuff.
-			var sleeve_end := elbow.lerp(wrist, 0.32)
+			# Full warm-gold sleeve, navy mid-forearm glove with a cyan cuff band.
+			var sleeve_end := elbow.lerp(wrist, 0.30)
 			_chain([shoulder, elbow, sleeve_end], [w0 + 4.0, w1 + 4.0, w2 + 3.0], _c("cloth"), _c("cloth_sh"), _c("cloth_hi"), 5.0, is_back)
-			var g0 := elbow.lerp(wrist, 0.34)
-			_chain([g0, wrist], [w2 + 3.5, w2 + 4.5], _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 4.5, is_back)
-			_chain([g0, g0.lerp(wrist, 0.24)], [w2 + 5.0, w2 + 4.6], _c("accent"), _c("accent_sh"), _c("accent_hi"), 3.0, is_back)
+			var g0 := elbow.lerp(wrist, 0.32)
+			_chain([g0, wrist], [w2 + 3.6, w2 + 4.6], _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 4.5, is_back)
+			_chain([g0, g0.lerp(wrist, 0.30)], [w2 + 4.4, w2 + 4.2], _c("accent"), _c("accent_sh"), _c("accent_hi"), 2.8, is_back)
 			_draw_hand(wrist, 13.5, _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), _c("accent"))
 
 
@@ -1414,6 +1412,17 @@ func _draw_face(j: Dictionary, expr: String) -> void:
 		_face_line(j, 12.0, -17.0, 17.5, -16.0, Color(lip, 0.55), 1.8)
 
 
+func _volt_mouth(j: Dictionary, dark_pts: Array, teeth_pts: Array, tooth_lines: Array, split: Array = [], tongue_pts: Array = []) -> void:
+	var dark := Color("38131c")
+	_face_poly(j, dark_pts, dark, 2.8, OUTLINE)
+	if not tongue_pts.is_empty():
+		_face_poly(j, tongue_pts, Color("a84852"), false)
+	_face_poly(j, teeth_pts, _c("trim"), false)
+	if split.size() == 4:
+		_face_line(j, float(split[0]), float(split[1]), float(split[2]), float(split[3]), dark, 1.5)
+	_face_lines(j, tooth_lines, dark, 1.4)
+
+
 func _draw_volt_face(j: Dictionary, expr: String) -> void:
 	# LIVE WIRE mask face: white angular lenses (no pupils) and a big open-jaw grin.
 	var lens := _c("trim")
@@ -1422,7 +1431,8 @@ func _draw_volt_face(j: Dictionary, expr: String) -> void:
 	if expr == "hurt":
 		near_lens = [Vector2(10.6, 5.6), Vector2(13.6, 7.6), Vector2(19.4, 7.0), Vector2(22.8, 4.4), Vector2(19.8, 2.6), Vector2(14.8, 2.2), Vector2(11.4, 3.4)]
 		far_lens = [Vector2(-1.2, 5.0), Vector2(0.8, 6.8), Vector2(4.6, 6.6), Vector2(7.0, 4.8), Vector2(5.0, 3.0), Vector2(1.6, 2.8), Vector2(-0.6, 3.6)]
-	elif expr == "shout":
+	elif expr == "shout" or expr == "focus":
+		# Narrowed, determined lenses.
 		near_lens = [Vector2(10.2, 6.4), Vector2(13.2, 8.8), Vector2(19.4, 8.2), Vector2(23.4, 4.8), Vector2(20.4, 2.6), Vector2(15.0, 2.2), Vector2(11.2, 3.8)]
 	_face_poly(j, far_lens, lens, 2.5)
 	_face_poly(j, near_lens, lens, 2.8)
@@ -1434,32 +1444,38 @@ func _draw_volt_face(j: Dictionary, expr: String) -> void:
 	_face_line(j, 28.2, -5.4, 24.0, -7.2, Color(_c("skin_sh").darkened(0.12), 0.95), 2.4)
 	_face_line(j, 24.0, -7.2, 21.4, -6.4, Color(_c("skin_sh"), 0.9), 2.0)
 	_face_line(j, 7.4, -10.4, 8.6, -12.0, Color(_c("skin_sh"), 0.9), 2.0)
-	# Mouth: big white-toothed grin; narrower lenses and open mouth vary by expression.
-	var dark := Color("38131c")
-	var teeth := _c("trim")
+	# Mouth: big white-toothed grin; the mouth shape varies by expression.
+	var m_dark: Array = []
+	var m_teeth: Array = []
+	var m_lines: Array = []
+	var m_split: Array = []
+	var m_tongue: Array = []
 	if expr == "shout":
-		_face_poly(j, [Vector2(7.6, -14.0), Vector2(11.6, -10.6), Vector2(18.0, -9.8), Vector2(25.0, -12.0), Vector2(23.6, -19.4), Vector2(16.8, -23.2), Vector2(9.8, -20.8)], dark, 2.8, OUTLINE)
-		_face_poly(j, [Vector2(12.4, -19.4), Vector2(17.0, -18.2), Vector2(21.8, -19.2), Vector2(20.2, -21.8), Vector2(15.8, -22.4)], Color("a84852"), false)
-		_face_poly(j, [Vector2(8.8, -14.2), Vector2(12.0, -11.6), Vector2(17.8, -11.0), Vector2(24.0, -12.8), Vector2(22.8, -16.0), Vector2(17.0, -16.6), Vector2(10.4, -16.4)], teeth, false)
-		_face_lines(j, [[12.9, -12.8, 12.5, -16.3], [15.8, -12.1, 15.6, -16.6], [18.8, -12.1, 19.0, -16.3], [21.5, -13.2, 21.7, -15.8]], dark, 1.4)
+		m_dark = [Vector2(7.6, -14.0), Vector2(11.6, -10.6), Vector2(18.0, -9.8), Vector2(25.0, -12.0), Vector2(23.6, -19.4), Vector2(16.8, -23.2), Vector2(9.8, -20.8)]
+		m_tongue = [Vector2(12.4, -19.4), Vector2(17.0, -18.2), Vector2(21.8, -19.2), Vector2(20.2, -21.8), Vector2(15.8, -22.4)]
+		m_teeth = [Vector2(8.8, -14.2), Vector2(12.0, -11.6), Vector2(17.8, -11.0), Vector2(24.0, -12.8), Vector2(22.8, -16.0), Vector2(17.0, -16.6), Vector2(10.4, -16.4)]
+		m_lines = [[12.9, -12.8, 12.5, -16.3], [15.8, -12.1, 15.6, -16.6], [18.8, -12.1, 19.0, -16.3], [21.5, -13.2, 21.7, -15.8]]
 	elif expr == "focus":
-		_face_poly(j, [Vector2(8.8, -15.0), Vector2(12.4, -12.6), Vector2(17.8, -12.0), Vector2(23.4, -13.8), Vector2(21.6, -18.4), Vector2(16.2, -20.4), Vector2(10.8, -19.0)], dark, 2.8, OUTLINE)
-		_face_poly(j, [Vector2(9.6, -15.6), Vector2(12.6, -13.3), Vector2(17.7, -12.7), Vector2(22.8, -14.4), Vector2(21.4, -18.0), Vector2(16.3, -19.7), Vector2(11.4, -18.4)], teeth, false)
-		_face_line(j, 9.8, -16.2, 22.4, -15.6, dark, 1.6)
-		_face_lines(j, [[12.9, -14.0, 12.5, -18.8], [15.8, -13.3, 15.6, -19.4], [18.7, -13.4, 18.9, -19.1], [21.4, -14.5, 21.4, -18.0]], dark, 1.4)
+		# Tight, clenched grin.
+		m_dark = [Vector2(9.0, -15.6), Vector2(13.0, -13.8), Vector2(18.0, -13.4), Vector2(23.4, -15.0), Vector2(22.0, -17.8), Vector2(16.4, -18.8), Vector2(10.8, -17.6)]
+		m_teeth = [Vector2(10.2, -15.8), Vector2(13.2, -14.4), Vector2(17.9, -14.0), Vector2(22.4, -15.4), Vector2(21.4, -17.0), Vector2(16.4, -17.9), Vector2(11.6, -17.1)]
+		m_split = [10.4, -16.5, 22.0, -16.0]
+		m_lines = [[13.0, -14.7, 12.7, -17.6], [15.9, -14.3, 15.8, -17.9], [18.8, -14.3, 18.9, -17.7], [21.2, -15.1, 21.3, -17.1]]
 	elif expr == "hurt":
-		_face_poly(j, [Vector2(8.6, -12.8), Vector2(12.6, -15.2), Vector2(18.0, -16.0), Vector2(23.2, -14.6), Vector2(21.8, -20.0), Vector2(16.4, -22.0), Vector2(10.8, -20.2)], dark, 2.8, OUTLINE)
-		_face_poly(j, [Vector2(9.6, -14.0), Vector2(12.8, -15.9), Vector2(18.0, -16.7), Vector2(22.6, -15.5), Vector2(21.6, -19.4), Vector2(16.4, -20.9), Vector2(11.4, -19.5)], teeth, false)
-		_face_line(j, 10.2, -17.2, 22.0, -17.8, dark, 1.6)
-		_face_lines(j, [[13.0, -15.4, 12.6, -20.5], [15.9, -16.1, 15.8, -21.2], [18.8, -16.3, 18.9, -21.0], [21.4, -15.8, 21.2, -19.6]], dark, 1.4)
+		# Open pained grimace with clenched teeth.
+		m_dark = [Vector2(8.4, -13.8), Vector2(12.4, -15.8), Vector2(18.0, -16.6), Vector2(23.4, -15.2), Vector2(22.2, -20.6), Vector2(16.2, -22.8), Vector2(10.2, -20.8)]
+		m_teeth = [Vector2(9.4, -15.2), Vector2(12.8, -16.8), Vector2(18.0, -17.5), Vector2(22.8, -16.3), Vector2(21.9, -19.0), Vector2(16.1, -20.3), Vector2(11.2, -19.0)]
+		m_split = [10.0, -17.7, 22.2, -18.0]
+		m_lines = [[13.0, -17.2, 12.7, -20.3], [15.9, -17.7, 15.8, -20.6], [18.8, -17.8, 18.9, -20.5], [21.2, -17.4, 21.1, -19.6]]
 	elif expr == "smile":
-		_face_poly(j, [Vector2(8.0, -15.0), Vector2(12.0, -12.0), Vector2(18.0, -11.2), Vector2(24.4, -13.2), Vector2(22.6, -19.6), Vector2(16.6, -22.6), Vector2(10.4, -20.6)], dark, 2.8, OUTLINE)
-		_face_poly(j, [Vector2(9.2, -15.0), Vector2(12.4, -12.8), Vector2(17.9, -12.0), Vector2(23.6, -13.8), Vector2(22.2, -17.2), Vector2(16.8, -18.4), Vector2(11.2, -17.2)], teeth, false)
-		_face_lines(j, [[12.9, -13.6, 12.3, -17.6], [15.8, -12.9, 15.6, -18.3], [18.8, -12.9, 19.1, -18.1], [21.6, -14.0, 21.9, -17.3]], dark, 1.5)
+		m_dark = [Vector2(8.0, -15.0), Vector2(12.0, -12.0), Vector2(18.0, -11.2), Vector2(24.4, -13.2), Vector2(22.6, -19.6), Vector2(16.6, -22.6), Vector2(10.4, -20.6)]
+		m_teeth = [Vector2(9.2, -15.0), Vector2(12.4, -12.8), Vector2(17.9, -12.0), Vector2(23.6, -13.8), Vector2(22.2, -17.2), Vector2(16.8, -18.4), Vector2(11.2, -17.2)]
+		m_lines = [[12.9, -13.6, 12.3, -17.6], [15.8, -12.9, 15.6, -18.3], [18.8, -12.9, 19.1, -18.1], [21.6, -14.0, 21.9, -17.3]]
 	else:
-		_face_poly(j, [Vector2(8.6, -14.4), Vector2(12.2, -11.8), Vector2(17.6, -11.2), Vector2(23.6, -13.0), Vector2(22.0, -18.8), Vector2(16.4, -21.4), Vector2(10.8, -19.8)], dark, 2.8, OUTLINE)
-		_face_poly(j, [Vector2(9.6, -14.5), Vector2(12.6, -12.5), Vector2(17.6, -11.9), Vector2(22.9, -13.5), Vector2(21.6, -16.6), Vector2(16.6, -17.5), Vector2(11.4, -16.5)], teeth, false)
-		_face_lines(j, [[12.9, -13.2, 12.3, -16.8], [15.7, -12.5, 15.5, -17.4], [18.6, -12.5, 18.9, -17.2], [21.3, -13.6, 21.5, -16.6]], dark, 1.4)
+		m_dark = [Vector2(8.6, -14.4), Vector2(12.2, -11.8), Vector2(17.6, -11.2), Vector2(23.6, -13.0), Vector2(22.0, -18.8), Vector2(16.4, -21.4), Vector2(10.8, -19.8)]
+		m_teeth = [Vector2(9.6, -14.5), Vector2(12.6, -12.5), Vector2(17.6, -11.9), Vector2(22.9, -13.5), Vector2(21.6, -16.6), Vector2(16.6, -17.5), Vector2(11.4, -16.5)]
+		m_lines = [[12.9, -13.2, 12.3, -16.8], [15.7, -12.5, 15.5, -17.4], [18.6, -12.5, 18.9, -17.2], [21.3, -13.6, 21.5, -16.6]]
+	_volt_mouth(j, m_dark, m_teeth, m_lines, m_split, m_tongue)
 	# Lower lip highlight.
 	_face_line(j, 12.0, -23.2, 17.4, -24.4, Color(_c("skin_hi"), 0.65), 2.0)
 
@@ -1559,12 +1575,12 @@ func _draw_head(j: Dictionary, p: Dictionary) -> void:
 			# Thin navy rim highlight along the cowl.
 			draw_polyline(PackedVector2Array([_hp(j, -23.5, 6.0), _hp(j, -20.5, 16.0), _hp(j, -13.5, 24.0), _hp(j, -4.0, 29.0)]), Color(_c("cloth2_hi"), 0.95), 3.0, true)
 			draw_polyline(PackedVector2Array([_hp(j, 25.5, 20.5), _hp(j, 28.0, 13.0), _hp(j, 29.0, 6.5)]), Color(_c("cloth2_hi"), 0.95), 2.8, true)
-			# Angled cyan temple bolt.
+			# Angled cyan temple bolt beside the near lens.
 			var tb: Array = []
-			for lp in _bolt_pts(8.6, 18.0, -16.0):
-				tb.append(Vector2(2.0 + float(lp.x), 14.0 + float(lp.y)))
+			for lp in _bolt_pts(9.2, 19.5, -17.0):
+				tb.append(Vector2(1.2 + float(lp.x), 13.0 + float(lp.y)))
 			_face_poly(j, tb, _c("accent"), 2.6)
-			_face_line(j, 3.4, 18.0, 1.0, 11.0, Color(_c("accent_hi"), 0.9), 1.8)
+			_face_line(j, 2.6, 17.0, 0.2, 10.0, Color(_c("accent_hi"), 0.9), 1.8)
 			_draw_volt_face(j, expr)
 			# Silver high-top fade, brushed up and back.
 			_face_poly(j, [Vector2(26.0, 14.0), Vector2(26.5, 24.0), Vector2(21.5, 34.0), Vector2(12.5, 41.0), Vector2(3.0, 40.0), Vector2(-7.0, 44.0), Vector2(-17.0, 38.5), Vector2(-23.5, 28.0), Vector2(-25.0, 18.5), Vector2(-18.0, 18.0), Vector2(-8.0, 25.0), Vector2(4.0, 28.0), Vector2(15.0, 26.0), Vector2(22.0, 20.0)], _c("hair"), 4.5)
