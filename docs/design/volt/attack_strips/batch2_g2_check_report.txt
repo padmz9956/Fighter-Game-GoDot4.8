@@ -28,13 +28,13 @@ pose           hitbox (cell px)      strike pt   box fwd/high (game units)   lim
 lk#1          x224..344 y144..194    (343,146)    54–174 fwd / 192–242 high        994       976        98%        YES          OK
 clp#1         x218..320 y130..176    (314,164)    48–150 fwd / 210–256 high        997       992        99%        YES          OK
 chp#1         x212..314 y-94.. 96    (290, 81)    42–144 fwd / 290–480 high        823       280        34%        YES          OK
-clk#1         x216..332 y212..268    (324,233)    46–162 fwd / 118–174 high       3080      2175        71%        YES          OK
+clk#1         x216..332 y212..268    (324,233)    46–162 fwd / 118–174 high       2635      2175        83%        YES          OK
 
 Fit notes (visible on the overlay; computed from the measured overlay data):
   lk#1: strike point (343,146) inside the lk box x224..344 y144..194; 976/994 striking-limb px in box (98%). Boot toe and front edge inside; the lower heel hangs 3 px below the box bottom y194.
   clp#1: strike point (314,164) inside the clp box x218..320 y130..176; 992/997 striking-limb px in box (99%). Lead glove fully inside the box.
   chp#1: strike point (290,81) inside the chp box x212..314 y-94..96; 280/823 striking-limb px in box (34%). Top of the uppercut fist is 15 px inside the box bottom line y96; the box top y-94 is above the cell, and the glove body below y96 sits below the box.
-  clk#1: strike point (324,233) inside the clk box x216..332 y212..268; 2175/3080 striking-limb px in box (71%). Toe end inside; the heel hangs 19 px below the box bottom y268.
+  clk#1: strike point (324,233) inside the clk box x216..332 y212..268; 2175/2635 striking-limb px in box (83%). Toe end inside; the heel hangs 19 px below the box bottom y268.
 
 Skin check (design Warm Skin #9A5C3D; palette shadow 110,64,42 / base 154,92,61 / light 184,118,74):
 SKIN: 12/12 cells pass  •  min near-palette 91.0%

@@ -459,7 +459,7 @@ def write_report(d: dict) -> str:
                      "multipliers; partial pose 2 limb overlaps reported (straight 59% glove, hk 19% boot, chk 79% boot, toe 24 px inside the box right edge).")
     if all(c in d["present"] for c in BATCH2_CLIPS):
         lines.append("Batch 2 (G2 checked): lk, clp, chp and clk use the Batch 2 G2 cells, fit scales and size-normalization "
-                     "multipliers in plan order; partial pose 2 limb overlaps reported (lk 98% boot, chp 34% glove top, clk 71% boot).")
+                     "multipliers in plan order; partial pose 2 limb overlaps reported (lk 98% boot, chp 34% glove top, clk 83% boot).")
     if all(c in d["present"] for c in BATCH3_CLIPS):
         lines.append("Batch 3 (G2 checked, shared center anchor): alp, ahp, alk and ahk use the Batch 3 G2 cells, fit scales "
                      "and center anchor in plan order; strike points and strike limbs sit in the live boxes "

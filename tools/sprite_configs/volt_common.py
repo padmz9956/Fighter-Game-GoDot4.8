@@ -194,7 +194,7 @@ BATCH1_CLIPS = [entry[0] for entry in BATCH1_ANIMS]
 # Batch 2 data (grounded normals: 4 strips, 12 frames, 4 clips)
 # G2 checked: 12/12 cells pass against the live lk/clp/chp/clk hitboxes;
 # partial pose 2 limb overlaps reported after size-normalization pass S1
-# (lk 98% boot with heel 3 px below the box, chp 34% glove top, clk 71% boot
+# (lk 98% boot with heel 3 px below the box, chp 34% glove top, clk 83% boot
 # with heel 19 px below the box; before S1: lk 85%, clk 62%). G2 fit retakes:
 # lk pose 2 leg warp, chp pose 2 gap mouth.
 # ---------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 # Volt LIVE WIRE — Attack Strips: Batches 1–4 (G1/G2 checked, all 15 attack clips in config, full 31-clip G3 PASS, G4 wired)
 
-Status: **Batch 4 G1 raw strips pass (v1.4: `fireball` pose 2 navy pocket fill, `fireball` pose 3 salute fingertips whole and pulled 40 px back, `dp` pose 2 raised-knee gap mouth widened, `dp` pose 3 clean two-arm redraw with thigh-gap neck widened): 3 strips / 10 poses (`fireball`, `dp`, `super`) on flat chroma green; Batch 4 G2 passes 10/10 (10 cells, feet anchor x=170, live dp hitbox 2/2 on poses 1+2, live spawn heights 2/2, skin 10/10, open gaps 10/10 over 28/28 windows); all three clips are now in the Volt config. Batch 1 G2 approved — 12/12 cells pass; partial pose 2 limb overlaps accepted (straight 59% glove, hk 19% boot, chk 78% boot with the toe 22 px past the box edge). Batch 2 G2 passed — 12/12 cells pass, hitbox checks 4/4, open-gap checks 6/6, skin 12/12; partial pose 2 limb overlaps reported (lk 85% boot, chp 34% glove top, clk 62% boot). Batch 3 G2 passed — 12/12 cells pass, hitbox checks 4/4, open-gap checks 12/12 (19/19 windows), skin 12/12, shared center anchor; all pose 2 strike points and strike limbs sit in the live boxes (alp 100% glove, ahp 100% fist, alk 99% boot, ahk 100% boot).** Batch 1 covers Buzzer Jab (`jab`), Live-Wire Cross (`straight`), Spotlight Spin Kick (`hk`) and Breakdance Sweep (`chk`). Batch 2 covers Switch-Step Snap (`lk`), Low Buzzer (`clp`), Thunder-Screw Uppercut (`chp`) and Toe-Tap Flick (`clk`). Batch 3 covers the four air normals: Air Flick (`alp`), Corkscrew Diver (`ahp`), Scissor Snap (`alk`) and Flying Axe Chop (`ahk`). The fifteen strips hold **46 poses** → **46 G2 design cells at 480×400** in [`g2/cells/`](g2/cells/) (Batch 1 12, Batch 2 12, Batch 3 12, Batch 4 10). **All 15 attack clips are in the real Volt config `tools/sprite_configs/volt.py` in plan order (jab, straight, lk, hk, clp, chp, clk, chk, alp, ahp, alk, ahk, fireball, dp, super) and build clean:** the full 31-clip G3 builder check passes 70/70 cells (31 clips, 70 frames, atlas 3840×3600, 8 columns × 9 rows, 2 spare cells; 70/70 atlas cells pixel-identical to the batch G2 cells, 0 `PROBLEM`, 0 holes, 0 overflow, 0 border cuts, 0 ground mismatches). The Batch 3 air clips use the shared center anchor (pose bounding-box centre x=170, like `knockdown`); `fireball`, `dp` and `super` use the feet anchor x=170. The sheet is compiled to [`assets/fighters/volt/volt_frames.tres`](../../../../assets/fighters/volt/volt_frames.tres) (31 animations, 70 atlas frames) by [`tools/build_volt_frames.gd`](../../../../tools/build_volt_frames.gd) and wired as `"volt"` in `SPRITE_SHEETS`; the full 31-clip in-game GUI proof passes 567/567 checks (see [G4 compile, wiring and in-game proof](#g4-compile-wiring-and-in-game-proof-pass), [`movement_strip/g4_ingame_proof_sheet.png`](../movement_strip/g4_ingame_proof_sheet.png)).
+Status: **Batch 4 G1 raw strips pass (v1.4: `fireball` pose 2 navy pocket fill, `fireball` pose 3 salute fingertips whole and pulled 40 px back, `dp` pose 2 raised-knee gap mouth widened, `dp` pose 3 clean two-arm redraw with thigh-gap neck widened): 3 strips / 10 poses (`fireball`, `dp`, `super`) on flat chroma green; Batch 4 G2 passes 10/10 (10 cells, feet anchor x=170, live dp hitbox 2/2 on poses 1+2, live spawn heights 2/2, skin 10/10, open gaps 10/10 over 28/28 windows); all three clips are now in the Volt config. Batch 1 G2 approved — 12/12 cells pass; partial pose 2 limb overlaps reported after size-normalization pass S1 (straight 59% glove, hk 19% boot, chk 79% boot with the toe 24 px inside the box right edge; before S1: chk 78% with the toe 22 px past the edge). Batch 2 G2 passed — 12/12 cells pass, hitbox checks 4/4, open-gap checks 6/6, skin 12/12; partial pose 2 limb overlaps reported after S1 (lk 98% boot, chp 34% glove top, clk 83% boot; before S1: lk 85%, clk 62%). Batch 3 G2 passed — 12/12 cells pass, hitbox checks 4/4, open-gap checks 12/12 (19/19 windows), skin 12/12, shared center anchor; all pose 2 strike points and strike limbs sit in the live boxes (alp 100% glove, ahp 100% fist, alk 99% boot, ahk 100% boot).** Batch 1 covers Buzzer Jab (`jab`), Live-Wire Cross (`straight`), Spotlight Spin Kick (`hk`) and Breakdance Sweep (`chk`). Batch 2 covers Switch-Step Snap (`lk`), Low Buzzer (`clp`), Thunder-Screw Uppercut (`chp`) and Toe-Tap Flick (`clk`). Batch 3 covers the four air normals: Air Flick (`alp`), Corkscrew Diver (`ahp`), Scissor Snap (`alk`) and Flying Axe Chop (`ahk`). The fifteen strips hold **46 poses** → **46 G2 design cells at 480×400** in [`g2/cells/`](g2/cells/) (Batch 1 12, Batch 2 12, Batch 3 12, Batch 4 10). **All 15 attack clips are in the real Volt config `tools/sprite_configs/volt.py` in plan order (jab, straight, lk, hk, clp, chp, clk, chk, alp, ahp, alk, ahk, fireball, dp, super) and build clean:** the full 31-clip G3 builder check passes 70/70 cells (31 clips, 70 frames, atlas 3840×3600, 8 columns × 9 rows, 2 spare cells; 70/70 atlas cells pixel-identical to the batch G2 cells, 0 `PROBLEM`, 0 holes, 0 overflow, 0 border cuts, 0 ground mismatches). The Batch 3 air clips use the shared center anchor (pose bounding-box centre x=170, like `knockdown`); `fireball`, `dp` and `super` use the feet anchor x=170. The sheet is compiled to [`assets/fighters/volt/volt_frames.tres`](../../../../assets/fighters/volt/volt_frames.tres) (31 animations, 70 atlas frames) by [`tools/build_volt_frames.gd`](../../../../tools/build_volt_frames.gd) and wired as `"volt"` in `SPRITE_SHEETS`; the full 31-clip in-game GUI proof passes 567/567 checks (see [G4 compile, wiring and in-game proof](#g4-compile-wiring-and-in-game-proof-pass), [`movement_strip/g4_ingame_proof_sheet.png`](../movement_strip/g4_ingame_proof_sheet.png)).
 
 ![Volt Batch 3 G2 crop, pose and hitbox review board](batch3_g2_review_board.png)
 
@@ -64,8 +64,8 @@ Run `python3 docs/design/volt/attack_strips/make_batch1_g2.py` from the repo roo
 
 - **Cell spec:** 480×400 px, one pose per cell, transparent background. Feet sit on ground line **y = 386** (lowest opaque row 385) in 12/12 cells. Anchor **x = 170** (feet band, same rule as Batch 0) in 12/12 cells; max error **0.43 px**.
 - **Fit scales (G2 approved; same values in `tools/sprite_configs/volt.py`):** `jab` 350/660 = 0.530303; `straight` 350/650 = 0.538462; `hk` 0.605000; `chk` 0.580000, with size-normalization pass S1 per-pose multipliers (`chk` pose 0 x1.07, pose 1 x0.80, pose 2 x0.91; `BATCH1_FRAME_SCALE_MUL`). Cell heights: `jab` 350/351/348, `straight` 350/350/350, `hk` 350/345/347, `chk` 228/234/230 after S1 (before S1: 213/292/253).
-- **Margins / crops:** no overflow, no border cuts, no cut hands or feet. Min margins: **L 11 px, R 79 px, T 35 px, B 14 px**. 0 enclosed transparent holes ≥30 px.
-- **Suit cleanup:** `simplify_suit_gold` applied after every cell (12/12 poses; 110,164 px changed in total, see the report); interior gold snapped to the two cloth tones, ink/edges/other colours/alpha untouched, fold lines kept.
+- **Margins / crops:** no overflow, no border cuts, no cut hands or feet. Min margins: **L 11 px, R 125 px, T 35 px, B 14 px**. 0 enclosed transparent holes ≥30 px.
+- **Suit cleanup:** `simplify_suit_gold` applied after every cell (12/12 poses; 105,882 px changed in total, see the report); interior gold snapped to the two cloth tones, ink/edges/other colours/alpha untouched, fold lines kept.
 - **Skin palette & HK#1 cowl:** exposed face skin is recolored at source to the agreed design Warm Skin palette: shadow `110,64,42`, base `154,92,61` (`#9A5C3D` Warm Skin), light `184,118,74`. G2 `skin_check` passes 12/12 cells (min near-palette 92.9% of skin px; per-pose medians and counts are in the report). `hk#1` repaints the side hair + ear as Midnight Navy cowl with a cyan temple bolt; G2 `cowl_check` on the cell side panel: 90% navy, cyan bolt 56 px, side hair 0 px, exposed side skin 0 px — OK.
 - **Jab arm gap:** `jab#0` and `jab#1` have no ink-filled gap between the rear arm and the torso. G2 `gap_check` finds clear cell alpha in 4/4 5×5 sample blocks in each cell (`jab#0` 726 near-ink px and `jab#1` 477 near-ink px in the gap ROI are the arm and torso ink outlines, not a sealed pocket) — 2/2 OK.
 - **Hitboxes:** read live from `scripts/game_data.gd` `ATTACKS` (`lp`, `hp`, `hk`, `chk`), `[x_forward, y_from_feet, width, height]`. Cell rect = x `170+x_forward`…`+width`, y `386+y_from_feet-height`…`386+y_from_feet`.
@@ -82,9 +82,9 @@ Run `python3 docs/design/volt/attack_strips/make_batch1_g2.py` from the repo roo
 | `hk#0` | x122..289 y36..385 | 168×350 | L122 R190 T36 B14 | 385 | 170.3 | +0.25 | 0 | 12,335 | OK |
 | `hk#1` | x12..340 y41..385 | 329×345 | L12 R139 T41 B14 | 385 | 169.6 | −0.43 | 0 | 6,432 | OK |
 | `hk#2` | x64..309 y39..385 | 246×347 | L64 R170 T39 B14 | 385 | 170.4 | +0.37 | 0 | 11,503 | OK |
-| `chk#0` | x72..291 y173..385 | 220×213 | L72 R188 T173 B14 | 385 | 169.6 | −0.41 | 0 | 7,926 | OK |
-| `chk#1` | x80..400 y94..385 | 321×292 | L80 R79 T94 B14 | 385 | 170.4 | +0.39 | 0 | 8,985 | OK |
-| `chk#2` | x77..282 y133..385 | 206×253 | L77 R197 T133 B14 | 385 | 169.7 | −0.32 | 0 | 10,011 | OK |
+| `chk#0` | x66..300 y158..385 | 235×228 | L66 R179 T158 B14 | 385 | 170.2 | +0.20 | 0 | 9,251 | OK | (after S1)
+| `chk#1` | x98..354 y152..385 | 257×234 | L98 R125 T152 B14 | 385 | 170.3 | +0.33 | 0 | 5,317 | OK | (after S1)
+| `chk#2` | x85..272 y156..385 | 188×230 | L85 R207 T156 B14 | 385 | 169.6 | −0.43 | 0 | 8,072 | OK | (after S1)
 
 ### Pose 2 hitbox overlay check (active hit pose)
 
@@ -93,7 +93,7 @@ Run `python3 docs/design/volt/attack_strips/make_batch1_g2.py` from the repo roo
 | `jab#1` | x220..320 y80..128 | 50–150 fwd / 258–306 high | (311,107) | 742 | 742 | 100% | YES | OK |
 | `straight#1` | x226..354 y64..122 | 56–184 fwd / 264–322 high | (250,100) | 642 | 380 | 59% | YES | OK |
 | `hk#1` | x228..364 y44..114 | 58–194 fwd / 272–342 high | (340,107) | 1,962 | 372 | 19% | YES | OK |
-| `chk#1` | x212..378 y238..288 | 42–208 fwd / 98–148 high | (354,258) | 1,789 | 1,400 | 78% | YES | OK |
+| `chk#1` | x212..378 y238..288 | 42–208 fwd / 98–148 high | (318,283) | 1,155 | 916 | 79% | YES | OK | (after S1)
 
 Fit notes visible on the overlay:
 - **`jab#1`:** lead glove is 100% inside the `lp` box.
@@ -111,8 +111,8 @@ Run `python3 tools/make_sprites.py tools/sprite_configs/volt.py`, then `python3 
 
 - **Builder:** exit OK; 0 `PROBLEM` lines; `quality: enclosed holes >=30px = 0`; atlas **3840×2000 RGBA** (36 frames, 5 rows × 8 columns, 4 spare cells); 20 animations; 36 frames; 4 review pages.
 - **G2 match:** 36/36 cells (24 Batch 0 + 12 Batch 1) are pixel-identical to the approved G2 cells; 12/12 Batch 1 cells are in the atlas; alpha unchanged.
-- **Two-tone cleanup:** 369,931 px changed in 36/36 poses (Batch 0 259,767 + Batch 1 110,164).
-- **Geometry:** 0 overflow, 0 enclosed holes ≥30 px, 0 ground-line mismatches, 0 border cuts, max anchor error 0.50 px; min margins L 11 px, R 79 px, T 23 px, B 14 px. Heights steady for Jab / Straight / HK; `chk` varies by design (low sweep, 150–330 px band).
+- **Two-tone cleanup:** 361,761 px changed in 36/36 poses (Batch 0 255,879 + Batch 1 105,882).
+- **Geometry:** 0 overflow, 0 enclosed holes ≥30 px, 0 ground-line mismatches, 0 border cuts, max anchor error 0.50 px; min margins L 11 px, R 125 px, T 35 px, B 14 px. Heights steady for Jab / Straight / HK; `chk` 228/234/230 px after size-normalization pass S1 (200–270 px band).
 - **Clip coverage (Batch 0 + Batch 1 milestone):** 20/31 clips present; 11 clips / 34 frames pending at that point (Batch 2 has since passed G2 and joined the config: 24/31 clips, 48 frames, atlas 3840×2400; 7 clips / 22 frames remain in Batches 3–4). Full target stays 70 frames, 9 rows = 3840×3600.
 - **Wired (G4):** `tools/build_volt_frames.gd` compiles `volt_frames.tres`; `SPRITE_SHEETS` has `"volt"`; the 31-clip in-game proof passes 567/567 checks (see [G4](#g4-compile-wiring-and-in-game-proof-pass)).
 
@@ -235,7 +235,7 @@ Run `python3 docs/design/volt/attack_strips/make_batch2_g2.py` from the repo roo
 
 - **Cell spec:** 480×400 px, one pose per cell, transparent background. Feet on ground line **y = 386** (lowest opaque row 385) in 12/12 cells; anchor **x = 170** (feet band) with max error **0.50 px**. 0 overflow, 0 border cuts, 0 enclosed holes ≥30 px. Min margins: **L 50 px, R 137 px, T 16 px, B 14 px**.
 - **Fit scales (same values in `tools/sprite_configs/volt.py`):** `lk` 350/652 = 0.536810; `clp` 330/612 = 0.539216; `chp` 370/637 = 0.580848; `clk` 330/631 = 0.522979. Size-normalization pass S1 per-pose multipliers (`BATCH2_FRAME_SCALE_MUL`): `lk` pose 1 x1.04; `clp` pose 0 x1.03, pose 2 x1.065; `chp` pose 0 x0.847, pose 2 x0.972 (pose 1 stays x1.0); `clk` pose 0 x0.90, pose 1 x1.075, pose 2 x1.066. Cell heights after S1: `lk` 349/345/350, `clp` 295/294/351, `chp` 300/370/349, `clk` 289/349/352 (before S1: 349/332/350, 286/294/330, 354/370/360, 322/325/330).
-- **Suit cleanup:** `simplify_suit_gold` applied after every cell (12/12 poses, **99,714 px** changed; interior gold snapped to the two cloth tones, ink/edges/other colours/alpha untouched).
+- **Suit cleanup:** `simplify_suit_gold` applied after every cell (12/12 poses, **97,669 px** changed; interior gold snapped to the two cloth tones, ink/edges/other colours/alpha untouched).
 - **Skin:** exposed skin is near the agreed Warm Skin palette in 12/12 cells (min 91.0% of skin px near the 3 design tones; per-pose medians and counts in the report).
 - **Open limb gaps:** `gap_check` samples the built cells in gap windows mapped from raw strip coords: every 5×5 sample block clear, window clear alpha ≥ 0.60, near-ink px ≤ 60. **6/6 poses OK** (`lk#1` 3/3, `lk#2` 2/2, `clp#1` 3/3, `chp#0` 4/4, `chp#1` 6/6, `clk#1` 2/2); no ink pocket seal; `chp#1` under-nose / fist-to-chin / arm-to-chest gaps stay clear.
 - **Hitboxes:** read live from `scripts/game_data.gd` `ATTACKS` (`lk`, `clp`, `chp`, `clk`). Cell rect = x `170+x_forward`…`+width`, y `386+y_from_feet-height`…`386+y_from_feet`. The `chp` box top is y = −94, 94 px above the cell; only y 0..96 is on the cell.
@@ -244,32 +244,32 @@ Run `python3 docs/design/volt/attack_strips/make_batch2_g2.py` from the repo roo
 | Pose | Cell bbox x / y | Size | Margins L/R/T/B | Lowest row | Anchor x (feet) | Err | Holes | Cleanup px | Status |
 | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | `lk#0` | x135..282 y37..385 | 148×349 | L135 R197 T37 B14 | 385 | 169.6 | −0.39 | 0 | 6,492 | OK |
-| `lk#1` | x115..342 y54..385 | 228×332 | L115 R137 T54 B14 | 385 | 169.8 | −0.23 | 0 | 5,747 | OK |
+| `lk#1` | x113..349 y41..385 | 237×345 | L113 R130 T41 B14 | 385 | 169.8 | −0.17 | 0 | 6,336 | OK | (after S1)
 | `lk#2` | x90..260 y36..385 | 171×350 | L90 R219 T36 B14 | 385 | 169.9 | −0.09 | 0 | 6,306 | OK |
-| `clp#0` | x72..289 y100..385 | 218×286 | L72 R190 T100 B14 | 385 | 170.0 | −0.03 | 0 | 7,383 | OK |
+| `clp#0` | x69..292 y91..385 | 224×295 | L69 R187 T91 B14 | 385 | 169.7 | −0.34 | 0 | 7,897 | OK | (after S1)
 | `clp#1` | x77..316 y92..385 | 240×294 | L77 R163 T92 B14 | 385 | 169.8 | −0.18 | 0 | 7,581 | OK |
-| `clp#2` | x50..275 y56..385 | 226×330 | L50 R204 T56 B14 | 385 | 170.5 | +0.49 | 0 | 8,339 | OK |
-| `chp#0` | x72..302 y32..385 | 231×354 | L72 R177 T32 B14 | 385 | 170.1 | +0.14 | 0 | 12,417 | OK |
+| `clp#2` | x42..282 y35..385 | 241×351 | L42 R197 T35 B14 | 385 | 170.5 | +0.46 | 0 | 9,661 | OK | (after S1)
+| `chp#0` | x87..281 y86..385 | 195×300 | L87 R198 T86 B14 | 385 | 169.8 | −0.18 | 0 | 8,367 | OK | (after S1)
 | `chp#1` | x51..307 y16..385 | 257×370 | L51 R172 T16 B14 | 385 | 170.5 | +0.48 | 0 | 12,692 | OK |
-| `chp#2` | x54..293 y26..385 | 240×360 | L54 R186 T26 B14 | 385 | 169.9 | −0.12 | 0 | 8,791 | OK |
-| `clk#0` | x59..252 y64..385 | 194×322 | L59 R227 T64 B14 | 385 | 170.0 | +0.03 | 0 | 10,092 | OK |
-| `clk#1` | x63..316 y61..385 | 254×325 | L63 R163 T61 B14 | 385 | 170.5 | +0.50 | 0 | 6,251 | OK |
-| `clk#2` | x55..237 y56..385 | 183×330 | L55 R242 T56 B14 | 385 | 170.0 | +0.05 | 0 | 7,623 | OK |
+| `chp#2` | x58..290 y37..385 | 233×349 | L58 R189 T37 B14 | 385 | 170.5 | +0.46 | 0 | 8,198 | OK | (after S1)
+| `clk#0` | x70..244 y97..385 | 175×289 | L70 R235 T97 B14 | 385 | 170.0 | −0.03 | 0 | 7,815 | OK | (after S1)
+| `clk#1` | x54..326 y37..385 | 273×349 | L54 R153 T37 B14 | 385 | 169.5 | −0.47 | 0 | 7,433 | OK | (after S1)
+| `clk#2` | x48..242 y34..385 | 195×352 | L48 R237 T34 B14 | 385 | 170.4 | +0.43 | 0 | 8,891 | OK | (after S1)
 
 #### Batch 2 pose 2 hitbox overlay check (active hit pose)
 
 | Pose | Real hitbox (cell px) | Game box | Strike point | Limb px | In box px | Limb in box | Strike in box | Status |
 | --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- |
-| `lk#1` | x224..344 y144..194 | 54–174 fwd / 192–242 high | (336,156) | 915 | 782 | 85% | YES | OK |
+| `lk#1` | x224..344 y144..194 | 54–174 fwd / 192–242 high | (343,146) | 994 | 976 | 98% | YES | OK | (after S1)
 | `clp#1` | x218..320 y130..176 | 48–150 fwd / 210–256 high | (314,164) | 997 | 992 | 99% | YES | OK |
 | `chp#1` | x212..314 y−94..96 | 42–144 fwd / 290–480 high | (290,81) | 823 | 280 | 34% | YES | OK |
-| `clk#1` | x216..332 y212..268 | 46–162 fwd / 118–174 high | (315,242) | 2,286 | 1,410 | 62% | YES | OK |
+| `clk#1` | x216..332 y212..268 | 46–162 fwd / 118–174 high | (324,233) | 2,635 | 2,175 | 83% | YES | OK | (after S1)
 
 Fit notes:
-- **`lk#1`:** boot toe and front edge inside the box; the lower heel hangs 10 px below the box bottom y194 (85% of boot px in box).
+- **`lk#1`:** boot toe and front edge inside the box; the lower heel hangs 3 px below the box bottom y194 (98% of boot px in box; after size-normalization pass S1; before S1: 85%, heel 10 px below).
 - **`clp#1`:** lead glove fully inside the box (99% of glove px).
 - **`chp#1`:** top of the uppercut fist is 15 px inside the box bottom line y96; the box top y−94 is above the cell and the glove body below y96 sits below the box (34% of glove px in box). The overlay draws the off-cell box top as a red top-edge bar.
-- **`clk#1`:** boot toe inside the box; the heel hangs 26 px below the box bottom y268 (62% of boot px in box; the boot centroid is also inside the box).
+- **`clk#1`:** boot toe inside the box; the heel hangs 19 px below the box bottom y268 (83% of boot px in box; the boot centroid is also inside the box; after size-normalization pass S1; before S1: 62%, heel 26 px below).
 
 ### Batch 2 in the real config (G3 builder check, Batch 0 + Batch 1 + Batch 2 scope)
 
@@ -281,8 +281,8 @@ Run `python3 tools/make_sprites.py tools/sprite_configs/volt.py`, then `python3 
 
 - **Builder:** exit OK; 0 `PROBLEM` lines; `quality: enclosed holes >=30px = 0`; atlas **3840×2400 RGBA** (48 frames, 6 rows × 8 columns, 0 spare cells); 24 animations; 48 frames; 4 review pages.
 - **G2 match:** 48/48 cells (24 Batch 0 + 12 Batch 1 + 12 Batch 2) are pixel-identical to the batch G2 cells; 12/12 Batch 2 cells are in the atlas; alpha unchanged.
-- **Two-tone cleanup:** 469,645 px changed in 48/48 poses (Batch 0 259,767 + Batch 1 110,164 + Batch 2 99,714).
-- **Geometry:** 0 overflow, 0 enclosed holes ≥30 px, 0 ground-line mismatches, 0 border cuts, max anchor error 0.50 px; min margins L 11 px, R 79 px, T 16 px, B 14 px. Heights steady for Jab / Straight / HK; attack bands pass: `chk` 150–330, `lk` 300–380, `clp` 250–360, `chp` 320–400, `clk` 280–360 px.
+- **Two-tone cleanup:** 459,430 px changed in 48/48 poses (Batch 0 255,879 + Batch 1 105,882 + Batch 2 97,669).
+- **Geometry:** 0 overflow, 0 enclosed holes ≥30 px, 0 ground-line mismatches, 0 border cuts, max anchor error 0.50 px; min margins L 42 px, R 130 px, T 16 px, B 14 px. Heights steady for Jab / Straight / HK; attack bands pass after S1: `chk` 200–270, `lk` 330–370, `clp` 270–370, `chp` 285–390, `clk` 270–370 px.
 - **Clip coverage:** 24/31 clips present in plan order; 7 clips / 22 frames pending at this milestone: `alp`, `ahp`, `alk`, `ahk` (Batch 3) and `fireball`, `dp`, `super` (Batch 4). Batch 3 and Batch 4 have since passed G2 and joined the config; the full 31-clip G3 builder check passes (70 frames, atlas 3840×3600).
 - **Wired (G4):** `tools/build_volt_frames.gd` compiles `volt_frames.tres`; `SPRITE_SHEETS` has `"volt"`; the 31-clip in-game proof passes 567/567 checks (see [G4](#g4-compile-wiring-and-in-game-proof-pass)).
 
@@ -362,8 +362,8 @@ Run `python3 tools/make_sprites.py tools/sprite_configs/volt.py`, then `python3 
 
 - **Builder:** exit OK; 0 `PROBLEM` lines; `quality: enclosed holes >=30px = 0`; atlas **3840×3200 RGBA** (60 frames, 8 rows × 8 columns, 4 spare cells, all transparent); 28 animations; 60 frames; 5 review pages.
 - **G2 match:** 60/60 cells (24 Batch 0 + 12 Batch 1 + 12 Batch 2 + 12 Batch 3) are pixel-identical to the batch G2 cells; all 12 Batch 3 cells are in the atlas in plan order; alpha unchanged.
-- **Two-tone cleanup:** 556,770 px changed in 60/60 poses (Batch 0 259,767 + Batch 1 110,164 + Batch 2 99,714 + Batch 3 87,125).
-- **Geometry:** 0 overflow, 0 enclosed holes ≥30 px, 0 ground-line mismatches, 0 border cuts, max anchor error 0.50 px; min margins L 11 px, R 79 px, T 16 px, B 14 px. Heights: `alp` 350/323/341 in 310–370 px, `ahp` 350/340/349 in 320–370 px, `alk` 349/350/345 in 320–370 px, `ahk` 350/336/347 in 315–370 px.
+- **Two-tone cleanup:** 546,555 px changed in 60/60 poses (Batch 0 255,879 + Batch 1 105,882 + Batch 2 97,669 + Batch 3 87,125).
+- **Geometry:** 0 overflow, 0 enclosed holes ≥30 px, 0 ground-line mismatches, 0 border cuts, max anchor error 0.50 px; min margins L 11 px, R 110 px, T 16 px, B 14 px. Heights: `alp` 350/323/341 in 310–370 px, `ahp` 350/340/349 in 320–370 px, `alk` 349/350/345 in 320–370 px, `ahk` 350/336/347 in 315–370 px.
 - **Clip coverage:** 28/31 clips present in plan order at this milestone; 3 clips / 10 frames were pending in the config: `fireball`, `dp`, `super`. Batch 4 has since passed G2 and joined the config; the full 31-clip G3 builder check passes (70 frames, 9 rows, atlas 3840×3600).
 - **Wired (G4):** `tools/build_volt_frames.gd` compiles `volt_frames.tres`; `SPRITE_SHEETS` has `"volt"`; the 31-clip in-game proof passes 567/567 checks (see [G4](#g4-compile-wiring-and-in-game-proof-pass)).
 
@@ -395,24 +395,24 @@ Source: the Batch 4 raw copies in `raw/` (v1.4, after the G2 fit retakes; hash-m
 
 - **Cell spec:** 480×400 px, one pose per cell, transparent background. Lowest opaque row **385** on ground line **y = 386** in 10/10 cells. Feet anchor **x = 170** for all three clips; max error **0.50 px** (`dp` pose 3). 0 overflow, 0 border cuts, 0 enclosed holes ≥30 px.
 - **Fit scales:** `fireball` 350/634 = 0.552050; `dp` 350/641 = 0.546022; `super` 352/486 = 0.724280 after size-normalization pass S1 (was 350/500 = 0.700000). Cell heights: `fireball` 349/341/350, `dp` 313/349/350 (`dp` pose 0 x0.90 via `BATCH4_FRAME_SCALE_MUL` in S1), `super` 349/339/362/352 (before S1: 348/349/350, 337/328/350/340).
-- **Margins / crops:** min margins **L 56 px, R 155 px, T 36 px, B 14 px**. No cut hands, hair or boots.
-- **Suit cleanup:** `simplify_suit_gold` applied after every cell (10/10 poses; **50,528 px** changed in total); alpha untouched.
-- **Skin palette:** G2 `skin_check` passes 10/10 cells (min near-palette 93.3% of skin px); all cells use Warm Skin `#9A5C3D` design tones.
+- **Margins / crops:** min margins **L 61 px, R 155 px, T 24 px, B 14 px**. No cut hands, hair or boots.
+- **Suit cleanup:** `simplify_suit_gold` applied after every cell (10/10 poses; **50,673 px** changed in total); alpha untouched.
+- **Skin palette:** G2 `skin_check` passes 10/10 cells (min near-palette 93.6% of skin px); all cells use Warm Skin `#9A5C3D` design tones.
 - **Open limb gaps:** all 10 poses checked in the built cells over the 28 G1 gap windows (56 sample points, mapped from raw strip coords through the raw pose origin and fit scale): every 5×5 sample block ≥60% clear (narrow cell gaps are 4–5 px wide at this scale), window clear alpha ≥0.60, near-ink px ≤60 per window — no pocket-seal ink fill. Min window clear alpha 0.80 (`dp` pose 1 rear-arm gap); max ink 41 px (`super` pose 4 legs gap). New `dp` pose 3 thigh gap: 99% clear, 1 px ink, 0 sealed pocket px.
-- **Live dp hitbox:** `scripts/game_data.gd` `make_dp_attack()` box `[0.0, -356.0, 132.0, 250.0]`, placed with `fighter.gd` `get_active_hitbox()` semantics (top = feet + box[1], extends down by box[3]) → cell rect **x170..302 y30..280** (0–132 fwd / 106–356 high). Live timing: startup 0.07/1.06 + active 0.30/1.06 inside the 0.72 s state → active **9.2–48.5%**, covering pose 1 and the first half of pose 2. Strike limbs: pose 1 lead hand (strike point (291,56), 1152/1152 px in box), pose 2 forward lead fist (strike point (273,104), 592/592 px in box); strike point = forward-most contact edge, measured from the built cell.
+- **Live dp hitbox:** `scripts/game_data.gd` `make_dp_attack()` box `[0.0, -356.0, 132.0, 250.0]`, placed with `fighter.gd` `get_active_hitbox()` semantics (top = feet + box[1], extends down by box[3]) → cell rect **x170..302 y30..280** (0–132 fwd / 106–356 high). Live timing: startup 0.07/1.06 + active 0.30/1.06 inside the 0.72 s state → active **9.2–48.5%**, covering pose 1 and the first half of pose 2. Strike limbs: pose 1 lead hand (strike point (279,90), 939/939 px in box after size-normalization pass S1), pose 2 forward lead fist (strike point (273,104), 592/592 px in box); strike point = forward-most contact edge, measured from the built cell.
 - **Live spawn heights:** `scripts/game_data.gd` `SPECIALS["volt"]["height"]` = 198 px (fireball), `SUPERS["volt"]["height"]` = 182 px (super); spawn x offset 78 px from `scripts/battle.gd` `spawn_projectile()`. Spawn point = (170+78, 386-height): fireball **(248,188)**, super **(248,204)**. Spawn check limits: spawn y 0–70 px below the pose 2 palm lower edge; spawn x inside the palm span or ≤12 px outside it (behind or ahead). The 70 px limit is a **fit tolerance** (20% of the 350 px figure height, about one glove-to-forearm drop), not a roster measurement; fireball at 67 px is the tight one, super at 48 px. Board shows the spawn line and crosshair on pose 2.
 
 #### Batch 4 live-active hitbox and spawn checks (poses 1+2 / spawn pose 2)
 
 | Pose | Live box / spawn height | Cell overlay | Strike pt / palm bbox | Limb in box / gap below palm | Status |
 | --- | --- | --- | --- | --- | --- |
-| `dp#0` | box [0,−356,132,250] → 0–132 fwd / 106–356 high | x170..302 y30..280 | strike (291,56); lead hand x245..291 y39..111 | 1152/1152 px in box (100%) | OK |
+| `dp#0` | box [0,−356,132,250] → 0–132 fwd / 106–356 high | x170..302 y30..280 | strike (279,90); lead hand x238..279 y74..140 | 939/939 px in box (100%) | OK | (after S1)
 | `dp#1` | box [0,−356,132,250] → 0–132 fwd / 106–356 high | x170..302 y30..280 | strike (273,104); forward lead fist x229..273 y93..125 | 592/592 px in box (100%) | OK |
 | `fireball#1` | spawn height 198 px (live `SPECIALS["volt"]`) | spawn pt (248,188) | palm bbox x256..312 y75..121 | 67 px below palm y121 (limit 70); 8 px behind glove x256 (limit 12) | OK |
-| `super#1` | spawn height 182 px (live `SUPERS["volt"]`) | spawn pt (248,204) | palm bbox x206..302 y123..156 | 48 px below palm y156 (limit 70); x inside palm span | OK |
+| `super#1` | spawn height 182 px (live `SUPERS["volt"]`) | spawn pt (248,204) | palm bbox x208..307 y114..148 | 56 px below palm y148 (limit 70); x inside palm span | OK | (after S1)
 
 Fit notes:
-- **`dp#0`:** pose 1 is live-active (9.2–33.3% of the 0.72 s dp state); the lead hand x245..291 y39..111 is fully inside the live box (100% of its px) with strike point (291,56) inside.
+- **`dp#0`:** pose 1 is live-active (9.2–33.3% of the 0.72 s dp state); the lead hand x238..279 y74..140 is fully inside the live box (100% of its px) with strike point (279,90) inside (after size-normalization pass S1; before S1: x245..291 y39..111, strike (291,56)).
 - **`dp#1`:** pose 2 is live-active until 48.5% of the 0.72 s state; the forward lead fist fully inside the live box (100% of fist px); strike point at the forward fist edge inside the box. The raised overhead rear fist x121..139 y37..84 sits **31 px left** of the box left x170 (0/576 px in box) and is outside the overlay; the forward lead fist is the checked pose 2 strike limb. Retakes: pose 2 raised-knee gap mouth widened 4 source px per side over 30 source rows (`dp/raw_p2_fit.png`); pose 3 thigh-gap neck widened 7 source px per side over 24 source rows (`dp/raw_p3_fit.png`, 336 px). `dp` pose 2 under-jaw wedge (121 raw-strip px, ~6×8 cell px) is retained neck shadow, not a limb gap.
 - **`fireball#1`:** the live spawn point sits 67 px below the lead palm lower edge (within the 70 px fit tolerance; 20% of the 350 px figure height) and 8 px behind the glove x-span (within 12 px); the red spawn line at y=188 and crosshair at (248,188) show the offset. Retake: pose 3 salute fingertips pulled 40 px back along the finger axis with old fringe cleared; arm/head gap stays clear in the cell.
 - **`super#1`:** both thrust palms span x206..302; the live spawn point x=248 sits inside that span and 48 px below the palm lower edge y156. No pose retake; G2 gap check passes on all 4 poses.
@@ -425,7 +425,7 @@ Run `python3 tools/make_sprites.py tools/sprite_configs/volt.py`, then `python3 
 
 - **Builder:** exit OK; 0 `PROBLEM` lines; `quality: enclosed holes >=30px = 0`; atlas **3840×3600 RGBA** (70 frames, 9 rows × 8 columns = 72 cells, 2 transparent spare cells); 31 animations; 70 frames; 6 review pages.
 - **G2 match:** 70/70 cells (24 Batch 0 + 12 Batch 1 + 12 Batch 2 + 12 Batch 3 + 10 Batch 4) are pixel-identical to the batch G2 cells; all 10 Batch 4 cells are in the atlas in plan order (`fireball#0..2`, `dp#0..2`, `super#0..3`); alpha unchanged.
-- **Two-tone cleanup:** 607,298 px changed in 70/70 poses (Batch 0 259,767 + Batch 1 110,164 + Batch 2 99,714 + Batch 3 87,125 + Batch 4 50,528).
+- **Two-tone cleanup:** 597,228 px changed in 70/70 poses (Batch 0 255,879 + Batch 1 105,882 + Batch 2 97,669 + Batch 3 87,125 + Batch 4 50,673).
 - **Geometry:** 0 overflow, 0 enclosed holes ≥30 px, 0 ground-line mismatches, 0 border cuts, max anchor error 0.50 px; min margins L 11 px, R 110 px, T 16 px, B 14 px. Heights after S1: `fireball` 349/341/350 in 315–370 px, `dp` 313/349/350 in 295–370 px, `super` 349/339/362/352 in 310–380 px (before S1: 348/349/350 in 320–370 px, 337/328/350/340 in 310–370 px).
 - **Clip coverage:** 31/31 clips present in plan order; 0 pending. Full 31-clip G3 gate: **PASS** (70 frames, 9 rows, 3840×3600, 2 spare cells).
 - **Wired (G4):** `tools/build_volt_frames.gd` compiles `volt_frames.tres`; `SPRITE_SHEETS` has `"volt"`; the 31-clip in-game proof passes 567/567 checks (see [G4](#g4-compile-wiring-and-in-game-proof-pass)).
@@ -440,7 +440,7 @@ Resolved from earlier review: the `hk#1` side-mask drawing and the changing skin
 
 1. Approve the 12 Batch 1 G2 design cells, the fit table, the skin/cowl checks, the Jab arm-gap check and the hitbox overlay check (12/12 cells pass, skin 12/12, HK#1 cowl OK, Jab arm gaps 2/2, 4/4 strike points inside the real boxes). — **Approved.**
 2. Confirm the partial limb overlaps on pose 2 are acceptable under the "striking limb or hit point" rule: `straight#1` 59% of glove px in box (knuckles/fist centre inside), `hk#1` heel contact edge inside with lower heel below the box (19% of boot px), `chk#1` 78% of boot px inside with toe tip 22 px past the box right edge (after size-normalization pass S1: 79% inside, toe tip 24 px inside the edge). — **Approved: partial overlaps accepted.**
-3. Batch 2 G2 (requested check; no separate sign-off recorded): the 12 cells pass the crop/pose/skin/open-gap/hitbox checks and are in the config. Partial pose 2 limb overlaps are reported with the same pattern as Batch 1: `lk#1` 85% of boot px in box (toe and front edge inside, heel 10 px below the box), `clp#1` 99% of glove px, `chp#1` 34% of glove px (fist top 15 px inside the box bottom line y96, box top above the cell), `clk#1` 62% of boot px (toe inside, heel 26 px below the box). — **Reported in the G2 report and board.**
+3. Batch 2 G2 (requested check; no separate sign-off recorded): the 12 cells pass the crop/pose/skin/open-gap/hitbox checks and are in the config. Partial pose 2 limb overlaps are reported with the same pattern as Batch 1: `lk#1` 98% of boot px in box after S1 (toe and front edge inside, heel 3 px below the box; before S1: 85%, heel 10 px), `clp#1` 99% of glove px, `chp#1` 34% of glove px (fist top 15 px inside the box bottom line y96, box top above the cell), `clk#1` 83% of boot px after S1 (toe inside, heel 19 px below the box; before S1: 62%, heel 26 px). — **Reported in the G2 report and board.**
 4. Batch 3 G2 (requested check; no separate sign-off recorded): the 12 cells pass the crop/pose/skin/open-gap/hitbox checks and are in the config. All four pose 2 strike points and strike limbs sit in the live boxes (`alp` 100% glove, `ahp` 100% fist, `alk` 99% boot with the heel edge 2 px left of box left x218, `ahk` 100% boot); the shared center anchor is used for all four air strips. — **Reported in the G2 report and board.**
 5. Batch 4 G2 (requested check; no separate sign-off recorded): the 10 cells pass crop, pose, skin, open-gap, live `dp` hitbox and live spawn-height checks and are in the config. Pose 1 lead hand and pose 2 forward lead fist are 100% in the live box (raised overhead rear fist 31 px left of box x170, fit note); fireball and super spawn points pass the fit limits (2/2); all three clips use the feet anchor x=170. — **Reported in the G2 report and board; full 31-clip G3 passes.**
 

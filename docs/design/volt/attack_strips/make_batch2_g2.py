@@ -85,7 +85,7 @@ FIT = {
     ),
     "clk": vac.clip_info(
         "clk", attack="clk",
-        scale=BATCH2_SCALE["clk"], strike_roi=(190, 168, 368, 312),
+        scale=BATCH2_SCALE["clk"], strike_roi=(225, 200, 368, 312),
         muls=_muls("clk"),
         strike_min=300, strike_mode="front",
         note="Toe end of the flick boot sits in the clk box; see the report for the measured boot px in box and heel drop below the box bottom.",

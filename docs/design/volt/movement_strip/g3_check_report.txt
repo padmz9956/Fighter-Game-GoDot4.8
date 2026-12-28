@@ -7,7 +7,7 @@ Size-normalization pass S1 (playtest: sprites looked bigger/smaller from clip to
 
 SCOPE: Full 31 clips — 31/31 clips, 70/70 frames.
 Batch 1 (G2 approved): jab, straight, hk and chk use the approved G2 cells, fit scales and size-normalization multipliers; partial pose 2 limb overlaps reported (straight 59% glove, hk 19% boot, chk 79% boot, toe 24 px inside the box right edge).
-Batch 2 (G2 checked): lk, clp, chp and clk use the Batch 2 G2 cells, fit scales and size-normalization multipliers in plan order; partial pose 2 limb overlaps reported (lk 98% boot, chp 34% glove top, clk 71% boot).
+Batch 2 (G2 checked): lk, clp, chp and clk use the Batch 2 G2 cells, fit scales and size-normalization multipliers in plan order; partial pose 2 limb overlaps reported (lk 98% boot, chp 34% glove top, clk 83% boot).
 Batch 3 (G2 checked, shared center anchor): alp, ahp, alk and ahk use the Batch 3 G2 cells, fit scales and center anchor in plan order; strike points and strike limbs sit in the live boxes (alp 100% glove, ahp 100% fist, alk 99% boot, ahk 100% boot).
 Batch 4 (G2 checked, feet anchor): fireball, dp and super use the Batch 4 G2 cells, fit scales, size-normalization multipliers (dp pose 0 x0.90, super strip 352/486) and feet anchor in plan order; live dp hitbox 2/2 on active poses 1+2, live spawn heights 2/2 (fireball 198 px, super 182 px), skin 10/10 and open gaps 10/10 over 28 windows.
 All 31 plan clips are present; the full 31-clip G3 gate is checked below.
