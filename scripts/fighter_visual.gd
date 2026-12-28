@@ -2,7 +2,9 @@ class_name FighterVisual
 extends Node2D
 ## Fighter renderer. Kaito, Titan and Volt are drawn with texture sprites
 ## (AnimatedSprite2D + SpriteFrames built from assets/fighters/<id>/<id>_sheet.png);
-## Reina still uses the hand-drawn articulated vector rig.
+## Reina still uses the hand-drawn articulated vector rig. The vector rig is the
+## fallback for all four and draws each fighter's current design (Volt's masked
+## LIVE WIRE look included).
 
 const SPRITE_SHEETS := {
 	"kaito": "res://assets/fighters/kaito/kaito_frames.tres",
@@ -248,15 +250,18 @@ func _build_palette() -> void:
 				pal["aura"] = Color("4da6ff")
 				pal["aura2"] = Color("ffe28a")
 		"volt":
+			# LIVE WIRE look (docs/design/volt/README.md design lock): midnight-navy
+			# cowl, panels, gloves and boots; warm-gold bodysuit; arc-cyan trim;
+			# silver high-top fade; warm-brown open jaw; white lenses and teeth.
 			pal = {
-				"skin": Color("8d5235"), "skin_sh": Color("56301f"), "skin_hi": Color("c07c57"),
-				"cloth": Color("f7c81e"), "cloth_sh": Color("ad7906"), "cloth_hi": Color("ffed80"),
-				"cloth2": Color("262636"), "cloth2_sh": Color("12121c"), "cloth2_hi": Color("4b4b6a"),
-				"accent": Color("42d9ff"), "accent_sh": Color("1684a8"), "accent_hi": Color("c2f5ff"),
-				"hair": Color("ecf0f5"), "hair_sh": Color("9da8ba"), "hair_hi": Color("ffffff"),
-				"hair2": Color("f7c81e"), "hair2_sh": Color("ad7906"),
-				"trim": Color("f2ede1"), "trim_sh": Color("a7a08e"),
-				"eye": Color("2685a4"), "lip": Color("4f281d"),
+				"skin": Color("9a5c3d"), "skin_sh": Color("65391f"), "skin_hi": Color("cf9265"),
+				"cloth": Color("f2b62b"), "cloth_sh": Color("b56812"), "cloth_hi": Color("ffdf68"),
+				"cloth2": Color("1b2748"), "cloth2_sh": Color("0f1932"), "cloth2_hi": Color("344b7c"),
+				"accent": Color("27e3ea"), "accent_sh": Color("128b9c"), "accent_hi": Color("a8fbff"),
+				"hair": Color("d4d6dc"), "hair_sh": Color("8c93a3"), "hair_hi": Color("ffffff"),
+				"hair2": Color("27e3ea"), "hair2_sh": Color("128b9c"),
+				"trim": Color("f8fbff"), "trim_sh": Color("b7c4d9"),
+				"eye": Color("f8fbff"), "lip": Color("3a1620"),
 				"aura": Color("ffe14a"), "aura2": Color("65e8ff"), "head_scale": 1.04
 			}
 			if alt_palette:
@@ -835,18 +840,24 @@ func _draw_leg(side: String, j: Dictionary, p: Dictionary) -> void:
 			# iron toe cap
 			_chain([toe - Vector2(11.0, 0.5), toe + Vector2(1.0, 0.0)], [16.0, 12.0], _c("steel"), _c("steel_sh"), _c("steel_hi"), 3.0, is_back)
 		"volt":
-			_chain([hip, knee, ankle], [w0, w1, w2], _c("skin"), _c("skin_sh"), _c("skin_hi"), 5.0, is_back)
-			# dark shorts with accent cuff band
+			# LIVE WIRE: warm-gold bodysuit legs, navy side panel with cyan piping,
+			# tall navy hero boots with cyan cuffs.
+			_chain([hip, knee, ankle], [w0, w1, w2], _c("cloth"), _c("cloth_sh"), _c("cloth_hi"), 5.0, is_back)
 			var leg_dir := (knee - hip).normalized()
-			var short_end := hip + leg_dir * (THIGH * 0.8)
-			_chain([hip - leg_dir * 6.0, short_end + leg_dir * 5.0], [w0 + 5.0, w0 + 3.0], _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 5.0, is_back)
-			_chain([short_end + leg_dir * 1.0, short_end + leg_dir * 10.0], [w0 + 1.0, w0 - 0.5], _c("accent"), _c("accent_sh"), _c("accent_hi"), 3.0, is_back)
-			# high-top sneaker
-			var s0 := knee.lerp(ankle, 0.5)
-			_chain([s0, ankle], [w2 + 4.0, w2 + 5.0], _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 4.5, is_back)
-			_draw_foot(ankle, toe, _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 25.0, is_back, _c("cloth"), 5.0)
-			_line(toe + Vector2(-18.0, -8.0), toe + Vector2(-7.0, -5.0), _c("trim"), 3.0)
-			_line(toe + Vector2(-22.0, -2.0), toe + Vector2(-11.0, 1.0), _c("trim"), 3.0)
+			var lside := Vector2(-leg_dir.y, leg_dir.x)
+			# Navy side panel down the outer thigh, edged with cyan piping.
+			var pt0 := hip + lside * (w0 * 0.26)
+			var pt1 := hip.lerp(knee, 0.62) + lside * (w0 * 0.24)
+			var pt2 := knee + lside * (w1 * 0.20)
+			_chain([pt0, pt1, pt2], [w0 * 0.38, w0 * 0.34, w1 * 0.34], _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 4.0, is_back)
+			_chain([pt0 - lside * (w0 * 0.14), pt1 - lside * (w0 * 0.12), pt2 - lside * (w1 * 0.085)], [4.6, 4.4, 4.0], _c("accent"), _c("accent_sh"), _c("accent_hi"), 2.4, is_back)
+			# Tall navy hero boot with a cyan cuff.
+			var boot_top := knee.lerp(ankle, 0.28)
+			_chain([boot_top, ankle], [w2 + 5.0, w2 + 6.0], _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 5.0, is_back)
+			_chain([boot_top, boot_top.lerp(ankle, 0.20)], [w2 + 6.2, w2 + 5.8], _c("accent"), _c("accent_sh"), _c("accent_hi"), 3.0, is_back)
+			_draw_foot(ankle, toe, _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 25.0, is_back, _c("cloth2_sh"), 5.0)
+			_line(toe + Vector2(-17.0, -8.0), toe + Vector2(-6.0, -5.0), Color(_c("cloth2_hi"), 0.95), 3.0)
+			_line(ankle + Vector2(4.0, -6.0), ankle + Vector2(11.0, 1.0), Color(_c("cloth2_hi"), 0.8), 2.6)
 
 
 # ----------------------------------------------------------------------------
@@ -865,6 +876,18 @@ func _draw_bolt(pt: Vector2, rad: float = 3.0) -> void:
 	_circ(pt, rad + 1.8, OUTLINE)
 	_circ(pt, rad, _c("accent"))
 	_circ(pt + Vector2(-rad * 0.3, -rad * 0.3), rad * 0.36, _c("accent_hi"))
+
+
+func _bolt_pts(w: float, h: float, rot_deg: float = 0.0) -> Array:
+	# Classic zigzag lightning bolt centred on (0, 0) in a w x h box, +y up.
+	var raw: Array = [Vector2(2.0, 16.0), Vector2(-7.0, 2.0), Vector2(-1.0, 2.0), Vector2(-4.0, -14.0), Vector2(7.0, 0.0), Vector2(1.0, 0.0), Vector2(5.0, 16.0)]
+	var out: Array = []
+	var a := deg_to_rad(rot_deg)
+	for lp in raw:
+		var px: float = float(lp.x) / 14.0 * w
+		var py: float = (float(lp.y) - 1.0) / 30.0 * h
+		out.append(Vector2(px * cos(a) - py * sin(a), px * sin(a) + py * cos(a)))
+	return out
 
 
 func _draw_pauldron(center: Vector2) -> void:
@@ -949,9 +972,13 @@ func _draw_arm(side: String, j: Dictionary, p: Dictionary) -> void:
 			else:
 				_fur_cuff(shoulder + Vector2(-2.0, -6.0), Vector2.DOWN, 20.0, 9.0, is_back)
 		"volt":
-			var w0p := elbow.lerp(wrist, 0.45)
-			_chain([w0p, wrist], [w2 + 2.5, w2 + 3.5], _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 4.0, is_back)
-			_draw_hand(wrist, 13.0, _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), _c("cloth"))
+			# Full warm-gold sleeve, navy mid-forearm glove with a cyan cuff.
+			var sleeve_end := elbow.lerp(wrist, 0.32)
+			_chain([shoulder, elbow, sleeve_end], [w0 + 4.0, w1 + 4.0, w2 + 3.0], _c("cloth"), _c("cloth_sh"), _c("cloth_hi"), 5.0, is_back)
+			var g0 := elbow.lerp(wrist, 0.34)
+			_chain([g0, wrist], [w2 + 3.5, w2 + 4.5], _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), 4.5, is_back)
+			_chain([g0, g0.lerp(wrist, 0.24)], [w2 + 5.0, w2 + 4.6], _c("accent"), _c("accent_sh"), _c("accent_hi"), 3.0, is_back)
+			_draw_hand(wrist, 13.5, _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"), _c("accent"))
 
 
 # ----------------------------------------------------------------------------
@@ -1231,47 +1258,47 @@ func _draw_torso_volt(j: Dictionary, p: Dictionary) -> void:
 	var sw_b: float = build["sw_b"]
 	var ww: float = build["ww"]
 	var hw: float = build["hw"]
-	_poly(_base_torso_points(j), _c("skin"), true, 5.0)
-	# Bunched hood behind the neck
-	var hc := chest + u * 1.0 - r * (sw_b * 0.58)
-	_circ(hc, 25.0, OUTLINE)
-	_circ(hc, 20.5, _c("cloth_sh"))
-	_circ(hc + r * 8.0 + u * 2.0, 12.0, _c("cloth"))
-	# Sleeveless hoodie
-	var A := chest + u * 2.0 - r * (sw_b - 3.0)
-	var B := chest + u * 2.0 + r * (sw_f - 4.0)
-	var C := chest - u * 20.0 + r * (sw_f + 2.0)
-	var D := hip + u * 32.0 + r * (ww + 3.0)
-	var E := hip - u * 2.0 + r * (hw * 0.98)
-	var F := hip - u * 9.0 - r * (hw * 0.98)
-	var G := hip + u * 30.0 - r * (ww + 2.0)
-	var H := chest - u * 20.0 - r * (sw_b - 1.0)
-	_poly([A, B, C, D, E, F, G, H], _c("cloth"), true, 5.0)
-	draw_polyline(PackedVector2Array([H.lerp(G, 0.15) + r * 5.0, G + r * 5.0, F.lerp(E, 0.1) + r * 5.0]), Color(_c("cloth_sh"), 0.8), 10.0, true)
-	draw_polyline(PackedVector2Array([B.lerp(C, 0.22) - r * 5.0, C.lerp(D, 0.2) - r * 7.0, D.lerp(E, 0.25) - r * 7.0]), Color(_c("cloth_hi"), 0.85), 5.0, true)
-	# dark zip line + hem
-	var zip_top := chest - u * 12.0 - r * 2.0
-	var zip_bot := hip + u * 30.0 - r * 3.0
-	_line(zip_top, zip_bot, OUTLINE, 8.0)
-	_line(zip_top, zip_bot, _c("cloth2"), 4.2)
-	_circ(zip_top, 5.4, OUTLINE)
-	_circ(zip_top, 3.4, _c("accent"))
-	_line(hip + u * 32.0 - r * (ww + 3.0), hip + u * 31.0 + r * (hw * 0.82), OUTLINE, 12.0)
-	_line(hip + u * 32.0 - r * (ww + 3.0), hip + u * 31.0 + r * (hw * 0.82), _c("cloth_sh"), 5.0)
-	# chest lightning emblem
-	var ec := chest - u * 32.0 + r * (sw_f * 0.48)
-	var raw: Array = [Vector2(2.0, 16.0), Vector2(-7.0, 2.0), Vector2(-1.0, 2.0), Vector2(-4.0, -14.0), Vector2(7.0, 0.0), Vector2(1.0, 0.0), Vector2(5.0, 16.0)]
-	var pts: Array = []
-	for lp in raw:
-		pts.append(ec + r * (lp.x * 0.8) + u * (lp.y * 0.8))
-	_poly(pts, _c("accent"), true, 3.8)
-	# Hood drawstrings
-	for k in 2:
-		var st := chest - u * 5.0 + r * (sw_f * 0.2 + float(k) * 7.0)
-		var en := st + Vector2(-3.0 + float(k) * 8.0 + sin(clock * 2.5 + float(k)) * 2.0, 24.0 + float(k) * 7.0)
-		_chain([st, en], [5.0, 5.0], _c("accent"), _c("accent_sh"), _c("accent_hi"), 2.8)
-		_circ(en, 4.5, OUTLINE)
-		_circ(en, 2.6, _c("accent_hi"))
+	# LIVE WIRE: full warm-gold bodysuit torso (no hood, no zip).
+	_poly(_base_torso_points(j), _c("cloth"), true, 5.0)
+	var B: Vector2 = chest + u * 2.0 + r * sw_f
+	var C: Vector2 = chest - u * 18.0 + r * (sw_f + 3.0)
+	var Dp: Vector2 = hip + u * 32.0 + r * (ww + 3.0)
+	var Ep: Vector2 = hip - u * 2.0 + r * (hw * 0.98)
+	# Back shade and chest highlight.
+	draw_polyline(PackedVector2Array([chest - u * 20.0 - r * (sw_b - 3.0), chest - u * 54.0 - r * (ww - 3.0), hip - u * 7.0 - r * (hw - 3.0)]), Color(_c("cloth_sh"), 0.8), 9.0, true)
+	draw_polyline(PackedVector2Array([B.lerp(C, 0.22) - r * 5.0, C.lerp(Dp, 0.2) - r * 7.0, Dp.lerp(Ep, 0.25) - r * 7.0]), Color(_c("cloth_hi"), 0.85), 5.0, true)
+	# Midnight-navy side panel under the arm, edged with cyan piping.
+	var back_top := chest + u * 1.0 - r * (sw_b - 2.0)
+	var back_mid := chest - u * 22.0 - r * (sw_b + 0.5)
+	var back_waist := chest - u * 54.0 - r * (ww - 0.5)
+	var back_low := hip - u * 6.0 - r * (hw - 2.0)
+	var in_low := hip - u * 4.0 - r * (hw * 0.10)
+	var in_hip := hip + u * 22.0 - r * (ww * 0.10)
+	var in_waist := chest - u * 50.0 - r * (ww * 0.30)
+	var in_ribs := chest - u * 26.0 - r * (sw_b * 0.40)
+	var in_arm := chest - u * 2.0 - r * (sw_b * 0.42)
+	_poly([back_top, back_mid, back_waist, back_low, in_low, in_hip, in_waist, in_ribs, in_arm], _c("cloth2"), true, 4.5)
+	draw_polyline(PackedVector2Array([in_arm, in_ribs, in_waist, in_hip, in_low]), _c("accent"), 4.6, true)
+	draw_polyline(PackedVector2Array([back_top.lerp(in_arm, 0.5) - u * 2.0, back_mid.lerp(in_ribs, 0.5) - u * 2.0, back_waist.lerp(in_waist, 0.5)]), Color(_c("cloth2_hi"), 0.9), 4.0, true)
+	# Solid cyan lightning bolt on the chest.
+	var ec := chest - u * 33.0 + r * (sw_f * 0.52)
+	var bpts: Array = []
+	for lp in _bolt_pts(16.0, 28.0, -4.0):
+		bpts.append(ec + r * float(lp.x) + u * float(lp.y))
+	_poly(bpts, _c("accent"), true, 4.0)
+	# Slim navy bolt belt with a cyan-rimmed navy lightning buckle.
+	_draw_belt(hip, u, r, ww, _c("cloth2"), _c("cloth2_sh"), _c("cloth2_hi"))
+	# The front thigh is drawn over the torso, so the buckle sits on the visible
+	# side of the belt band (left of the thigh cap).
+	var kc := hip + u * 13.0 - r * (ww * 0.68)
+	var outer: Array = []
+	var inner: Array = []
+	for lp in _bolt_pts(14.5, 27.0):
+		outer.append(kc + r * float(lp.x) + u * float(lp.y))
+	for lp in _bolt_pts(14.5 * 0.62, 27.0 * 0.62):
+		inner.append(kc + r * float(lp.x) + u * float(lp.y))
+	_poly(outer, _c("accent"), true, 4.2)
+	_poly(inner, _c("cloth2"), false)
 
 
 # ----------------------------------------------------------------------------
@@ -1310,6 +1337,11 @@ func _face_line(j: Dictionary, x1: float, y1: float, x2: float, y2: float, col: 
 	draw_line(_hp(j, x1, y1), _hp(j, x2, y2), col, w, true)
 
 
+func _face_lines(j: Dictionary, lines: Array, col: Color, w: float) -> void:
+	for ln in lines:
+		draw_line(_hp(j, float(ln[0]), float(ln[1])), _hp(j, float(ln[2]), float(ln[3])), col, w, true)
+
+
 func _expression() -> String:
 	match anim:
 		"straight", "hk", "chp", "chk", "ahp", "ahk", "fireball", "dp", "super":
@@ -1328,8 +1360,6 @@ func _draw_face(j: Dictionary, expr: String) -> void:
 	var cream := Color("fff7e8")
 	var lip := _c("lip")
 	var brow_col := _c("hair")
-	if char_id == "volt":
-		brow_col = _c("hair_sh").darkened(0.18)
 	if expr == "hurt":
 		_face_line(j, 9.0, 8.4, 16.0, 4.4, OUTLINE, 3.8)
 		_face_line(j, 9.0, 0.8, 16.0, 4.4, OUTLINE, 3.8)
@@ -1382,6 +1412,56 @@ func _draw_face(j: Dictionary, expr: String) -> void:
 		_face_line(j, 10.0, -13.0, 18.0, -12.2, Color(lip, 0.95), 2.6)
 		_face_line(j, 18.0, -12.2, 21.0, -14.2, Color(lip, 0.95), 2.0)
 		_face_line(j, 12.0, -17.0, 17.5, -16.0, Color(lip, 0.55), 1.8)
+
+
+func _draw_volt_face(j: Dictionary, expr: String) -> void:
+	# LIVE WIRE mask face: white angular lenses (no pupils) and a big open-jaw grin.
+	var lens := _c("trim")
+	var near_lens: Array = [Vector2(10.4, 6.0), Vector2(12.8, 9.2), Vector2(18.8, 8.8), Vector2(23.2, 5.6), Vector2(20.6, 2.6), Vector2(15.2, 2.0), Vector2(11.2, 3.4)]
+	var far_lens: Array = [Vector2(-1.4, 5.4), Vector2(0.4, 7.8), Vector2(4.6, 7.9), Vector2(7.2, 5.6), Vector2(5.4, 3.2), Vector2(1.6, 2.6), Vector2(-0.8, 3.6)]
+	if expr == "hurt":
+		near_lens = [Vector2(10.6, 5.6), Vector2(13.6, 7.6), Vector2(19.4, 7.0), Vector2(22.8, 4.4), Vector2(19.8, 2.6), Vector2(14.8, 2.2), Vector2(11.4, 3.4)]
+		far_lens = [Vector2(-1.2, 5.0), Vector2(0.8, 6.8), Vector2(4.6, 6.6), Vector2(7.0, 4.8), Vector2(5.0, 3.0), Vector2(1.6, 2.8), Vector2(-0.6, 3.6)]
+	elif expr == "shout":
+		near_lens = [Vector2(10.2, 6.4), Vector2(13.2, 8.8), Vector2(19.4, 8.2), Vector2(23.4, 4.8), Vector2(20.4, 2.6), Vector2(15.0, 2.2), Vector2(11.2, 3.8)]
+	_face_poly(j, far_lens, lens, 2.5)
+	_face_poly(j, near_lens, lens, 2.8)
+	# Mask brow creases over the lenses.
+	_face_line(j, 9.0, 10.2, 22.6, 8.0, Color(_c("cloth2_sh"), 0.95), 2.6)
+	_face_line(j, -1.8, 8.6, 6.8, 8.4, Color(_c("cloth2_sh"), 0.95), 2.2)
+	# Nose tip and cheek fold under the mask edge.
+	_face_line(j, 22.4, -4.4, 26.8, -4.6, Color(_c("skin_hi"), 0.9), 2.8)
+	_face_line(j, 28.2, -5.4, 24.0, -7.2, Color(_c("skin_sh").darkened(0.12), 0.95), 2.4)
+	_face_line(j, 24.0, -7.2, 21.4, -6.4, Color(_c("skin_sh"), 0.9), 2.0)
+	_face_line(j, 7.4, -10.4, 8.6, -12.0, Color(_c("skin_sh"), 0.9), 2.0)
+	# Mouth: big white-toothed grin; narrower lenses and open mouth vary by expression.
+	var dark := Color("38131c")
+	var teeth := _c("trim")
+	if expr == "shout":
+		_face_poly(j, [Vector2(7.6, -14.0), Vector2(11.6, -10.6), Vector2(18.0, -9.8), Vector2(25.0, -12.0), Vector2(23.6, -19.4), Vector2(16.8, -23.2), Vector2(9.8, -20.8)], dark, 2.8, OUTLINE)
+		_face_poly(j, [Vector2(12.4, -19.4), Vector2(17.0, -18.2), Vector2(21.8, -19.2), Vector2(20.2, -21.8), Vector2(15.8, -22.4)], Color("a84852"), false)
+		_face_poly(j, [Vector2(8.8, -14.2), Vector2(12.0, -11.6), Vector2(17.8, -11.0), Vector2(24.0, -12.8), Vector2(22.8, -16.0), Vector2(17.0, -16.6), Vector2(10.4, -16.4)], teeth, false)
+		_face_lines(j, [[12.9, -12.8, 12.5, -16.3], [15.8, -12.1, 15.6, -16.6], [18.8, -12.1, 19.0, -16.3], [21.5, -13.2, 21.7, -15.8]], dark, 1.4)
+	elif expr == "focus":
+		_face_poly(j, [Vector2(8.8, -15.0), Vector2(12.4, -12.6), Vector2(17.8, -12.0), Vector2(23.4, -13.8), Vector2(21.6, -18.4), Vector2(16.2, -20.4), Vector2(10.8, -19.0)], dark, 2.8, OUTLINE)
+		_face_poly(j, [Vector2(9.6, -15.6), Vector2(12.6, -13.3), Vector2(17.7, -12.7), Vector2(22.8, -14.4), Vector2(21.4, -18.0), Vector2(16.3, -19.7), Vector2(11.4, -18.4)], teeth, false)
+		_face_line(j, 9.8, -16.2, 22.4, -15.6, dark, 1.6)
+		_face_lines(j, [[12.9, -14.0, 12.5, -18.8], [15.8, -13.3, 15.6, -19.4], [18.7, -13.4, 18.9, -19.1], [21.4, -14.5, 21.4, -18.0]], dark, 1.4)
+	elif expr == "hurt":
+		_face_poly(j, [Vector2(8.6, -12.8), Vector2(12.6, -15.2), Vector2(18.0, -16.0), Vector2(23.2, -14.6), Vector2(21.8, -20.0), Vector2(16.4, -22.0), Vector2(10.8, -20.2)], dark, 2.8, OUTLINE)
+		_face_poly(j, [Vector2(9.6, -14.0), Vector2(12.8, -15.9), Vector2(18.0, -16.7), Vector2(22.6, -15.5), Vector2(21.6, -19.4), Vector2(16.4, -20.9), Vector2(11.4, -19.5)], teeth, false)
+		_face_line(j, 10.2, -17.2, 22.0, -17.8, dark, 1.6)
+		_face_lines(j, [[13.0, -15.4, 12.6, -20.5], [15.9, -16.1, 15.8, -21.2], [18.8, -16.3, 18.9, -21.0], [21.4, -15.8, 21.2, -19.6]], dark, 1.4)
+	elif expr == "smile":
+		_face_poly(j, [Vector2(8.0, -15.0), Vector2(12.0, -12.0), Vector2(18.0, -11.2), Vector2(24.4, -13.2), Vector2(22.6, -19.6), Vector2(16.6, -22.6), Vector2(10.4, -20.6)], dark, 2.8, OUTLINE)
+		_face_poly(j, [Vector2(9.2, -15.0), Vector2(12.4, -12.8), Vector2(17.9, -12.0), Vector2(23.6, -13.8), Vector2(22.2, -17.2), Vector2(16.8, -18.4), Vector2(11.2, -17.2)], teeth, false)
+		_face_lines(j, [[12.9, -13.6, 12.3, -17.6], [15.8, -12.9, 15.6, -18.3], [18.8, -12.9, 19.1, -18.1], [21.6, -14.0, 21.9, -17.3]], dark, 1.5)
+	else:
+		_face_poly(j, [Vector2(8.6, -14.4), Vector2(12.2, -11.8), Vector2(17.6, -11.2), Vector2(23.6, -13.0), Vector2(22.0, -18.8), Vector2(16.4, -21.4), Vector2(10.8, -19.8)], dark, 2.8, OUTLINE)
+		_face_poly(j, [Vector2(9.6, -14.5), Vector2(12.6, -12.5), Vector2(17.6, -11.9), Vector2(22.9, -13.5), Vector2(21.6, -16.6), Vector2(16.6, -17.5), Vector2(11.4, -16.5)], teeth, false)
+		_face_lines(j, [[12.9, -13.2, 12.3, -16.8], [15.7, -12.5, 15.5, -17.4], [18.6, -12.5, 18.9, -17.2], [21.3, -13.6, 21.5, -16.6]], dark, 1.4)
+	# Lower lip highlight.
+	_face_line(j, 12.0, -23.2, 17.4, -24.4, Color(_c("skin_hi"), 0.65), 2.0)
 
 
 func _draw_head(j: Dictionary, p: Dictionary) -> void:
@@ -1473,18 +1553,25 @@ func _draw_head(j: Dictionary, p: Dictionary) -> void:
 			_circ(_hp(j, -14.0, -4.0), 2.9, _c("accent"))
 			_circ(_hp(j, -14.6, -4.6), 1.1, _c("accent_hi"))
 		"volt":
-			# Shaved side fade lines
-			_face_line(j, -10.0, 14.0, -15.0, 6.0, Color(_c("skin_sh"), 0.9), 2.4)
-			_face_line(j, -6.0, 16.0, -10.0, 9.0, Color(_c("skin_sh"), 0.75), 2.2)
-			draw_polyline(PackedVector2Array([_hp(j, -18.0, 20.0), _hp(j, -12.0, 16.0), _hp(j, -16.0, 11.0), _hp(j, -11.0, 7.0)]), _c("hair_sh"), 2.4, true)
-			# High-top fade
-			_face_poly(j, [Vector2(24.0, 14.0), Vector2(25.0, 26.0), Vector2(21.0, 42.0), Vector2(13.0, 55.0), Vector2(3.0, 52.0), Vector2(-7.0, 56.0), Vector2(-17.0, 48.0), Vector2(-22.0, 34.0), Vector2(-24.0, 22.0), Vector2(-17.0, 16.0), Vector2(-6.0, 24.0), Vector2(6.0, 26.0), Vector2(15.0, 22.0)], _c("hair"), 4.5)
-			draw_polyline(PackedVector2Array([_hp(j, 16.0, 27.0), _hp(j, 11.0, 40.0), _hp(j, 4.0, 50.0)]), _c("hair_sh"), 4.0, true)
-			draw_polyline(PackedVector2Array([_hp(j, -2.0, 31.0), _hp(j, 0.0, 46.0), _hp(j, 4.0, 51.0)]), Color(_c("hair_hi"), 0.95), 3.0, true)
-			_draw_face(j, expr)
-			# Gold ear stud
-			_circ(_hp(j, -15.5, -4.0), 4.8, OUTLINE)
-			_circ(_hp(j, -15.5, -4.0), 3.0, _c("accent"))
+			# LIVE WIRE: open-jaw midnight-navy cowl over the ears and skull, white
+			# angular lenses, cyan temple bolt, silver high-top fade and full grin.
+			_face_poly(j, [Vector2(-23.0, -15.0), Vector2(-26.2, -4.0), Vector2(-24.5, 9.0), Vector2(-18.4, 20.5), Vector2(-9.5, 27.6), Vector2(4.0, 32.0), Vector2(13.5, 29.8), Vector2(22.3, 24.5), Vector2(27.4, 14.5), Vector2(29.4, 5.5), Vector2(29.0, 0.5), Vector2(26.0, -2.0), Vector2(21.0, -3.0), Vector2(18.0, -6.0), Vector2(15.5, -9.0), Vector2(12.5, -5.0), Vector2(8.5, -2.5), Vector2(2.0, -3.0), Vector2(-4.0, -5.0), Vector2(-10.0, -11.0), Vector2(-18.0, -14.0)], _c("cloth2"), 4.5)
+			# Thin navy rim highlight along the cowl.
+			draw_polyline(PackedVector2Array([_hp(j, -23.5, 6.0), _hp(j, -20.5, 16.0), _hp(j, -13.5, 24.0), _hp(j, -4.0, 29.0)]), Color(_c("cloth2_hi"), 0.95), 3.0, true)
+			draw_polyline(PackedVector2Array([_hp(j, 25.5, 20.5), _hp(j, 28.0, 13.0), _hp(j, 29.0, 6.5)]), Color(_c("cloth2_hi"), 0.95), 2.8, true)
+			# Angled cyan temple bolt.
+			var tb: Array = []
+			for lp in _bolt_pts(8.6, 18.0, -16.0):
+				tb.append(Vector2(2.0 + float(lp.x), 14.0 + float(lp.y)))
+			_face_poly(j, tb, _c("accent"), 2.6)
+			_face_line(j, 3.4, 18.0, 1.0, 11.0, Color(_c("accent_hi"), 0.9), 1.8)
+			_draw_volt_face(j, expr)
+			# Silver high-top fade, brushed up and back.
+			_face_poly(j, [Vector2(26.0, 14.0), Vector2(26.5, 24.0), Vector2(21.5, 34.0), Vector2(12.5, 41.0), Vector2(3.0, 40.0), Vector2(-7.0, 44.0), Vector2(-17.0, 38.5), Vector2(-23.5, 28.0), Vector2(-25.0, 18.5), Vector2(-18.0, 18.0), Vector2(-8.0, 25.0), Vector2(4.0, 28.0), Vector2(15.0, 26.0), Vector2(22.0, 20.0)], _c("hair"), 4.5)
+			draw_polyline(PackedVector2Array([_hp(j, 19.0, 25.0), _hp(j, 13.5, 34.0), _hp(j, 6.0, 38.5)]), _c("hair_sh"), 3.6, true)
+			draw_polyline(PackedVector2Array([_hp(j, 21.0, 27.0), _hp(j, 15.5, 36.5), _hp(j, 8.5, 40.0)]), _c("hair_hi"), 2.8, true)
+			draw_polyline(PackedVector2Array([_hp(j, -2.0, 32.0), _hp(j, -7.0, 38.0), _hp(j, -15.0, 36.5)]), _c("hair_sh"), 2.8, true)
+			draw_polyline(PackedVector2Array([_hp(j, 5.0, 30.5), _hp(j, 14.0, 29.0)]), Color(_c("hair_sh"), 0.8), 2.4, true)
 		_:
 			# Kaito: spiky hair
 			_face_poly(j, [Vector2(23.0, 13.0), Vector2(27.0, 23.0), Vector2(17.0, 25.0), Vector2(15.0, 37.0), Vector2(5.0, 28.0), Vector2(-4.0, 39.0), Vector2(-10.0, 26.0), Vector2(-25.0, 32.0), Vector2(-23.0, 17.0), Vector2(-33.0, 14.0), Vector2(-23.0, 7.0), Vector2(-27.0, -1.0), Vector2(-18.0, -4.0), Vector2(-20.0, -12.0), Vector2(-9.0, -1.0), Vector2(-8.0, 17.0), Vector2(-1.0, 23.0), Vector2(7.0, 19.0), Vector2(14.0, 22.0), Vector2(20.0, 17.0)], _c("hair"), 4.5)

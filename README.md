@@ -175,7 +175,8 @@ slows with KO slow motion. The sprite is flipped by `scale.x` for facing; the al
 same art with a cooler tint.
 **Reina** still uses the articulated vector rig in `scripts/fighter_visual.gd` (drawn in code) as
 the fallback until her sprite sheet is added. `SPRITE_SHEETS` in that script maps a fighter id to its
-frames resource (`kaito`, `titan`, `volt`); a missing sheet falls back to the vector rig.
+frames resource (`kaito`, `titan`, `volt`); a missing sheet falls back to the vector rig, which
+draws Volt in the same masked LIVE WIRE look as his sprites and portrait.
 
 ## 5. Stages
 
