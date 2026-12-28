@@ -1,0 +1,30 @@
+Volt LIVE WIRE — Batch 4 G1 raw strip check (specials and super)
+Source: docs/design/volt/attack_strips/raw (3 raw JPGs, 10 poses)
+Working builder raw folder: .tools/sprites/raw_volt
+
+fireball  JPEG 1392x752 RGB  poses 3/3  heights 633/618/634 px  gaps 64/65 px  edge_clear 35px  baseline_spread 0px  bg (80, 205, 43) border_dev 0  ink_shadow 36px max_blob 25px  gap_win_min 0.93  cyan_teal 3/9176px  gap_green 14/14  thick_black 0  holes>=30px 0  OK
+            pose 1: x 35..467 (433x633)  y 80..712  top_margin 80px  bottom_margin 39px
+            pose 2: x 532..969 (438x618)  y 95..712  top_margin 95px  bottom_margin 39px
+            pose 3: x 1035..1356 (322x634)  y 79..712  top_margin 79px  bottom_margin 39px
+dp        JPEG 1392x752 RGB  poses 3/3  heights 637/640/641 px  gaps 119/120 px  edge_clear 35px  baseline_spread 0px  bg (80, 205, 43) border_dev 0  ink_shadow 20px max_blob 19px  gap_win_min 0.83  cyan_teal 4/9684px  gap_green 22/22  thick_black 0  holes>=30px 0  OK
+            pose 1: x 35..468 (434x637)  y 76..712  top_margin 76px  bottom_margin 39px
+            pose 2: x 588..922 (335x640)  y 73..712  top_margin 73px  bottom_margin 39px
+            pose 3: x 1043..1356 (314x641)  y 72..712  top_margin 72px  bottom_margin 39px
+super     JPEG 1392x752 RGB  poses 4/4  heights 482/468/500/486 px  gaps 45/44/45 px  edge_clear 35px  baseline_spread 0px  bg (80, 205, 43) border_dev 0  ink_shadow 0px max_blob 0px  gap_win_min 0.83  cyan_teal 0/7341px  gap_green 20/20  thick_black 0  holes>=30px 0  OK
+            pose 1: x 35..315 (281x482)  y 231..712  top_margin 231px  bottom_margin 39px
+            pose 2: x 361..671 (311x468)  y 245..712  top_margin 245px  bottom_margin 39px
+            pose 3: x 716..1040 (325x500)  y 213..712  top_margin 213px  bottom_margin 39px
+            pose 4: x 1086..1356 (271x486)  y 227..712  top_margin 227px  bottom_margin 39px
+
+Open-gap check: 56/56 gap sample points are flat chroma green  •  thick black fill 0 px inside the gap windows  •  minimum gap-window green fraction 0.83 (limit 0.60)
+Ink-shadow scan (info): thick near-black core px 56  •  largest blob 25 px (jaw, pec-crease, armpit and knee-fold ink shading; not limb gaps)
+Cyan-trim check: teal-leaning cyan 7/26201 px (0.04% worst strip; limit 2%)  •  cyan is remapped to two-tone design cyan (light 48,228,232 / shade 40,147,153) before chroma_cutout, no ink stipple
+TOTAL poses 10/10  •  clips 3/3  •  ALL OK
+Copy sync: Batch 4 raw/ <-> .tools/sprites/raw_volt 3/3  •  Batch 3 raw copies unchanged 4/4  •  Batch 2 raw copies unchanged 4/4  •  Batch 1 raw copies unchanged 4/4  •  Batch 0 raw copies unchanged 12/12
+Visual G1 review (manual, zoomed 2–4x): all 3 strips show full-body right-facing 3/4 figures in one row; model-sheet details present (open-jaw navy cowl, white lenses, cyan temple bolts, silver top hair, warm brown skin, gold suit, navy side panels + cyan piping, single cyan chest bolt, navy belt + bolt buckle, navy gloves/boots + cyan cuffs; solid two-tone cyan trim with no ink stipple); no cape, armor or extra emblem, no baked FX, glow, speed lines, lightning, projectile, prop, baton or whip, no ground shadow or floor marks; no cropped hands, hair or boots. Limb gaps show flat chroma green with clean ink contours, not black fill.
+DRAW PASS (v1.4): one generated single pose per frame from the Volt model sheet. fireball pose 2 is the forward palm-thrust release p2c; its rear-fist-at-hip arm loop closed a 2,257 px green pocket between the chest and the rear forearm, and retake/fix_batch4_review.py fills that pocket and its green fringe with the navy suit side-panel colour (2,669 px, soft vertical gradient), so no ink-filled arm-loop pocket remains. fireball pose 3 is p3c retaken so the two salute fingertips stay whole: the original fingertip pair moves 40 px back along the fingers, the old finger fringe is cleared, the cowl and mask outline are restored behind them, and the 6,110 px arm-to-head gap opens as clean green (two whole fingers held clear of the mask; no cut fingertips). dp pose 2 is the clean rising p2b pose with one fist overhead and the other arm high and forward, knee up (0 enclosed px; G2 fit retake widens the raised-knee gap mouth 4 source px per side over 30 source rows so the gap stays open through split_volt). dp pose 3 is a new clean two-arm redraw p3d (one fist raised near the face, one arm extended down and back, knee up, other leg trailing; 0 enclosed px; G2 fit retake widens the thigh-gap neck 7 source px per side over 24 source rows so the thigh gap stays open through split_volt). Earlier dp p3c was rejected for a third arm/hand at the belt and a black arm-loop pocket. super uses p1b, p2, p3, p4 (enclosed px: 9, 18, 8, 0). Rejected draws: fireball bullwhip p2, duplicate point p2b, wide-arms p2d, rear-arm-back p2e, raised-arms p2f; dp crossed-legs p2 (6,956 px pocket), tucked p3 (6,495), p3b (27,233) and three-arm p3c.
+HEIGHTS note: raw heights are strip-local; G2 will give each clip its own cell scale. fireball 633/618/634; dp 637/640/641; super 482/468/500/486.
+SOURCE / WORKING FILES: generated candidate poses and the Batch 4 build chain live in .tools/volt_attacks/batch4/ (clean_cyan_batch4.py, retake/fix_batch4_review.py, retake/fix_batch4_g2.py, compose_batch4.py); fix_batch4_review.py writes fireball/raw_p2_fix.png (pocket fill) and fireball/raw_p3_fix.png (salute fingertips pulled back 40 px); fix_batch4_g2.py writes dp/raw_p2_fit.png (raised-knee gap mouth widened) and dp/raw_p3_fit.png (thigh-gap neck widened); compose_batch4.py writes raw/ and syncs .tools/sprites/raw_volt/.
+SCOPE: G1 raw check on Batch 4 specials and super (v1.4). Batch 4 G2 cells/board/report are done (batch4_g2_check_report.txt, PASS 10/10); the three clips are now in the config (31 clips / 70 frames) and the full 31-clip G3 builder check passes; Batches 0, 1, 2 and 3 are unchanged.
+
+STATUS: BATCH 4 G1 RAW STRIP CHECK: PASS — SPECIAL & SUPER RAW STRIPS

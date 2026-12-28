@@ -1,0 +1,72 @@
+Volt LIVE WIRE — Batch 3 G2 crop, pose and hitbox check
+Cell: 480x400  •  ground line y=386 (lowest opaque row 385)  •  anchor x=170 (center anchor: pose bounding-box centre)  •  12 poses / 4 strips
+Source: G1 raw copies in raw/ (4/4 hash-match .tools/sprites/raw_volt), after the G2 fit retakes for alk pose 2 (kicking leg swung down 22.5 deg about the hip) and ahk pose 2 (new clean generated high side kick). Split: shared pocket-seal split (split_volt).
+Suit cleanup: simplify_suit_gold (two cloth tones: light 240,177,41 / shadow 198,125,12; ink, edges, other colours and alpha untouched).
+Fit table (shared with tools/sprite_configs/volt.py for Batch 3): alp 350/641=0.546022  •  ahp 350/623=0.561797  •  alk 350/629=0.556439  •  ahk 350/634=0.552050. Anchor: center (fallback_anchor='center' for all four clips, same rule as knockdown; the pose bounding-box centre sits on x=170).
+G2 fit retakes (sources in .tools/volt_attacks/batch3/g2/retake/ and ahk/): alk pose 2 kicking leg swung down 22.5 deg about the hip pivot (295,465) in the 734x1049 cleaned pose (polar warp; torso, head, both arms and standing leg unchanged; fitted bbox 796x1049); ahk pose 2 replaced by the clean generated high side kick ahk/raw_p2.jpg (candidate ahk_p2.jpg copy; old p2e axe chop in ahk/superseded/). Raw strips rebuilt; G1 check passes 12/12 (v1.2).
+Hitboxes: read live from scripts/game_data.gd ATTACKS alp/ahp/alk/ahk = [x_forward, y_from_feet, width, height]; cell rect = [170+x_forward .. +width, 386+y_from_feet-height .. 386+y_from_feet] = alp x216..324 y96..196, ahp x212..336 y78..190, alk x218..338 y138..228, ahk x214..356 y102..208.
+Strike point: forward-most toe / glove contact edge of the pose 2 strike limb (open palm glove, lead fist, kicking boot), measured from the built cell.
+Open-gap check: all 12 poses, 19 gap windows mapped from raw strip coords; every 5x5 sample block clear, window clear alpha >= 0.60, near-ink px <= 60 (no pocket-seal ink fill). alp pose 3 23 px pocket is painted ink (clean outline shadow) and is not an open gap.
+
+pose           cell     bbox x/y              size     margins L/R/T/B    lowest  ground  anchor x (center)  err     holes  clean px  status
+alp#0         480x400  x 67..272 y 36..385  206x350  L 67 R207 T36 B14    385    y=386  170.0  +0.00     0    7769    OK
+alp#1         480x400  x 43..296 y 63..385  254x323  L 43 R183 T63 B14    385    y=386  170.0  +0.00     0    8158    OK
+alp#2         480x400  x102..236 y 45..385  135x341  L102 R243 T45 B14    385    y=386  169.5  -0.50     0    7774    OK
+ahp#0         480x400  x 72..267 y 36..385  196x350  L 72 R212 T36 B14    385    y=386  170.0  +0.00     0    9847    OK
+ahp#1         480x400  x 42..297 y 46..385  256x340  L 42 R182 T46 B14    385    y=386  170.0  +0.00     0    8237    OK
+ahp#2         480x400  x104..235 y 37..385  132x349  L104 R244 T37 B14    385    y=386  170.0  +0.00     0    6778    OK
+alk#0         480x400  x 72..266 y 37..385  195x349  L 72 R213 T37 B14    385    y=386  169.5  -0.50     0    6656    OK
+alk#1         480x400  x 37..302 y 36..385  266x350  L 37 R177 T36 B14    385    y=386  170.0  +0.00     0    6360    OK
+alk#2         480x400  x 96..244 y 41..385  149x345  L 96 R235 T41 B14    385    y=386  170.5  +0.50     0    6578    OK
+ahk#0         480x400  x 82..258 y 36..385  177x350  L 82 R221 T36 B14    385    y=386  170.5  +0.50     0    6509    OK
+ahk#1         480x400  x 44..296 y 50..385  253x336  L 44 R183 T50 B14    385    y=386  170.5  +0.50     0    5562    OK
+ahk#2         480x400  x 94..244 y 39..385  151x347  L 94 R235 T39 B14    385    y=386  169.5  -0.50     0    6897    OK
+
+Hitbox overlay check (pose 2 = active hit pose):
+pose           hitbox (cell px)      strike pt   box fwd/high (game units)   limb px  in-box px  limb in box  strike in box  status
+alp#1         x216..324 y 96..196    (295,132)    46–154 fwd / 190–290 high       1176      1176       100%        YES          OK
+ahp#1         x212..336 y 78..190    (296,119)    42–166 fwd / 196–308 high       1547      1547       100%        YES          OK
+alk#1         x218..338 y138..228    (300,163)    48–168 fwd / 158–248 high       1877      1855        99%        YES          OK
+ahk#1         x214..356 y102..208    (295,140)    44–186 fwd / 178–284 high       2049      2049       100%        YES          OK
+
+Fit notes (visible on the overlay; computed from the measured overlay data):
+  alp#1: strike point (295,132) inside the alp box x216..324 y96..196; 1176/1176 striking-limb px in box (100%). Open palm glove fully inside the box.
+  ahp#1: strike point (296,119) inside the ahp box x212..336 y78..190; 1547/1547 striking-limb px in box (100%). Lead fist fully inside the box; the head cowl sits above the box.
+  alk#1: strike point (300,163) inside the alk box x218..338 y138..228; 1855/1877 striking-limb px in box (99%). Boot sits in the box; the heel edge hangs 2 px left of the box left x218.
+  ahk#1: strike point (295,140) inside the ahk box x214..356 y102..208; 2049/2049 striking-limb px in box (100%). Kicking boot fully inside the box; the rear open glove sits above the box.
+
+Skin check (design Warm Skin #9A5C3D; palette shadow 110,64,42 / base 154,92,61 / light 184,118,74):
+SKIN: 12/12 cells pass  •  min near-palette 88.0%
+pose           skin px  median RGB   near-palette  status
+alp#0            357    155,106, 46     94.4%        OK
+alp#1            125    111, 77, 31     88.0%        OK
+alp#2            288    183,120, 52     97.9%        OK
+ahp#0            594    153,107, 45     93.9%        OK
+ahp#1            438    155,105, 46     96.3%        OK
+ahp#2            429    160,107, 47     96.5%        OK
+alk#0            394    170,114, 50     95.2%        OK
+alk#1            227    165,113, 48     96.5%        OK
+alk#2            130    138, 90, 37     91.5%        OK
+ahk#0            292    166,109, 49     93.5%        OK
+ahk#1            325    153,100, 43     95.7%        OK
+ahk#2            322    148,100, 48     91.9%        OK
+
+Open limb gap check (cell alpha clear in the gap windows; an ink pocket seal fails):
+alp#0         4/4 5x5 gap sample blocks clear  •  OK  •  rear-arm 2/2 clear, alpha-clear 86%, ink 38px [(118,305)->(112,163)C (110,325)->(108,174)C] OK  •  raised-leg 2/2 clear, alpha-clear 67%, ink 14px [(214,510)->(165,275)C (217,502)->(166,271)C] OK
+alp#1         4/4 5x5 gap sample blocks clear  •  OK  •  arm-to-torso 2/2 clear, alpha-clear 100%, ink 0px [(850,340)->(219,182)C (868,372)->(229,200)C] OK  •  between-legs 2/2 clear, alpha-clear 94%, ink 28px [(664,580)->(117,313)C (684,610)->(128,329)C] OK
+alp#2         2/2 5x5 gap sample blocks clear  •  OK  •  between-legs 2/2 clear, alpha-clear 76%, ink 40px [(1186,597)->(144,323)C (1192,567)->(147,307)C] OK
+ahp#0         2/2 5x5 gap sample blocks clear  •  OK  •  raised-arm 2/2 clear, alpha-clear 95%, ink 37px [(170,100)->(148,42)C (190,135)->(159,61)C] OK
+ahp#1         4/4 5x5 gap sample blocks clear  •  OK  •  punch-arm 2/2 clear, alpha-clear 99%, ink 8px [(845,345)->(221,179)C (865,370)->(232,193)C] OK  •  between-legs 2/2 clear, alpha-clear 82%, ink 56px [(662,575)->(118,308)C (675,600)->(126,322)C] OK
+ahp#2         2/2 5x5 gap sample blocks clear  •  OK  •  between-legs 2/2 clear, alpha-clear 90%, ink 37px [(1204,601)->(150,323)C (1215,635)->(156,342)C] OK
+alk#0         2/2 5x5 gap sample blocks clear  •  OK  •  rear-arm 2/2 clear, alpha-clear 91%, ink 22px [(112,315)->(115,165)C (118,335)->(118,176)C] OK
+alk#1         5/5 5x5 gap sample blocks clear  •  OK  •  rear-arm 2/2 clear, alpha-clear 83%, ink 8px [(530,316)->(55,165)C (537,312)->(59,163)C] OK  •  arm-to-torso 3/3 clear, alpha-clear 100%, ink 0px [(655,270)->(124,139)C (663,280)->(129,145)C (657,284)->(125,147)C] OK
+alk#2         2/2 5x5 gap sample blocks clear  •  OK  •  between-legs 2/2 clear, alpha-clear 83%, ink 40px [(1195,560)->(155,301)C (1204,529)->(160,284)C] OK
+ahk#0         5/5 5x5 gap sample blocks clear  •  OK  •  raised-leg 3/3 clear, alpha-clear 93%, ink 40px [(172,494)->(158,265)C (200,457)->(173,245)C (227,419)->(188,224)C] OK  •  arm-to-torso 2/2 clear, alpha-clear 86%, ink 30px [(295,255)->(226,133)C (314,240)->(236,125)C] OK
+ahk#1         9/9 5x5 gap sample blocks clear  •  OK  •  rear-arm 3/3 clear, alpha-clear 100%, ink 0px [(600,145)->(105,73)C (640,132)->(127,65)C (650,165)->(132,84)C] OK  •  torso-to-kick 3/3 clear, alpha-clear 100%, ink 0px [(760,260)->(193,136)C (790,275)->(210,144)C (812,292)->(222,154)C] OK  •  between-legs 3/3 clear, alpha-clear 100%, ink 0px [(735,455)->(179,244)C (770,475)->(199,255)C (785,490)->(207,263)C] OK
+ahk#2         2/2 5x5 gap sample blocks clear  •  OK  •  between-legs 2/2 clear, alpha-clear 88%, ink 38px [(1180,569)->(148,306)C (1196,600)->(156,323)C] OK
+
+raw sync: raw/ copies match .tools/sprites/raw_volt for 4/4 strips  •  Batch 2 raw copies unchanged 4/4  •  Batch 1 raw copies unchanged 4/4  •  Batch 0 raw copies unchanged 12/12
+TOTAL 12/12 cells OK  •  overflow 0  •  border cuts 0  •  enclosed holes>=30px 0  •  ground line mismatches 0  •  max anchor error 0.50px  •  hitbox checks 4/4  •  skin checks 12/12  •  open-gap checks 12/12
+MIN margins: left 37px  right 177px  top 36px  bottom 14px
+SUIT cleanup: 87125px changed in 12/12 poses (interior gold snapped to the two cloth tones; fold lines kept; no alpha change).
+STATUS: ALL CELLS PASS

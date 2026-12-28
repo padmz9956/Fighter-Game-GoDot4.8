@@ -12,6 +12,10 @@ Output: <out_dir>/<sheet>     atlas with fixed 480x400 cells
         <out_dir>/<manifest>  frame cells + animation table
         <review_dir>/<review_name>  visual check pages
 
+Optional: CONFIG['post_frame'] = callable(cell, key) -> RGBA image runs on every
+built cell before the hole guard, atlas packing and review pages (Volt uses it
+for the approved G2 gold two-tone cleanup).
+
 Every frame is scaled uniformly, anchored on the feet (ground line) and placed in
 a same-size cell so the in-game sprite stays aligned in all states.
 """
@@ -268,6 +272,7 @@ def load_config(path):
         'review_name': 'review_page_%d.png',
         'frame_scale_mul': {},
         'fallback_anchor': {},
+        'post_frame': None,
     }
     for key, value in defaults.items():
         config.setdefault(key, value)
@@ -319,6 +324,9 @@ class SpriteBuilder:
         self.scale = config['scale']
         self.frame_scale_mul = config['frame_scale_mul']
         self.fallback_anchor = config['fallback_anchor']
+        self.post_frame = config.get('post_frame')
+        if self.post_frame is not None and not callable(self.post_frame):
+            raise SystemExit('CONFIG["post_frame"] must be callable(cell, key) -> RGBA image')
         self.anims = config['anims']
         self._cache = {}
 
@@ -407,6 +415,12 @@ class SpriteBuilder:
             problems.append('top %d' % top)
         cell = Image.new('RGBA', (CELL_W, CELL_H), (0, 0, 0, 0))
         cell.alpha_composite(scaled, (max(0, left), max(0, top)))
+        if self.post_frame is not None:
+            cell = self.post_frame(cell, key)
+            if (not isinstance(cell, Image.Image) or cell.mode != 'RGBA'
+                    or cell.size != (CELL_W, CELL_H)):
+                raise SystemExit('post_frame for %s#%d must return a %dx%d RGBA image'
+                                 % (src, idx, CELL_W, CELL_H))
         return cell, dict(idx=idx, left=left, top=top, w=scaled.width, h=scaled.height,
                           ax=round(ax, 1), problems=problems)
 

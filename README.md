@@ -161,9 +161,10 @@ and the keys appear in the TRAINING strip at the bottom of the HOW TO PLAY / CON
 Stats (power, speed, range, defense), frame data, damage and meter values live in `scripts/game_data.gd`.
 **Reina** is a Viking shield-maiden from a Valhalla dimension beyond the rifts: round shield on her back,
 fur mantle, copper braids, a winged circlet and frost-rune wind attacks.
-**Kaito and Titan** are rendered with animated texture sprites: an `AnimatedSprite2D` plays `SpriteFrames` built
-from `assets/fighters/kaito/kaito_sheet.png` and `assets/fighters/titan/titan_sheet.png` (hand-inked style
-art matched to their character-select portraits; Titan's sheet was built from his cyberpunk portrait).
+**Kaito, Titan and Volt** are rendered with animated texture sprites: an `AnimatedSprite2D` plays `SpriteFrames`
+built from `assets/fighters/kaito/kaito_sheet.png`, `assets/fighters/titan/titan_sheet.png` and
+`assets/fighters/volt/volt_sheet.png` (hand-inked style art matched to their character-select portraits;
+Titan's sheet was built from his cyberpunk portrait, Volt's from the LIVE WIRE model sheet).
 All fighter animation names are covered: idle, walk (forward and back), crouch, jump/fall, land, block,
 block-crouch, hit and crouch-hit, knockdown, get-up, KO, win, every ground and air normal, the fireball,
 the rising uppercut and the super. Timed moves stretch their clip to the move's own duration, so the
@@ -171,9 +172,9 @@ attack timing, hitboxes, hurtboxes, stats and state machine in `scripts/fighter.
 time is driven by the fighter's own update, so it holds during pause overlays, hitstop and super freeze and
 slows with KO slow motion. The sprite is flipped by `scale.x` for facing; the alternate palette uses the
 same art with a cooler tint.
-**Reina and Volt** still use the articulated vector rig in `scripts/fighter_visual.gd` (drawn in
-code) as the fallback until their own sprite sheets are added. `SPRITE_SHEETS` in that script maps a
-fighter id to its frames resource (`kaito`, `titan`); a missing sheet falls back to the vector rig.
+**Reina** still uses the articulated vector rig in `scripts/fighter_visual.gd` (drawn in code) as
+the fallback until her sprite sheet is added. `SPRITE_SHEETS` in that script maps a fighter id to its
+frames resource (`kaito`, `titan`, `volt`); a missing sheet falls back to the vector rig.
 
 ## 5. Stages
 
@@ -215,7 +216,7 @@ scripts/
   character_select.gd    Character select and stage select logic (also starts Training, Survival, Time Attack and Versus CPU)
   battle.gd              Match controller: rounds, timer, KO flow, overlays, scene navigation, training rules
   fighter.gd             Fighter physics, states, input motions, hitboxes, blocking, meter
-  fighter_visual.gd      Fighter renderer: AnimatedSprite2D sprite sheets (Kaito, Titan) + vector rig fallback
+  fighter_visual.gd      Fighter renderer: AnimatedSprite2D sprite sheets (Kaito, Titan, Volt) + vector rig fallback
   training_overlay.gd    Training box viewer: hurtboxes, pushboxes, hitboxes and projectile boxes
   ai_controller.gd       CPU opponent for Arcade, Versus CPU, Survival and Time Attack (difficulty-scaled)
   hud.gd                 Health bars, timer, round pips, super meters, combos, announcements, overlays
@@ -229,6 +230,7 @@ assets/
   portraits/             kaito.jpg, titan.jpg, reina.jpg, volt.jpg
   fighters/kaito/        kaito_sheet.png (atlas), kaito_frames.tres (SpriteFrames), kaito_manifest.json
   fighters/titan/        titan_sheet.png (atlas), titan_frames.tres (SpriteFrames), titan_manifest.json
+  fighters/volt/         volt_sheet.png (atlas), volt_frames.tres (SpriteFrames), volt_manifest.json
   fonts/                 Bangers, Russo One, Press Start 2P (+ OFL license files)
   audio/music/           intro, menu, select, harbor, temple, colosseum, victory, defeat (.ogg)
   audio/sfx/             22 synthesized effects (.wav)
@@ -257,22 +259,23 @@ assets/
   dummy fighter. `TRAINING_DUMMY_OPTIONS`, `TRAINING_CPU_SKILL`, the training hotkeys and the pause options page,
   and `_training_upkeep()` (dummy heal rate, player meter refill rate, frozen timer) live in `scripts/battle.gd`;
   `scripts/training_overlay.gd` draws the hitbox view and the HUD panels live in `scripts/hud.gd`.
-- **Character look**: for Kaito and Titan, the frames in `assets/fighters/<id>/<id>_sheet.png` (480x400
+- **Character look**: for Kaito, Titan and Volt, the frames in `assets/fighters/<id>/<id>_sheet.png` (480x400
   cells, feet anchor at 170,386) described by `<id>_manifest.json` and compiled into `<id>_frames.tres` by
-  `tools/build_kaito_frames.gd` / `tools/build_titan_frames.gd`. `tools/make_sprites.py` is one shared
-  builder for every character: it reads the per-character config (`tools/sprite_configs/kaito.py`,
-  `tools/sprite_configs/titan.py`) and rebuilds the atlas from raw strips
+  `tools/build_kaito_frames.gd` / `tools/build_titan_frames.gd` / `tools/build_volt_frames.gd`.
+  `tools/make_sprites.py` is one shared builder for every character: it reads the per-character config
+  (`tools/sprite_configs/kaito.py`, `tools/sprite_configs/titan.py`, `tools/sprite_configs/volt.py`) and
+  rebuilds the atlas from raw strips
   (`python3 tools/make_sprites.py tools/sprite_configs/<id>.py`). The raw strips and synthesized audio
   masters used by the build helpers (`tools/make_audio.py` as well) live in the local `.tools/` folder and
   are not tracked in Git; the ready-made sheets, `*_frames.tres` and audio in `assets/` work as they are.
   Those build tools are development helpers and are not part of the release zip. Animation names, frame rate and
   loop flags live in that manifest. The full step-by-step recipe (raw art rules, cutout, animation scenarios,
   checks and a checklist for the next character) is in `docs/SPRITE_BUILD_GUIDE.md` (also repository only).
-  `tools/make_proof_sheet.py` and `tools/make_titan_proof_sheet.py` rebuild `tests/kaito_proof_sheet.png` and
-  `tests/titan_proof_sheet.png` from the GUI test screenshots, `tools/make_titan_super_live_sheet.py` rebuilds
-  `tests/titan_super_live_sheet.png` from the live super capture, and `tools/make_zip.py` rebuilds the release zip
-  from the shipped game files only.
-  For the other fighters: color palette,
+  `tools/make_proof_sheet.py`, `tools/make_titan_proof_sheet.py` and `tools/make_volt_proof_sheet.py` rebuild
+  `tests/kaito_proof_sheet.png`, `tests/titan_proof_sheet.png` and `tests/volt_proof_sheet.png` from the GUI test
+  screenshots, `tools/make_titan_super_live_sheet.py` rebuilds `tests/titan_super_live_sheet.png` from the live
+  super capture, and `tools/make_zip.py` rebuilds the release zip from the shipped game files only.
+  For Reina: color palette,
   proportions and rig drawing in `scripts/game_data.gd` + `scripts/fighter_visual.gd`.
 - **New stage**: add an entry to `GameData.STAGES` in `scripts/game_data.gd` with explicit fields:
   `background` (a `res://` path to a 1280x720 image in `assets/backgrounds/`), `music` (the base name of an
@@ -292,9 +295,10 @@ and the menu scripts, so update those too if you remap menu keys.
 
 - **Game design, code and procedural art**: created for this project (original game, not affiliated with any
   existing fighting-game franchise).
-- **Key art, stage backgrounds, character portraits, story intro stills and Kaito and Titan sprite art**: AI-generated illustrations and
+- **Key art, stage backgrounds, character portraits, story intro stills and Kaito, Titan and Volt sprite art**: AI-generated illustrations and
   sprite sheets made specifically for this project, then cut out, aligned and packed (`assets/backgrounds`,
-  `assets/ui`, `assets/portraits`, `assets/intro`, `assets/fighters/kaito`, `assets/fighters/titan`).
+  `assets/ui`, `assets/portraits`, `assets/intro`, `assets/fighters/kaito`, `assets/fighters/titan`,
+  `assets/fighters/volt`).
 - **Fonts**: *Bangers*, *Russo One* and *Press Start 2P*, all under the SIL Open Font License 1.1.
   License texts are included in `assets/fonts/OFL-*.txt`.
 - **Music and sound effects**: synthesized for this project, except the intro theme (`intro.ogg`) and the

@@ -1,0 +1,35 @@
+Volt LIVE WIRE — Batch 2 G1 raw strip check (grounded normals)
+Source: docs/design/volt/attack_strips/raw (4 raw JPGs, 12 poses)
+Working builder raw folder: .tools/sprites/raw_volt
+
+lk        JPEG 1392x752 RGB  poses 3/3  heights 650/618/652 px  gaps 151/151 px  edge_clear 35px  baseline_spread 0px  bg (80, 205, 43) border_dev 0  ink_shadow 70px max_blob 37px  gap_win_min 0.91  cyan_teal 32/11103px  gap_green 7/7  thick_black 0  holes>=30px 0  OK
+            pose 1: x 35..310 (276x650)  y 63..712  top_margin 63px  bottom_margin 39px
+            pose 2: x 462..886 (425x618)  y 95..712  top_margin 95px  bottom_margin 39px
+            pose 3: x 1038..1356 (319x652)  y 61..712  top_margin 61px  bottom_margin 39px
+clp       JPEG 1392x752 RGB  poses 3/3  heights 531/546/612 px  gaps 27/26 px  edge_clear 35px  baseline_spread 0px  bg (80, 205, 43) border_dev 0  ink_shadow 57px max_blob 21px  gap_win_min 1.00  cyan_teal 6/11170px  gap_green 7/7  thick_black 0  holes>=30px 0  OK
+            pose 1: x 35..438 (404x531)  y 182..712  top_margin 182px  bottom_margin 39px
+            pose 2: x 466..910 (445x546)  y 167..712  top_margin 167px  bottom_margin 39px
+            pose 3: x 937..1356 (420x612)  y 101..712  top_margin 101px  bottom_margin 39px
+chp       JPEG 1392x752 RGB  poses 3/3  heights 610/637/619 px  gaps 35/34 px  edge_clear 35px  baseline_spread 0px  bg (80, 205, 43) border_dev 0  ink_shadow 398px max_blob 183px  gap_win_min 0.70  cyan_teal 8/14593px  gap_green 12/12  thick_black 0  holes>=30px 0  OK
+            pose 1: x 36..432 (397x610)  y 103..712  top_margin 103px  bottom_margin 39px
+            pose 2: x 468..909 (442x637)  y 76..712  top_margin 76px  bottom_margin 39px
+            pose 3: x 944..1356 (413x619)  y 94..712  top_margin 94px  bottom_margin 39px
+clk       JPEG 1392x752 RGB  poses 3/3  heights 615/621/631 px  gaps 58/59 px  edge_clear 35px  baseline_spread 0px  bg (80, 205, 43) border_dev 0  ink_shadow 37px max_blob 26px  gap_win_min 0.92  cyan_teal 10/11107px  gap_green 4/4  thick_black 0  holes>=30px 0  OK
+            pose 1: x 35..405 (371x615)  y 98..712  top_margin 98px  bottom_margin 39px
+            pose 2: x 464..948 (485x621)  y 92..712  top_margin 92px  bottom_margin 39px
+            pose 3: x 1008..1356 (349x631)  y 82..712  top_margin 82px  bottom_margin 39px
+
+Open-gap check: 30/30 gap sample points are flat chroma green  •  thick black fill 0 px inside the gap windows  •  minimum gap-window green fraction 0.70 (limit 0.60)
+Ink-shadow scan (info): thick near-black core px 562  •  largest blob 183 px (jaw, pec-crease and armpit ink shading; not limb gaps)
+Cyan-trim check: teal-leaning cyan 56/47973 px (0.29% worst strip; limit 2%)  •  cyan is remapped to two-tone design cyan (light 48,228,232 / shade 40,147,153) before chroma_cutout, no ink stipple
+TOTAL poses 12/12  •  clips 4/4  •  ALL OK
+Copy sync: Batch 2 raw/ <-> .tools/sprites/raw_volt 4/4  •  Batch 1 raw copies unchanged 4/4  •  Batch 0 raw copies unchanged 12/12
+G1 RETAKE PASS (v1.2): chp pose 1 extra third glove under the rear thigh removed (two arms remain, open between-legs gap); lk pose 2 and clp pose 3 open gloves redrawn to show 5 digits (thumb + 4 fingers); clk pose 1 lead shoulder and bent arm redrawn (side bump removed); chp pose 2 redrawn as a grounded boxing uppercut (forward lunge with rear leg drive, bent punching arm raises the fist to chin height in front of the face, lead fist pulled down to the hip, open green gaps at the fist-to-chin and arm-to-chest).
+Visual G1 review (manual, zoomed 2–4x): all 4 strips show 3 full-body right-facing 3/4 figures in one row; model-sheet details present (open-jaw navy cowl, white lenses, cyan temple bolts, silver top hair, warm brown skin, gold suit, navy side panels + cyan piping, single cyan chest bolt, navy belt + bolt buckle, navy gloves/boots + cyan cuffs; solid two-tone cyan trim with no ink stipple); no cape, armor or extra emblem, no baked FX, glow, speed lines, dust, ground shadow or floor marks; no cropped hands, hair or boots. Limb gaps show flat chroma green with clean ink contours, not black fill.
+HEIGHTS note: raw heights are strip-local; G2 gives each clip its own scale. lk standing kick 650/618/652 (kick pose lower than the two standing guards); clp rises to pose 3 (531/546/612); chp coil/uppercut/settle (610/637/619); clk steady crouch bounce (615/621/631).
+G2 RETAKES (v1.3): lk pose 2 lifted leg swung down 10 deg about the hip and tucked 0.78x (polar warp; torso, arms and support leg unchanged); chp pose 2 raised arm moved 10 px further right and down at the source (24 px right / 18 px down from the generated pose) so the under-nose gap mouth clears the pocket seal. Sources and scripts in .tools/volt_attacks/batch2/g2/retake/.
+G2 RESULT (v1.3): 12/12 cells pass at 480x400, ground y=386, anchor x=170 (max error 0.50 px), 0 overflow / border cuts / holes, live hitboxes 4/4 with the pose 2 strike point inside each box (lk 85% boot, clp 99% glove, chp 34% glove top, clk 62% boot), skin 12/12, open-gap checks 6/6. See batch2_g2_review_board.png and batch2_g2_check_report.txt.
+G2 WATCH NOTES (after G2 retakes): lk pose 2 boot toe sits inside the live 54-174 fwd / 192-242 high box (85% of boot px; the lower heel hangs 10 px below the box bottom y194); lk pose 1 lead hand is a low glove fist (not open); lk pose 3 is a wide staggered landing (not a tight cross-step); clk pose 1 keeps the lifted rear boot tucked under the body. clp pose 2 glove is 99% inside the 48-150 fwd / 210-256 high box. chp pose 2 is a grounded uppercut with a rear leg drive; the top of the uppercut fist sits 15 px inside the box bottom line y96 (34% of glove px in the 42-144 fwd / 290-480 high box; the box top y-94 is above the cell). clk pose 2 toe edge sits inside the 46-162 fwd / 118-174 high box (62% of boot px in box; the heel hangs 26 px below the box bottom y268).
+SCOPE: G1 raw check on the post-G2 raw strips. Batch 2 is now in the sprite config tools/sprite_configs/volt.py: Batch 2 G2 cells are in g2/cells and the Batch 0 + 1 + 2 G3 builder check passes 48/48 cells (24 clips, 48 frames, atlas 3840x2400, 0 spare cells). G4 compile/wiring done (31 clips, 567/567 checks). Batches 0 and 1 are unchanged.
+
+STATUS: BATCH 2 G1 RAW STRIP CHECK: PASS — POST-G2 STRIPS RE-CHECKED

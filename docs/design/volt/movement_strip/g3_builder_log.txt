@@ -1,0 +1,78 @@
+idle#0             pos= 0  left= 103 top=  34  size=155x352  anchor= 66.8
+idle#1             pos= 1  left= 103 top=  31  size=155x355  anchor= 66.7
+idle#2             pos= 2  left= 103 top=  27  size=155x359  anchor= 66.7
+idle#3             pos= 3  left= 103 top=  31  size=155x355  anchor= 66.7
+walk_f#0           pos= 0  left=  65 top=  35  size=223x351  anchor=105.0
+walk_f#1           pos= 1  left=  82 top=  37  size=181x349  anchor= 87.5
+walk_f#2           pos= 2  left=  58 top=  37  size=227x349  anchor=111.7
+crouch#0           pos= 0  left=  81 top=  86  size=194x300  anchor= 88.7
+jump#0             pos= 0  left= 141 top=  45  size=203x341  anchor= 29.0
+jump#1             pos= 1  left= 122 top=  51  size=248x335  anchor= 48.3
+block#0            pos= 0  left=  46 top=  41  size=268x345  anchor=124.1
+block#1            pos= 1  left=  47 top=  39  size=266x347  anchor=122.7
+block_crouch#0     pos= 0  left=  84 top=  86  size=188x300  anchor= 86.4
+hit#0              pos= 0  left=  55 top=  39  size=243x347  anchor=115.2
+hit#1              pos= 1  left=  65 top=  41  size=233x345  anchor=104.8
+hit_crouch#0       pos= 0  left=  51 top=  84  size=259x302  anchor=119.1
+hit_crouch#1       pos= 1  left=  80 top=  88  size=215x298  anchor= 89.9
+knockdown#0        pos= 0  left=  79 top=  34  size=182x352  anchor= 91.0
+knockdown#1        pos= 1  left=  58 top= 160  size=224x226  anchor=112.0
+knockdown#2        pos= 2  left=  50 top= 268  size=241x118  anchor=120.5
+getup#0            pos= 0  left=  55 top= 115  size=261x271  anchor=114.7
+getup#1            pos= 1  left=  45 top=  50  size=249x336  anchor=125.0
+win#0              pos= 0  left=  64 top=  23  size=220x363  anchor=106.0
+win#1              pos= 1  left=  69 top=  26  size=215x360  anchor=101.1
+jab#0              pos= 0  left=  84 top=  36  size=179x350  anchor= 86.3
+jab#1              pos= 1  left=  64 top=  35  size=252x351  anchor=106.3
+jab#2              pos= 2  left=  84 top=  38  size=177x348  anchor= 85.9
+straight#0         pos= 0  left=  89 top=  36  size=246x350  anchor= 80.9
+straight#1         pos= 1  left=  11 top=  36  size=242x350  anchor=159.4
+straight#2         pos= 2  left= 100 top=  36  size=159x350  anchor= 69.9
+lk#0               pos= 0  left= 135 top=  37  size=148x349  anchor= 34.6
+lk#1               pos= 1  left= 115 top=  54  size=228x332  anchor= 54.8
+lk#2               pos= 2  left=  90 top=  36  size=171x350  anchor= 79.9
+hk#0               pos= 0  left= 122 top=  36  size=168x350  anchor= 48.3
+hk#1               pos= 1  left=  12 top=  41  size=329x345  anchor=157.6
+hk#2               pos= 2  left=  64 top=  39  size=246x347  anchor=106.4
+clp#0              pos= 0  left=  72 top= 100  size=218x286  anchor= 98.0
+clp#1              pos= 1  left=  77 top=  92  size=240x294  anchor= 92.8
+clp#2              pos= 2  left=  50 top=  56  size=226x330  anchor=120.5
+chp#0              pos= 0  left=  72 top=  32  size=231x354  anchor= 98.1
+chp#1              pos= 1  left=  51 top=  16  size=257x370  anchor=119.5
+chp#2              pos= 2  left=  54 top=  26  size=240x360  anchor=115.9
+clk#0              pos= 0  left=  59 top=  64  size=194x322  anchor=111.0
+clk#1              pos= 1  left=  63 top=  61  size=254x325  anchor=107.5
+clk#2              pos= 2  left=  55 top=  56  size=183x330  anchor=115.0
+chk#0              pos= 0  left=  72 top= 173  size=220x213  anchor= 97.6
+chk#1              pos= 1  left=  80 top=  94  size=321x292  anchor= 90.4
+chk#2              pos= 2  left=  77 top= 133  size=206x253  anchor= 92.7
+alp#0              pos= 0  left=  67 top=  36  size=206x350  anchor=103.0
+alp#1              pos= 1  left=  43 top=  63  size=254x323  anchor=127.0
+alp#2              pos= 2  left= 102 top=  45  size=135x341  anchor= 67.5
+ahp#0              pos= 0  left=  72 top=  36  size=196x350  anchor= 98.0
+ahp#1              pos= 1  left=  42 top=  46  size=256x340  anchor=128.0
+ahp#2              pos= 2  left= 104 top=  37  size=132x349  anchor= 66.0
+alk#0              pos= 0  left=  72 top=  37  size=195x349  anchor= 97.5
+alk#1              pos= 1  left=  37 top=  36  size=266x350  anchor=133.0
+alk#2              pos= 2  left=  96 top=  41  size=149x345  anchor= 74.5
+ahk#0              pos= 0  left=  82 top=  36  size=177x350  anchor= 88.5
+ahk#1              pos= 1  left=  44 top=  50  size=253x336  anchor=126.5
+ahk#2              pos= 2  left=  94 top=  39  size=151x347  anchor= 75.5
+fireball#0         pos= 0  left=  86 top=  37  size=239x349  anchor= 83.7
+fireball#1         pos= 1  left=  72 top=  45  size=242x341  anchor= 97.6
+fireball#2         pos= 2  left=  90 top=  36  size=178x350  anchor= 79.9
+dp#0               pos= 0  left=  56 top=  38  size=237x348  anchor=113.8
+dp#1               pos= 1  left=  92 top=  37  size=183x349  anchor= 78.0
+dp#2               pos= 2  left= 148 top=  36  size=171x350  anchor= 22.5
+super#0            pos= 0  left=  72 top=  49  size=197x337  anchor= 98.0
+super#1            pos= 1  left=  86 top=  58  size=218x328  anchor= 83.7
+super#2            pos= 2  left=  65 top=  36  size=227x350  anchor=105.2
+super#3            pos= 3  left=  78 top=  46  size=190x340  anchor= 92.4
+quality: enclosed holes >=30px = 0
+atlas 3840x3600, 70 frames, 31 animations -> assets/fighters/volt/volt_sheet.png (4429 KB)
+review page .tools/sprites/volt/review_page_1.png (804, 1008)
+review page .tools/sprites/volt/review_page_2.png (402, 1008)
+review page .tools/sprites/volt/review_page_3.png (603, 1008)
+review page .tools/sprites/volt/review_page_4.png (603, 1008)
+review page .tools/sprites/volt/review_page_5.png (603, 1008)
+review page .tools/sprites/volt/review_page_6.png (804, 168)

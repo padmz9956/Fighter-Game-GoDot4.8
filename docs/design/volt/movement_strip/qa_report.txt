@@ -1,0 +1,13 @@
+idle         1392x752  poses 4/4  heights [657, 663, 670, 662]  gaps [38, 36, 36]px  edge_clear 39px  OK
+walk_f       1392x752  poses 3/3  heights [658, 656, 655]  gaps [55, 47]px  edge_clear 44px  OK
+crouch       1024x1024  poses 1/1  heights [908]  single pose  edge_clear 55px  OK
+jump         1248x832  poses 2/2  heights [756, 744]  gaps [95]px  edge_clear 27px  OK
+block        1248x832  poses 2/2  heights [727, 731]  gaps [17]px  edge_clear 46px  OK
+block_crouch 1024x1024  poses 1/1  heights [916]  single pose  edge_clear 49px  OK
+hit          1248x832  poses 2/2  heights [746, 741]  gaps [95]px  edge_clear 39px  OK
+hit_crouch   1248x832  poses 2/2  heights [702, 695]  gaps [64]px  edge_clear 19px  OK
+knockdown    1392x752  poses 3/3  heights [629, 404, 211]  gaps [100, 30]px  edge_clear 33px  OK
+getup        1248x832  poses 2/2  heights [596, 738]  gaps [14]px  edge_clear 42px  OK
+win          1248x832  poses 2/2  heights [740, 733]  gaps [139]px  edge_clear 42px  OK
+sync: raw/ copies match .tools/sprites/raw_volt for 12/12 files
+TOTAL poses 24/24  -  ALL OK

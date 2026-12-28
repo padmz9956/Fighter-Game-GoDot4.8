@@ -1,0 +1,29 @@
+Volt LIVE WIRE — Batch 1 G1 raw strip check (signature set, after G2 fit, skin/cowl and jab arm/gap retakes)
+Source: docs/design/volt/attack_strips/raw (4 raw JPGs, 12 poses)
+Working builder raw folder: .tools/sprites/raw_volt
+
+jab       JPEG 1392x752 RGB  poses 3/3  heights 660/661/656 px  gaps 52/52 px  edge_clear 35px  baseline_spread 0px  bg (82, 204, 44) border_dev 0  gap_green 4/4  thick_black 0  holes>=30px 0  OK
+            pose 1: x 71..407 (337x660)  y 57..716  top_margin 57px  bottom_margin 35px
+            pose 2: x 460..935 (476x661)  y 56..716  top_margin 56px  bottom_margin 35px
+            pose 3: x 988..1320 (333x656)  y 61..716  top_margin 61px  bottom_margin 35px
+straight  JPEG 1392x752 RGB  poses 3/3  heights 650/650/650 px  gaps 60/60 px  edge_clear 35px  baseline_spread 0px  bg (78, 205, 40) border_dev 0  holes>=30px 0  OK
+            pose 1: x 35..491 (457x650)  y 63..712  top_margin 63px  bottom_margin 39px
+            pose 2: x 552..1000 (449x650)  y 63..712  top_margin 63px  bottom_margin 39px
+            pose 3: x 1061..1356 (296x650)  y 63..712  top_margin 63px  bottom_margin 39px
+hk        JPEG 1392x752 RGB  poses 3/3  heights 578/570/574 px  gaps 47/48 px  edge_clear 35px  baseline_spread 0px  bg (77, 204, 37) border_dev 0  gap_green 1/1  thick_black 0  holes>=30px 0  OK
+            pose 1: x 35..312 (278x578)  y 107..684  top_margin 107px  bottom_margin 67px
+            pose 2: x 360..902 (543x570)  y 115..684  top_margin 115px  bottom_margin 67px
+            pose 3: x 951..1356 (406x574)  y 111..684  top_margin 111px  bottom_margin 67px
+chk       JPEG 1392x752 RGB  poses 3/3  heights 368/504/436 px  gaps 24/24 px  edge_clear 28px  baseline_spread 0px  bg (80, 205, 43) border_dev 0  holes>=30px 0  OK
+            pose 1: x 28..406 (379x368)  y 345..712  top_margin 345px  bottom_margin 39px
+            pose 2: x 431..983 (553x504)  y 209..712  top_margin 209px  bottom_margin 39px
+            pose 3: x 1008..1363 (356x436)  y 277..712  top_margin 277px  bottom_margin 39px
+
+Gap check: 5/5 gap sample points are flat chroma green  •  thick black fill 0 px
+TOTAL poses 12/12  •  clips 4/4  •  ALL OK
+Copy sync: attack raw/ <-> .tools/sprites/raw_volt 4/4  •  Batch 0 raw copies unchanged 12/12
+Visual G1 review (manual, zoomed 2–4x): all 4 strips show 3 full-body right-facing 3/4 figures in one row (hk#1 is the planned three-quarter back pivot); model-sheet details present with solid flat cyan trim and no halftone stipple; open limb gaps in jab 1–2 and hk 1 are flat chroma green with clean ink contours, not black fill; no baked FX, glow, speed lines, dust, ground shadow or floor marks; no cropped hands or feet. Exposed face skin uses the agreed design Warm Skin palette #9A5C3D (shadow 110,64,42 / base 154,92,61 / light 184,118,74) on all 12 poses; hk pose 2 side hair and ear are repainted as a navy cowl with a cyan temple bolt (silver top hair kept). Jab rear-arm retouch: the pose 1 hanging rear arm bends outward and the pose 2 palm-out hand is redrawn relaxed and hanging under the wrist seam; both arm-to-torso gaps open to the outer green, so the shared cutout keeps them transparent.
+HEIGHTS note: raw heights are strip-local; G2 gives each clip its own scale. jab/straight/hk hold a steady standing span (8 px or less); chk is a low sweep strip with a raised free arm in pose 2.
+SCOPE: G1 raw check (G1 approved, G2 fit retakes, the skin/cowl retouch and the jab arm/gap retouch applied and re-checked). Batch 1 G2 approved; design cells, hitbox overlays and check live in g2/; the four Batch 1 clips now build in tools/sprite_configs/volt.py (G4 compile/wiring done; 567/567 in-game checks).
+
+STATUS: BATCH 1 G1 RAW STRIP CHECK: PASS — G1 APPROVED, G2 FIT + SKIN/COWL + JAB ARM RETAKES RE-CHECKED

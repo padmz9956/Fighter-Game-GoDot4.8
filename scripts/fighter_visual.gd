@@ -1,12 +1,13 @@
 class_name FighterVisual
 extends Node2D
-## Fighter renderer. Kaito and Titan are drawn with texture sprites (AnimatedSprite2D
-## + SpriteFrames built from assets/fighters/<id>/<id>_sheet.png); Reina and Volt
-## still use the hand-drawn articulated vector rig.
+## Fighter renderer. Kaito, Titan and Volt are drawn with texture sprites
+## (AnimatedSprite2D + SpriteFrames built from assets/fighters/<id>/<id>_sheet.png);
+## Reina still uses the hand-drawn articulated vector rig.
 
 const SPRITE_SHEETS := {
 	"kaito": "res://assets/fighters/kaito/kaito_frames.tres",
 	"titan": "res://assets/fighters/titan/titan_frames.tres",
+	"volt": "res://assets/fighters/volt/volt_frames.tres",
 }
 const SPRITE_ANCHOR := Vector2(170.0, 386.0)
 

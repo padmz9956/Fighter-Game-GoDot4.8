@@ -1,7 +1,7 @@
-# Sprite Build Guide (Kaito reference, Titan second character)
+# Sprite Build Guide (Kaito reference, Titan and Volt follow-ups)
 
-This guide records how Kaito's sprite sheet was built, how Titan's sheet repeated the steps, how
-the animations plug into the game, and what to repeat for the next fighter (Reina, Volt or a new
+This guide records how Kaito's sprite sheet was built, how Titan's and Volt's sheets repeated the steps, how
+the animations plug into the game, and what to repeat for the next fighter (Reina or a new
 character).
 
 - Part 1: fixed technical spec (cell, anchor, atlas, resource)
@@ -34,6 +34,7 @@ per character; change only the art and the config tables (strips, scale, animati
 | Atlas columns | 8 (rows = ceil(frame count / 8)) | `ATLAS_COLS` in `tools/make_sprites.py` |
 | Kaito atlas | 3840 × 3600 px, 65 frames, 31 animations | `assets/fighters/kaito/kaito_sheet.png` |
 | Titan atlas | 3840 × 3200 px, 64 frames, 31 animations | `assets/fighters/titan/titan_sheet.png` |
+| Volt atlas | 3840 × 3600 px, 70 frames, 31 animations | `assets/fighters/volt/volt_sheet.png` |
 | Ink fill colour | RGB (14, 12, 15), the same near-black as the outlines | `_INK` in `tools/make_sprites.py` |
 | Per-character tables | strips, split rules, scale, frame fixes, anchor fallbacks, animation table | `tools/sprite_configs/<id>.py` (Kaito: `tools/sprite_configs/kaito.py`) |
 | Facing | Art faces right; the game flips it with `scale.x = facing` | `Fighter.sync_transform()` |
@@ -49,11 +50,12 @@ Files for one character (`assets/fighters/<id>/`):
   (`name: {frames, fps, loop}`).
 - `<id>_frames.tres` – the Godot `SpriteFrames` resource. Not written by the builder;
   `tools/build_<id>_frames.gd` compiles it from the manifest and the atlas (Kaito:
-  `tools/build_kaito_frames.gd`, Titan: `tools/build_titan_frames.gd`).
+  `tools/build_kaito_frames.gd`, Titan: `tools/build_titan_frames.gd`, Volt: `tools/build_volt_frames.gd`).
 
 The shared builder `tools/make_sprites.py` writes the atlas, the manifest and the review
 pages from the config of the character it runs (`tools/sprite_configs/<id>.py`; Kaito:
-`tools/sprite_configs/kaito.py`, Titan: `tools/sprite_configs/titan.py`).
+`tools/sprite_configs/kaito.py`, Titan: `tools/sprite_configs/titan.py`, Volt:
+`tools/sprite_configs/volt.py`).
 
 Every frame is one pose, scaled uniformly and placed in its own 480 × 400 cell. Feet sit
 on the ground line (x anchored on the feet, not the image centre), so the fighter does not
@@ -223,10 +225,11 @@ flat green image works because the builder reads the background colour from the 
 
 ### Pose briefs (what each clip should show)
 
-For Titan, Reina and Volt, `FighterVisual._get_pose()` in `scripts/fighter_visual.gd`
+For Reina, `FighterVisual._get_pose()` in `scripts/fighter_visual.gd`
 keys the body for every animation name with the vector rig; use its poses as the
-reference for body position and timing. The briefs below were used for Kaito and Titan
-(Titan's strips are in `.tools/sprites/raw_titan/`):
+reference for body position and timing. The briefs below were used for Kaito, Titan
+and Volt (Titan's strips are in `.tools/sprites/raw_titan/` and Volt's in
+`.tools/sprites/raw_volt/`):
 
 | Animation | Poses | Brief |
 | --- | --- | --- |
@@ -430,6 +433,9 @@ splits cleanly).
   centre of the pose instead of the feet.
 - Placement: `left = round(170 - anchor)`, `top = round(386 - scaled_height)`. The pose
   is composited into a transparent 480 × 400 cell. Any overflow prints `PROBLEM`.
+- Optional `post_frame(cell, key)` config hook: runs after the cell is built and before the
+  hole guard, atlas packing and review pages. It must return a 480 × 400 RGBA image.
+  Volt uses it to apply the approved G2 gold two-tone cleanup (`simplify_suit_gold`).
 
 ### 4.5 Pack, manifest, review pages, quality guard (`SpriteBuilder.build()`)
 
@@ -451,16 +457,17 @@ A Godot `SceneTree` script. It loads the manifest and the atlas, makes one `Atla
 per frame cell (`region = Rect2(col × 480, row × 400, 480, 400)`, `filter_clip = true`),
 adds every animation with its fps, loop flag and frames, and saves `<id>_frames.tres`.
 The compile script is still one per character (Kaito: `tools/build_kaito_frames.gd`,
-Titan: `tools/build_titan_frames.gd`); for a new character copy one and change `MANIFEST`,
+Titan: `tools/build_titan_frames.gd`, Volt: `tools/build_volt_frames.gd`); for a new character copy one and change `MANIFEST`,
 `SHEET` and `OUT` (Part 8 step 3).
 
 ---
 
 ## Part 5: Build commands and output checks
 
-Requirements: Python 3 with Pillow and NumPy. SciPy is optional but strongly recommended
-(connected components become fast; without it the builder still works with its Python
-fallback).
+Requirements: Python 3 with Pillow and NumPy. SciPy is optional for the shared builder but
+strongly recommended (connected components become fast; without it the builder still works with
+its Python fallback). Volt's `simplify_suit_gold` cleanup uses `scipy.ndimage.binary_dilation`,
+so the Volt config and Volt check scripts require SciPy.
 
 Run from the repository root. The builder takes the path to the character config
 (`tools/sprite_configs/kaito.py` for Kaito):
@@ -490,6 +497,11 @@ Titan uses the same three commands with `tools/sprite_configs/titan.py` and
 `atlas 3840x3200, 64 frames, 31 animations -> assets/fighters/titan/titan_sheet.png` and its
 compile output is `saved res://assets/fighters/titan/titan_frames.tres: 31 animations, 64 atlas frames`.
 
+Volt uses the same three commands with `tools/sprite_configs/volt.py` and
+`res://tools/build_volt_frames.gd`. Its builder output is
+`atlas 3840x3600, 70 frames, 31 animations -> assets/fighters/volt/volt_sheet.png` and its
+compile output is `saved res://assets/fighters/volt/volt_frames.tres: 31 animations, 70 atlas frames`.
+
 Optional extra check of the atlas pixels: for each cell, count fully enclosed transparent
 components of 30 px or more (must be 0) and strongly green opaque pixels (must be near 0).
 Kaito's final atlas: 0 enclosed holes ≥ 30 px, tiny 2–6 px specks (190 px in total), two
@@ -504,7 +516,7 @@ All of this already works; keep it in mind when you add a fighter.
 
 1. **Resource loading** – `FighterVisual._setup_sprite()` in
    `scripts/fighter_visual.gd` reads the `SPRITE_SHEETS` table (`id` → frames resource;
-   today `kaito` and `titan`). When the fighter id has a path and the resource exists,
+   today `kaito`, `titan` and `volt`). When the fighter id has a path and the resource exists,
    the `AnimatedSprite2D` is used; otherwise it falls back to the vector rig. To add a
    character, add one line to `SPRITE_SHEETS` (Part 8 step 4).
 2. **Sprite node** – one `AnimatedSprite2D` (`centered = false`,
@@ -665,9 +677,9 @@ godot --headless --audio-driver Dummy --path . --quit-after 120   # boot 120 fra
 
 ## Part 8: Checklist for the next character
 
-Titan followed this checklist: the shared `SPRITE_SHEETS` table, the Titan compile script,
-shots test and proof sheet already exist. For a new sprite fighter with id `reina`,
-`volt` or another id:
+Titan and Volt followed this checklist: the shared `SPRITE_SHEETS` table, their compile
+scripts, shots tests and proof sheets already exist. For a new sprite fighter with id `reina`
+or another id:
 
 1. **Base figure and raw strips** – make the green-screen base figure from the
    character's portrait and generate strips for all 31 animations following Part 3 into
@@ -693,9 +705,10 @@ shots test and proof sheet already exist. For a new sprite fighter with id `rein
    (`split_chk`, `split_fireball`) to cut two touching figures apart, and `fallback_anchor`
    centre for `knockdown`. Run it with
    `python3 tools/make_sprites.py tools/sprite_configs/<id>.py`.
-3. **Compile script** – still one per character. Copy `tools/build_kaito_frames.gd` or
-   `tools/build_titan_frames.gd` to `tools/build_<id>_frames.gd` and change `MANIFEST`,
-   `SHEET`, `OUT` to the new folder and names.
+3. **Compile script** – still one per character. Copy `tools/build_kaito_frames.gd`,
+   `tools/build_titan_frames.gd` or `tools/build_volt_frames.gd` to
+   `tools/build_<id>_frames.gd` and change `MANIFEST`, `SHEET`, `OUT` to the new folder
+   and names.
 4. **Runtime wiring** – `SPRITE_SHEETS` in `scripts/fighter_visual.gd` is already a
    per-character table; add one line for the new id:
 
@@ -703,6 +716,7 @@ shots test and proof sheet already exist. For a new sprite fighter with id `rein
    const SPRITE_SHEETS := {
        "kaito": "res://assets/fighters/kaito/kaito_frames.tres",
        "titan": "res://assets/fighters/titan/titan_frames.tres",
+       "volt": "res://assets/fighters/volt/volt_frames.tres",
        "reina": "res://assets/fighters/reina/reina_frames.tres",
    }
    ```
@@ -712,19 +726,21 @@ shots test and proof sheet already exist. For a new sprite fighter with id `rein
    anchor `SPRITE_ANCHOR = Vector2(170, 386)` and cell 480 × 400, so no other change is
    needed. For a different draw size, set `height_scale` in `scripts/game_data.gd`
    instead of changing the builder cell; sprite and vector modes both honour it.
-5. **Shots test** – copy `tests/gui_kaito_shots.gd` or `tests/gui_titan_shots.gd`
-   (plus the matching `.tscn`) to a new script. In `_new_battle()` it starts
-   `GameState.start_versus("titan", "volt", 0)` and poses `b.p1`; change those for the new
-   fighter, and rename the `[TITAN]` prints and `titan_*` shot names. The helper functions
-   (`_stage`, `_pose`, `_shot`) work for any fighter slot.
-6. **Proof sheet** – copy `tools/make_proof_sheet.py` or
-   `tools/make_titan_proof_sheet.py` and update its tile list for the new fighter's shots.
-   Titan's script covers portrait, select preview, live idle and battle tiles, with no
-   playtest-tile dependency.
-7. **Docs** – update README section 4 (the sentence "Reina and Volt still use the
-   articulated vector rig ... as the fallback until their own sprite sheets are added"),
-   the project tree in section 6 (`assets/fighters/kaito/`, `assets/fighters/titan/`) and
-   the build tool names in "Where to change things".
+5. **Shots test** – copy `tests/gui_kaito_shots.gd`, `tests/gui_titan_shots.gd` or
+   `tests/gui_volt_shots.gd` (plus the matching `.tscn`) to a new script. In `_new_battle()`
+   it starts `GameState.start_versus("titan", "volt", 0)` and poses `b.p1`; change those for
+   the new fighter, and rename the `[TITAN]` prints and `titan_*` shot names. The helper
+   functions (`_stage`, `_pose`, `_shot`) work for any fighter slot. Volt's test is the
+   full 31-clip example: it validates every clip against the manifest, captures all 31
+   clips, and adds select, mirror and live `_process` checks.
+6. **Proof sheet** – copy `tools/make_proof_sheet.py`, `tools/make_titan_proof_sheet.py`
+   or `tools/make_volt_proof_sheet.py` and update its tile list for the new fighter's shots.
+   Titan's and Volt's scripts cover portrait, select preview, live idle and battle tiles,
+   with no playtest-tile dependency.
+7. **Docs** – update README section 4 (the sentence "Reina still uses the
+   articulated vector rig ... as the fallback until her sprite sheet is added"),
+   the project tree in section 6 (`assets/fighters/kaito/`, `assets/fighters/titan/`,
+   `assets/fighters/volt/`) and the build tool names in "Where to change things".
 8. **Checks** – run Part 5 then Part 7 in full: builder clean (no `PROBLEM`,
    `quality: enclosed holes >=30px = 0`), compile prints 31 animations and the expected
    atlas frame count, all tests pass, all screenshots viewed, proof sheet viewed, zip
@@ -823,3 +839,15 @@ viewed, live super frames `tests/titan_super_live_0..3.png` and
 on the charge or coil), sprite wired through `SPRITE_SHEETS` in
 `scripts/fighter_visual.gd`, checks passing (logic 227/0, e2e 44/0, GUI flow done, GUI
 shots clean, playtest quick all checks passed), zip rebuilt and fresh-extract checked.
+
+Final Volt state for reference: applied on top of current GitHub main (`96249d9`,
+2026-12-27). Raw strips in `.tools/sprites/raw_volt/` and `docs/design/volt/`, config
+`tools/sprite_configs/volt.py` (with the shared builder's optional `post_frame` hook in
+`tools/make_sprites.py` for the G2 gold cleanup), atlas 3840 × 3600, 70 frames,
+31 animations, 0 enclosed holes ≥ 30 px, no `PROBLEM` lines, G3 report/board in
+`docs/design/volt/movement_strip/` (70/70 cells match the approved G2 cells), compile script
+`tools/build_volt_frames.gd` writes `assets/fighters/volt/volt_frames.tres` (31 animations,
+70 atlas frames), shots test `tests/gui_volt_shots.tscn` (960 × 540) passes 567/567 checks,
+proof sheet `docs/design/volt/movement_strip/g4_ingame_proof_sheet.png` (also
+`tests/volt_proof_sheet.png`) from `tools/make_volt_proof_sheet.py`, wired through
+`SPRITE_SHEETS` in `scripts/fighter_visual.gd`. Checks on main: logic 783/0, e2e 99/0.

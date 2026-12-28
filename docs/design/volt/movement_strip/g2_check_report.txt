@@ -1,0 +1,37 @@
+Volt LIVE WIRE — Batch 0 G2 crop and pose check
+Cell: 480x400  •  ground line y=386 (lowest opaque row 385)  •  anchor x=170  •  24 poses / 11 strips
+Source: approved G1 raw copies in this folder's raw/ (unchanged). Split: shared pocket-seal split (tools/sprite_configs/volt_common.py, imported via fit_check_config.py).
+Suit cleanup: simplify_suit_gold (tools/sprite_configs/volt_common.py) snaps interior gold to the two cloth tones (light 240,177,41 / shadow 198,125,12); ink, edges, other colors and alpha untouched; fold lines kept.
+
+pose            cell     bbox x/y              size     margins L/R/T/B    lowest row  ground  anchor x (mode)   err     holes  flat px  status
+idle#0         480x400  x103..257 y 34..385  155x352  L103 R222 T34 B14     385      y=386  169.8 (feet)  -0.22     0      10152    OK
+idle#1         480x400  x103..257 y 31..385  155x355  L103 R222 T31 B14     385      y=386  169.7 (feet)  -0.26     0      10290    OK
+idle#2         480x400  x103..257 y 27..385  155x359  L103 R222 T27 B14     385      y=386  169.7 (feet)  -0.25     0      10462    OK
+idle#3         480x400  x103..257 y 31..385  155x355  L103 R222 T31 B14     385      y=386  169.7 (feet)  -0.25     0      10280    OK
+walk_f#0       480x400  x 65..287 y 35..385  223x351  L 65 R192 T35 B14     385      y=386  170.0 (feet)  +0.03     0      11511    OK
+walk_f#1       480x400  x 82..262 y 37..385  181x349  L 82 R217 T37 B14     385      y=386  169.5 (feet)  -0.47     0      11962    OK
+walk_f#2       480x400  x 58..284 y 37..385  227x349  L 58 R195 T37 B14     385      y=386  169.7 (feet)  -0.34     0      10894    OK
+crouch#0       480x400  x 81..274 y 86..385  194x300  L 81 R205 T86 B14     385      y=386  169.7 (feet)  -0.35     0       8287    OK
+jump#0         480x400  x141..343 y 45..385  203x341  L141 R136 T45 B14     385      y=386  170.0 (feet)  +0.04     0       9468    OK
+jump#1         480x400  x122..369 y 51..385  248x335  L122 R110 T51 B14     385      y=386  170.3 (feet)  +0.29     0      10722    OK
+block#0        480x400  x 46..313 y 41..385  268x345  L 46 R166 T41 B14     385      y=386  170.1 (feet)  +0.08     0      13019    OK
+block#1        480x400  x 47..312 y 39..385  266x347  L 47 R167 T39 B14     385      y=386  169.7 (feet)  -0.31     0      12532    OK
+block_crouch#0 480x400  x 84..271 y 86..385  188x300  L 84 R208 T86 B14     385      y=386  170.4 (feet)  +0.35     0       8752    OK
+hit#0          480x400  x 55..297 y 39..385  243x347  L 55 R182 T39 B14     385      y=386  170.2 (feet)  +0.20     0      13867    OK
+hit#1          480x400  x 65..297 y 41..385  233x345  L 65 R182 T41 B14     385      y=386  169.8 (feet)  -0.17     0      11477    OK
+hit_crouch#0   480x400  x 51..309 y 84..385  259x302  L 51 R170 T84 B14     385      y=386  170.1 (feet)  +0.13     0      11397    OK
+hit_crouch#1   480x400  x 80..294 y 88..385  215x298  L 80 R185 T88 B14     385      y=386  169.9 (feet)  -0.11     0       9727    OK
+knockdown#0    480x400  x 79..260 y 34..385  182x352  L 79 R219 T34 B14     385      y=386  170.0 (center)  +0.00     0       9653    OK
+knockdown#1    480x400  x 58..281 y160..385  224x226  L 58 R198 T160 B14     385      y=386  170.0 (center)  +0.00     0       5427    OK
+knockdown#2    480x400  x 50..290 y268..385  241x118  L 50 R189 T268 B14     385      y=386  170.5 (center)  +0.50     0       4769    OK
+getup#0        480x400  x 55..315 y115..385  261x271  L 55 R164 T115 B14     385      y=386  169.7 (feet)  -0.32     0      13245    OK
+getup#1        480x400  x 45..293 y 50..385  249x336  L 45 R186 T50 B14     385      y=386  170.0 (feet)  +0.01     0      12251    OK
+win#0          480x400  x 64..283 y 23..385  220x363  L 64 R196 T23 B14     385      y=386  170.0 (feet)  +0.00     0      15028    OK
+win#1          480x400  x 69..283 y 26..385  215x360  L 69 R196 T26 B14     385      y=386  170.1 (feet)  +0.13     0      14595    OK
+
+raw sync: raw/ copies match .tools/sprites/raw_volt for 12/12 files
+TOTAL 24/24 cells OK  •  overflow 0  •  border cuts 0  •  enclosed holes>=30px 0  •  ground line mismatches 0  •  max anchor error 0.50px
+MIN margins: left 45px  right 110px  top 23px  bottom 14px
+SUIT cleanup: 259767px changed in 24/24 poses (interior gold snapped to the two cloth tones; fold lines kept; no alpha change).
+NOTE: Batch 0 has no attack hitboxes. Hitbox overlay checks start with the attack batches.
+STATUS: ALL CELLS PASS

@@ -1,0 +1,564 @@
+{
+ "sheet": "volt_sheet.png",
+ "cell": [
+  480,
+  400
+ ],
+ "baseline": 386,
+ "anchor": [
+  170,
+  386
+ ],
+ "fps": 12.0,
+ "frames": {
+  "idle#0": [
+   0,
+   0
+  ],
+  "idle#1": [
+   1,
+   0
+  ],
+  "idle#2": [
+   2,
+   0
+  ],
+  "idle#3": [
+   3,
+   0
+  ],
+  "walk_f#0": [
+   4,
+   0
+  ],
+  "walk_f#1": [
+   5,
+   0
+  ],
+  "walk_f#2": [
+   6,
+   0
+  ],
+  "crouch#0": [
+   7,
+   0
+  ],
+  "jump#0": [
+   0,
+   1
+  ],
+  "jump#1": [
+   1,
+   1
+  ],
+  "block#0": [
+   2,
+   1
+  ],
+  "block#1": [
+   3,
+   1
+  ],
+  "block_crouch#0": [
+   4,
+   1
+  ],
+  "hit#0": [
+   5,
+   1
+  ],
+  "hit#1": [
+   6,
+   1
+  ],
+  "hit_crouch#0": [
+   7,
+   1
+  ],
+  "hit_crouch#1": [
+   0,
+   2
+  ],
+  "knockdown#0": [
+   1,
+   2
+  ],
+  "knockdown#1": [
+   2,
+   2
+  ],
+  "knockdown#2": [
+   3,
+   2
+  ],
+  "getup#0": [
+   4,
+   2
+  ],
+  "getup#1": [
+   5,
+   2
+  ],
+  "win#0": [
+   6,
+   2
+  ],
+  "win#1": [
+   7,
+   2
+  ],
+  "jab#0": [
+   0,
+   3
+  ],
+  "jab#1": [
+   1,
+   3
+  ],
+  "jab#2": [
+   2,
+   3
+  ],
+  "straight#0": [
+   3,
+   3
+  ],
+  "straight#1": [
+   4,
+   3
+  ],
+  "straight#2": [
+   5,
+   3
+  ],
+  "lk#0": [
+   6,
+   3
+  ],
+  "lk#1": [
+   7,
+   3
+  ],
+  "lk#2": [
+   0,
+   4
+  ],
+  "hk#0": [
+   1,
+   4
+  ],
+  "hk#1": [
+   2,
+   4
+  ],
+  "hk#2": [
+   3,
+   4
+  ],
+  "clp#0": [
+   4,
+   4
+  ],
+  "clp#1": [
+   5,
+   4
+  ],
+  "clp#2": [
+   6,
+   4
+  ],
+  "chp#0": [
+   7,
+   4
+  ],
+  "chp#1": [
+   0,
+   5
+  ],
+  "chp#2": [
+   1,
+   5
+  ],
+  "clk#0": [
+   2,
+   5
+  ],
+  "clk#1": [
+   3,
+   5
+  ],
+  "clk#2": [
+   4,
+   5
+  ],
+  "chk#0": [
+   5,
+   5
+  ],
+  "chk#1": [
+   6,
+   5
+  ],
+  "chk#2": [
+   7,
+   5
+  ],
+  "alp#0": [
+   0,
+   6
+  ],
+  "alp#1": [
+   1,
+   6
+  ],
+  "alp#2": [
+   2,
+   6
+  ],
+  "ahp#0": [
+   3,
+   6
+  ],
+  "ahp#1": [
+   4,
+   6
+  ],
+  "ahp#2": [
+   5,
+   6
+  ],
+  "alk#0": [
+   6,
+   6
+  ],
+  "alk#1": [
+   7,
+   6
+  ],
+  "alk#2": [
+   0,
+   7
+  ],
+  "ahk#0": [
+   1,
+   7
+  ],
+  "ahk#1": [
+   2,
+   7
+  ],
+  "ahk#2": [
+   3,
+   7
+  ],
+  "fireball#0": [
+   4,
+   7
+  ],
+  "fireball#1": [
+   5,
+   7
+  ],
+  "fireball#2": [
+   6,
+   7
+  ],
+  "dp#0": [
+   7,
+   7
+  ],
+  "dp#1": [
+   0,
+   8
+  ],
+  "dp#2": [
+   1,
+   8
+  ],
+  "super#0": [
+   2,
+   8
+  ],
+  "super#1": [
+   3,
+   8
+  ],
+  "super#2": [
+   4,
+   8
+  ],
+  "super#3": [
+   5,
+   8
+  ]
+ },
+ "animations": {
+  "idle": {
+   "frames": [
+    "idle#0",
+    "idle#1",
+    "idle#2",
+    "idle#3"
+   ],
+   "fps": 6.0,
+   "loop": true
+  },
+  "intro": {
+   "frames": [
+    "idle#0",
+    "idle#1",
+    "idle#2",
+    "idle#3"
+   ],
+   "fps": 6.0,
+   "loop": true
+  },
+  "walk_f": {
+   "frames": [
+    "walk_f#0",
+    "walk_f#1",
+    "walk_f#2"
+   ],
+   "fps": 8.0,
+   "loop": true
+  },
+  "walk_b": {
+   "frames": [
+    "walk_f#2",
+    "walk_f#1",
+    "walk_f#0"
+   ],
+   "fps": 8.0,
+   "loop": true
+  },
+  "crouch": {
+   "frames": [
+    "crouch#0"
+   ],
+   "fps": 1.0,
+   "loop": true
+  },
+  "jump": {
+   "frames": [
+    "jump#0",
+    "jump#1"
+   ],
+   "fps": 7.0,
+   "loop": true
+  },
+  "fall": {
+   "frames": [
+    "jump#1"
+   ],
+   "fps": 7.0,
+   "loop": true
+  },
+  "land": {
+   "frames": [
+    "jump#1",
+    "crouch#0"
+   ],
+   "fps": 12.0,
+   "loop": false
+  },
+  "block": {
+   "frames": [
+    "block#0",
+    "block#1"
+   ],
+   "fps": 5.0,
+   "loop": true
+  },
+  "block_crouch": {
+   "frames": [
+    "block_crouch#0"
+   ],
+   "fps": 1.0,
+   "loop": true
+  },
+  "hit": {
+   "frames": [
+    "hit#0",
+    "hit#1"
+   ],
+   "fps": 10.0,
+   "loop": false
+  },
+  "hit_crouch": {
+   "frames": [
+    "hit_crouch#0",
+    "hit_crouch#1"
+   ],
+   "fps": 10.0,
+   "loop": false
+  },
+  "knockdown": {
+   "frames": [
+    "knockdown#0",
+    "knockdown#1",
+    "knockdown#2"
+   ],
+   "fps": 4.5,
+   "loop": false
+  },
+  "getup": {
+   "frames": [
+    "getup#0",
+    "getup#1"
+   ],
+   "fps": 7.0,
+   "loop": false
+  },
+  "ko": {
+   "frames": [
+    "knockdown#2"
+   ],
+   "fps": 1.0,
+   "loop": false
+  },
+  "win": {
+   "frames": [
+    "win#0",
+    "win#1"
+   ],
+   "fps": 4.0,
+   "loop": true
+  },
+  "jab": {
+   "frames": [
+    "jab#0",
+    "jab#1",
+    "jab#2"
+   ],
+   "fps": 14.0,
+   "loop": false
+  },
+  "straight": {
+   "frames": [
+    "straight#0",
+    "straight#1",
+    "straight#2"
+   ],
+   "fps": 10.0,
+   "loop": false
+  },
+  "lk": {
+   "frames": [
+    "lk#0",
+    "lk#1",
+    "lk#2"
+   ],
+   "fps": 9.0,
+   "loop": false
+  },
+  "hk": {
+   "frames": [
+    "hk#0",
+    "hk#1",
+    "hk#2"
+   ],
+   "fps": 7.0,
+   "loop": false
+  },
+  "clp": {
+   "frames": [
+    "clp#0",
+    "clp#1",
+    "clp#2"
+   ],
+   "fps": 9.0,
+   "loop": false
+  },
+  "chp": {
+   "frames": [
+    "chp#0",
+    "chp#1",
+    "chp#2"
+   ],
+   "fps": 8.0,
+   "loop": false
+  },
+  "clk": {
+   "frames": [
+    "clk#0",
+    "clk#1",
+    "clk#2"
+   ],
+   "fps": 9.0,
+   "loop": false
+  },
+  "chk": {
+   "frames": [
+    "chk#0",
+    "chk#1",
+    "chk#2"
+   ],
+   "fps": 8.0,
+   "loop": false
+  },
+  "alp": {
+   "frames": [
+    "alp#0",
+    "alp#1",
+    "alp#2"
+   ],
+   "fps": 10.0,
+   "loop": false
+  },
+  "ahp": {
+   "frames": [
+    "ahp#0",
+    "ahp#1",
+    "ahp#2"
+   ],
+   "fps": 9.0,
+   "loop": false
+  },
+  "alk": {
+   "frames": [
+    "alk#0",
+    "alk#1",
+    "alk#2"
+   ],
+   "fps": 9.0,
+   "loop": false
+  },
+  "ahk": {
+   "frames": [
+    "ahk#0",
+    "ahk#1",
+    "ahk#2"
+   ],
+   "fps": 8.0,
+   "loop": false
+  },
+  "fireball": {
+   "frames": [
+    "fireball#0",
+    "fireball#1",
+    "fireball#2"
+   ],
+   "fps": 8.0,
+   "loop": false
+  },
+  "dp": {
+   "frames": [
+    "dp#0",
+    "dp#1",
+    "dp#2"
+   ],
+   "fps": 9.0,
+   "loop": false
+  },
+  "super": {
+   "frames": [
+    "super#0",
+    "super#1",
+    "super#2",
+    "super#3"
+   ],
+   "fps": 9.0,
+   "loop": false
+  }
+ }
+}

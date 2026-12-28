@@ -1,0 +1,91 @@
+COMMAND: RES=960x540 bash .tools/xrun_long.sh .tools/volt_g4_main_final.log 180 res://tests/gui_volt_shots.tscn
+[VOLT] start: 31-clip in-game proof
+[VOLT] frames resource: 31 animations, 70 unique atlas frames, atlas (3840.0, 3600.0)
+[VOLT] select preview: volt anim=idle frame=3/4 playing=true speed=1.00
+[VOLT] shot volt_select.png (1280, 720)
+[VOLT] after intro phase=fight p1: anim=idle frame=3/4 playing=true speed=1.00 | p2: vector
+[VOLT] shot volt_00_battle_intro.png (960, 540)
+[VOLT] clip 01 idle state=idle frame=1/4
+[VOLT] shot volt_01_idle.png (960, 540)
+[VOLT] clip 02 intro state=idle frame=1/4
+[VOLT] shot volt_02_intro.png (960, 540)
+[VOLT] clip 03 walk_f state=walk_f frame=1/3
+[VOLT] shot volt_03_walk_f.png (960, 540)
+[VOLT] clip 04 walk_b state=walk_b frame=1/3
+[VOLT] shot volt_04_walk_b.png (960, 540)
+[VOLT] clip 05 crouch state=crouch frame=0/1
+[VOLT] shot volt_05_crouch.png (960, 540)
+[VOLT] clip 06 jump state=jump frame=0/2
+[VOLT] shot volt_06_jump.png (960, 540)
+[VOLT] clip 07 fall state=jump frame=0/1
+[VOLT] shot volt_07_fall.png (960, 540)
+[VOLT] clip 08 land state=land frame=1/2
+[VOLT] shot volt_08_land.png (960, 540)
+[VOLT] clip 09 block state=block frame=0/2
+[VOLT] shot volt_09_block.png (960, 540)
+[VOLT] clip 10 block_crouch state=block_crouch frame=0/1
+[VOLT] shot volt_10_block_crouch.png (960, 540)
+[VOLT] clip 11 hit state=hit frame=0/2
+[VOLT] shot volt_11_hit.png (960, 540)
+[VOLT] clip 12 hit_crouch state=hit_crouch frame=0/2
+[VOLT] shot volt_12_hit_crouch.png (960, 540)
+[VOLT] clip 13 knockdown state=knockdown frame=1/3
+[VOLT] shot volt_13_knockdown.png (960, 540)
+[VOLT] clip 14 getup state=getup frame=0/2
+[VOLT] shot volt_14_getup.png (960, 540)
+[VOLT] clip 15 ko state=ko frame=0/1
+[VOLT] shot volt_15_ko.png (960, 540)
+[VOLT] clip 16 win state=win frame=1/2
+[VOLT] shot volt_16_win.png (960, 540)
+[VOLT] attack lp clip=jab mid=0.094 frame=1/3 t=0.100 air=0
+[VOLT] shot volt_17_jab.png (960, 540)
+[VOLT] attack hp clip=straight mid=0.179 frame=1/3 t=0.183 air=0
+[VOLT] shot volt_18_straight.png (960, 540)
+[VOLT] attack lk clip=lk mid=0.127 frame=1/3 t=0.133 air=0
+[VOLT] shot volt_19_lk.png (960, 540)
+[VOLT] attack hk clip=hk mid=0.222 frame=1/3 t=0.217 air=0
+[VOLT] shot volt_20_hk.png (960, 540)
+[VOLT] attack clp clip=clp mid=0.085 frame=1/3 t=0.083 air=0
+[VOLT] shot volt_21_clp.png (960, 540)
+[VOLT] attack chp clip=chp mid=0.179 frame=1/3 t=0.183 air=0
+[VOLT] shot volt_22_chp.png (960, 540)
+[VOLT] attack clk clip=clk mid=0.118 frame=1/3 t=0.117 air=0
+[VOLT] shot volt_23_clk.png (960, 540)
+[VOLT] attack chk clip=chk mid=0.212 frame=1/3 t=0.217 air=0
+[VOLT] shot volt_24_chk.png (960, 540)
+[VOLT] attack alp clip=alp mid=0.123 frame=1/3 t=0.117 air=233
+[VOLT] shot volt_25_alp.png (960, 540)
+[VOLT] attack ahp clip=ahp mid=0.170 frame=1/3 t=0.167 air=219
+[VOLT] shot volt_26_ahp.png (960, 540)
+[VOLT] attack alk clip=alk mid=0.160 frame=1/3 t=0.167 air=219
+[VOLT] shot volt_27_alk.png (960, 540)
+[VOLT] attack ahk clip=ahk mid=0.212 frame=1/3 t=0.217 air=201
+[VOLT] shot volt_28_ahk.png (960, 540)
+[VOLT] fireball: t=0.217 frame=1/3 projectile style=bolt x=548.7 y=422.0 age=0.067
+[VOLT] shot volt_29_fireball.png (960, 540)
+[VOLT] dp: t=0.317 frame=1/3 air=157.0 hitbox=[P: (485.4167, 107.0417), S: (132.0, 250.0)]
+[VOLT] shot volt_30_dp.png (960, 540)
+[VOLT] super windup: t=0.000 frame=0/4 freeze=0.38 cine=true
+[VOLT] shot volt_31_super_cine.png (960, 540)
+[VOLT] super spawn: t=0.267 frame=1/4 projectile style=super_storm x=516.0 y=438.0 hits=6
+[VOLT] shot volt_32_super_spawn.png (960, 540)
+[VOLT] super hit: t=0.467 frame=2/4 combo=2 p2_hp=82.22
+[VOLT] shot volt_33_super_storm.png (960, 540)
+[VOLT] super storm: hits=6 combo=6 p2_hp=62.67 want=62.67 projectiles=0
+[VOLT] live idle state=idle anim=idle frame=1/4 playing=true speed=1.00
+[VOLT] shot volt_34_live_idle.png (960, 540)
+[VOLT] live hk a state=attack anim=hk frame=0/3 playing=true speed=0.76
+[VOLT] shot volt_35_live_hk_a.png (960, 540)
+[VOLT] live hk b state=attack anim=hk frame=1/3 playing=true speed=0.76
+[VOLT] shot volt_36_live_hk_b.png (960, 540)
+[VOLT] live after hk state=idle anim=idle frame=0/4 playing=true speed=1.00
+[VOLT] shot volt_37_live_after.png (960, 540)
+[VOLT] live super spawn: t=0.270 frame=1/4 style=super_storm x=529.6 y=438.0
+[VOLT] shot volt_38_live_super_spawn.png (960, 540)
+[VOLT] live super hit: combo=1 p2_hp=87.11 frame=1/4
+[VOLT] shot volt_39_live_super_hit.png (960, 540)
+[VOLT] mirror: p1 modulate=(1.0, 1.0, 1.0, 1.0) p2 modulate=(0.84, 0.93, 1.12, 1.0) p1 anim=idle frame=1/4 playing=false speed=1.00 | p2 anim=idle frame=1/4 playing=false speed=1.00
+[VOLT] shot volt_mirror.png (960, 540)
+[VOLT] checks=567 failed=0
+[VOLT] DONE
+EXIT: 0

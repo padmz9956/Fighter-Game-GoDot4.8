@@ -1,0 +1,35 @@
+Volt LIVE WIRE — Batch 3 G1 raw strip check (air normals)
+Source: docs/design/volt/attack_strips/raw (4 raw JPGs, 12 poses)
+Working builder raw folder: .tools/sprites/raw_volt
+
+alp       JPEG 1392x752 RGB  poses 3/3  heights 641/591/625 px  gaps 116/115 px  edge_clear 35px  baseline_spread 0px  bg (80, 205, 43) border_dev 0  ink_shadow 1px max_blob 1px  gap_win_min 0.77  cyan_teal 8/11008px  gap_green 10/10  thick_black 0  holes>=30px 0  OK
+            pose 1: x 35..411 (377x641)  y 72..712  top_margin 72px  bottom_margin 39px
+            pose 2: x 528..993 (466x591)  y 122..712  top_margin 122px  bottom_margin 39px
+            pose 3: x 1109..1356 (248x625)  y 88..712  top_margin 88px  bottom_margin 39px
+ahp       JPEG 1392x752 RGB  poses 3/3  heights 623/605/621 px  gaps 142/141 px  edge_clear 35px  baseline_spread 0px  bg (80, 205, 43) border_dev 0  ink_shadow 19px max_blob 17px  gap_win_min 0.82  cyan_teal 1/9929px  gap_green 8/8  thick_black 0  holes>=30px 0  OK
+            pose 1: x 35..383 (349x623)  y 90..712  top_margin 90px  bottom_margin 39px
+            pose 2: x 526..980 (455x605)  y 108..712  top_margin 108px  bottom_margin 39px
+            pose 3: x 1122..1356 (235x621)  y 92..712  top_margin 92px  bottom_margin 39px
+alk       JPEG 1392x752 RGB  poses 3/3  heights 628/629/620 px  gaps 113/113 px  edge_clear 35px  baseline_spread 0px  bg (80, 205, 43) border_dev 0  ink_shadow 167px max_blob 159px  gap_win_min 0.81  cyan_teal 3/9312px  gap_green 9/9  thick_black 0  holes>=30px 0  OK
+            pose 1: x 35..384 (350x628)  y 85..712  top_margin 85px  bottom_margin 39px
+            pose 2: x 498..975 (478x629)  y 84..712  top_margin 84px  bottom_margin 39px
+            pose 3: x 1089..1356 (268x620)  y 93..712  top_margin 93px  bottom_margin 39px
+ahk       JPEG 1392x752 RGB  poses 3/3  heights 634/609/628 px  gaps 135/135 px  edge_clear 35px  baseline_spread 0px  bg (80, 205, 43) border_dev 0  ink_shadow 0px max_blob 0px  gap_win_min 0.86  cyan_teal 2/8338px  gap_green 16/16  thick_black 0  holes>=30px 0  OK
+            pose 1: x 35..354 (320x634)  y 79..712  top_margin 79px  bottom_margin 39px
+            pose 2: x 490..947 (458x609)  y 104..712  top_margin 104px  bottom_margin 39px
+            pose 3: x 1083..1356 (274x628)  y 85..712  top_margin 85px  bottom_margin 39px
+
+Open-gap check: 43/43 gap sample points are flat chroma green  •  thick black fill 0 px inside the gap windows  •  minimum gap-window green fraction 0.77 (limit 0.60)
+Ink-shadow scan (info): thick near-black core px 187  •  largest blob 159 px (jaw, pec-crease, armpit and knee-fold ink shading; not limb gaps)
+Cyan-trim check: teal-leaning cyan 14/38587 px (0.07% worst strip; limit 2%)  •  cyan is remapped to two-tone design cyan (light 48,228,232 / shade 40,147,153) before chroma_cutout, no ink stipple
+TOTAL poses 12/12  •  clips 4/4  •  ALL OK
+Copy sync: Batch 3 raw/ <-> .tools/sprites/raw_volt 4/4  •  Batch 2 raw copies unchanged 4/4  •  Batch 1 raw copies unchanged 4/4  •  Batch 0 raw copies unchanged 12/12
+Visual G1 review (manual, zoomed 2–4x): all 4 strips show 3 full-body right-facing airborne 3/4 figures in one row; model-sheet details present (open-jaw navy cowl, white lenses, cyan temple bolts, silver top hair, warm brown skin, gold suit, navy side panels + cyan piping, single cyan chest bolt, navy belt + bolt buckle, navy gloves/boots + cyan cuffs; solid two-tone cyan trim with no ink stipple); no cape, armor or extra emblem, no baked FX, glow, speed lines, dust, ground shadow or floor marks; no cropped hands, hair or boots. Limb gaps show flat chroma green with clean ink contours, not black fill.
+G1 REVIEW FIXES (v1.1): alp pose 1 raised open lead hand was a fingerless glove (tan fingers and thumb); all 1,167 skin px inside the hand were recolored to the navy glove two-tone (+ highlight) so the hand is a full-fingered navy glove like the other sprites (no other pixel changed). ahp pose 2 had a third arm (extra gold forearm, cyan cuff and navy gauntlet) tucked under the punching arm; 4,635 limb/outline px were erased to flat green (585 green px inside the 5,220 px erase polygon were repainted; 5,597 px changed in total) and the main gauntlet bottom ink contour was redrawn (4x supersampled), leaving one arm silhouette and two arms in total. alk pose 2 (old retouched pose superseded) is replaced by the clean generated side snap kick alk/raw_p2c.jpg (boot at waist-to-chest height, standing leg straight, both fists in high guard; no retouch, no hip break). Earlier Batch 3 draws: ahk pose 1 retaken (p1b) so the raised knee clears the lead arm; ahk pose 2 redrawn (p2e) as a downward axe chop (both arms swept back, open under-chop gap); ahk pose 3 redrawn (p3c) with wider legs so the closed between-legs pocket opens into a clean gap; alp pose 2 chosen as p2b; alk pose 3 chosen as p3b.
+G2 FIT RETAKES (v1.2, after the Batch 3 G2 crop, pose and hitbox check): Batch 3 air normals use the shared center anchor (like knockdown), so alp and ahp pose 2 strike limbs sit inside the live boxes with no pose change. alk pose 2 kicking leg is swung down 22.5 deg about the hip (polar warp, pivot 295,465; torso, head, both arms and standing leg unchanged) so the boot sits in the live alk box; fitted bbox 796x1049, strip pose 478x629. ahk pose 2 is now the clean generated high side kick ahk/raw_p2.jpg (candidate ahk_p2, copied from cand/); the earlier p2e downward axe chop (hip-height boot under the swept front arm) is superseded in ahk/superseded/raw_p2_p2e.jpg. Both fit the live boxes in the G2 cells; earlier G1 draws unchanged.
+G2 WATCH ITEMS: alp pose 3 has one 23 px enclosed flat-green pocket between chin, chest bolt and lead glove (strip x1271-1277 y214-221); it is under the 30 px hole gate and not an open gap, and the G2 cell paints it ink (clean outline shadow). alk pose 1 raised boot overlaps the trailing leg; the small knee-fold pocket reads as ink overlap (info line only, not an open gap).
+HEIGHTS note: raw heights are strip-local; G2 gives each clip its own scale. alp 641/591/625; ahp 623/605/621; alk 628/629/620; ahk 634/609/628.
+SOURCE / WORKING FILES: generated candidate poses and the Batch 3 build chain live in .tools/volt_attacks/batch3/ (clean_cyan_batch3.py, retake/fix_batch3_review.py, g2/retake/retouch_g2_fit.py, compose_batch3.py); fix_batch3_review.py writes alp/alp_p1_glovefix.png and ahp/ahp_p2_armfix.png; retouch_g2_fit.py writes g2/retake/alk_p2_fit.png; superseded alk pose 2 files are in alk/superseded/ and retake/superseded/, and the superseded ahk p2e draw is in ahk/superseded/. compose_batch3.py writes raw/ and syncs .tools/sprites/raw_volt/.
+SCOPE: G1 raw check on Batch 3 air normals (v1.2 after the G2 fit retakes). Batch 3 G2 cells, the tools/sprite_configs/volt.py entry (28 clips / 60 frames) and the G3 builder check are reported in batch3_g2_check_report.txt; G4 compile/wiring done; Batches 0, 1 and 2 are unchanged.
+
+STATUS: BATCH 3 G1 RAW STRIP CHECK: PASS — AIR NORMAL RAW STRIPS v1.2 (G2 FIT)
