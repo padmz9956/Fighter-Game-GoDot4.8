@@ -8,6 +8,20 @@ class FoeStub:
 	extends RefCounted
 	var x: float = 800.0
 
+
+class BattleStub:
+	extends RefCounted
+	var projectiles: Array = []
+
+
+class ProjectileStub:
+	extends RefCounted
+	var alive: bool = true
+	var owner_fighter = null
+	var position := Vector2.ZERO
+	var dir: int = 1
+	var is_super: bool = false
+
 var passed: int = 0
 var failed: int = 0
 
@@ -99,6 +113,53 @@ func _key_event(kc: int, physical: int, pressed: bool) -> InputEventKey:
 	return ev
 
 
+func _ai_dash_watch(ai: AIController, me: Fighter, foe: Fighter, skill: float, seed_base: int, seeds: int, ticks: int, pin_ai: Dictionary = {}) -> Dictionary:
+	# Runs the AI at fixed positions and counts the dashes it asks for, relative to the foe.
+	# A dash keeps the AI busy for 13 ticks, like a real ground dash, so the decisions keep
+	# the timing they have in a fight. min_gap is the shortest gap in ticks between two
+	# dashes within one run.
+	var out := {"toward": 0, "away": 0, "other": 0, "mixed": 0, "min_gap": 99999}
+	var toward := 1 if foe.x >= me.x else -1
+	for s in seeds:
+		ai.setup(me, foe, skill, seed_base + s)
+		var dash_hold := 0
+		var last_dash := -99999
+		for i in ticks:
+			for key in pin_ai:
+				ai.set(key, pin_ai[key])
+			if dash_hold > 0:
+				me.state = "dash"
+				dash_hold -= 1
+			else:
+				me.state = "idle"
+			me.attack = {}
+			foe.state = "idle"
+			foe.attack = {}
+			var inp: Dictionary = ai.update(1.0 / 60.0)
+			var d := int(inp.get("dash", 0))
+			if d == 0:
+				continue
+			if d == toward:
+				out.toward += 1
+			elif d == -toward:
+				out.away += 1
+			else:
+				out.other += 1
+			if bool(inp.get("left", false)) or bool(inp.get("right", false)) or bool(inp.get("down", false)) or bool(inp.get("jump", false)) or bool(inp.get("super", false)) or int(inp.get("special", 0)) != 0 or bool(inp.get("lp", false)) or bool(inp.get("hp", false)) or bool(inp.get("lk", false)) or bool(inp.get("hk", false)):
+				out.mixed += 1
+			if last_dash > -9999:
+				out.min_gap = mini(int(out.min_gap), i - last_dash)
+			last_dash = i
+			dash_hold = 13
+	return out
+
+
+func _hold_key(kc: int, down: bool) -> void:
+	# Drive the real key state that Battle._read_held() reads, like a player holding a key.
+	Input.parse_input_event(_key_event(kc, kc, down))
+	Input.flush_buffered_events()
+
+
 func _run() -> void:
 	# Keep test settings away from the real user file and start from the defaults.
 	var real_settings_path: String = GameState.settings_path
@@ -122,12 +183,15 @@ func _run() -> void:
 	await _test_pause_freezes_hud_stage_fx()
 	await _test_pause_menu_highlight()
 	_test_air_normal_buffer()
+	_test_dash_motion()
 	_test_simultaneous_supers_cutin()
 	_test_game_state_ladder()
 	_test_extra_modes()
 	_test_p1_physical_keys()
+	_test_dash_input()
 	_test_ai_wall_safety()
 	_test_ai_corner_detection()
+	_test_ai_dash()
 	_test_menu_physical_keys()
 	await _test_settings()
 	_test_intro_cutscene()
@@ -1781,6 +1845,111 @@ func _test_air_normal_buffer() -> void:
 	_free_battle(b)
 
 
+func _test_dash_motion() -> void:
+	print("-- dash: forward, back, air dash, limits")
+	var f := _make_fighter(0, "kaito", 400.0, 1, 800.0)
+	# Ground forward dash: a fast burst toward the opponent, then idle.
+	f.reset_match(400.0, 1)
+	_frame(f, {})
+	var x0: float = f.x
+	_frame(f, {"dash": 1})
+	check(f.state == "dash" and f.dash_dir == 1 and not f.dash_air, "dash: a forward dash press starts a ground dash (state %s)" % f.state)
+	_sim(f, Fighter.DASH_FWD_TIME - 0.03, {})
+	var mid_x: float = f.x
+	var burst_time: float = Fighter.DASH_FWD_TIME - 0.03
+	check(f.state == "dash" and mid_x - x0 > 100.0, "dash: the forward dash covers ground fast (%.1f px)" % (mid_x - x0))
+	var walk_speed: float = float(f.data.walk_f)
+	check(mid_x - x0 > walk_speed * burst_time * 1.8, "dash: the forward dash is much faster than walking (%.1f px vs %.1f px)" % [mid_x - x0, walk_speed * burst_time])
+	_sim(f, 0.1, {})
+	check(f.state == "idle" and absf(f.vx) < 0.01, "dash: the forward dash ends in idle (state %s)" % f.state)
+	var dash_dx: float = f.x - x0
+	f.reset_match(400.0, 1)
+	_sim(f, Fighter.DASH_FWD_TIME, {"right": true})
+	var walk_dx: float = f.x - 400.0
+	check(dash_dx > walk_dx * 1.8, "dash: the forward dash goes farther than walking the same time (%.1f px vs %.1f px)" % [dash_dx, walk_dx])
+	# Ground back dash: away from the opponent.
+	f.reset_match(600.0, 1)
+	_frame(f, {"dash": -1})
+	check(f.state == "dash" and f.dash_dir == -1, "dash: a back dash press starts a back dash (state %s)" % f.state)
+	_sim(f, 0.3, {})
+	check(f.state == "idle" and f.x < 600.0 - 60.0, "dash: the back dash moves away from the opponent (x %.1f)" % f.x)
+	# Facing left: a right dash moves right (it is the back dash when the opponent is on the left).
+	f.reset_match(600.0, -1)
+	f.opponent.x = 200.0
+	_frame(f, {"dash": 1})
+	_frame(f, {})
+	check(f.state == "dash" and f.dash_dir == 1 and f.facing == -1 and f.x > 600.0, "dash: facing left, a right dash moves right as a back dash")
+	_sim(f, 0.3, {})
+	f.opponent.x = 800.0
+	# An attack is not cancelled by a dash press.
+	f.reset_match(400.0, 1)
+	f.start_attack("hp")
+	_frame(f, {"dash": 1})
+	check(f.state == "attack" and f.attack_key == "hp", "dash: a dash press does not cancel an attack")
+	# A dashing fighter cannot block.
+	f.reset_match(500.0, 1)
+	_frame(f, {"dash": 1})
+	_frame(f, {"dash": 1, "left": true})
+	var res: Dictionary = f.take_hit(GameData.get_attack("lp").duplicate(true), null, f.x + 120.0)
+	check(str(res.result) == "hit" and f.state == "hit", "dash: a dashing fighter cannot block (result %s, state %s)" % [str(res.result), f.state])
+	# A dash stops at the arena wall.
+	f.reset_match(GameData.ARENA_RIGHT - 50.0, 1)
+	f.opponent.x = 400.0
+	_frame(f, {"dash": 1})
+	_sim(f, 0.3, {})
+	var wall_x: float = GameData.ARENA_RIGHT - float(f.data.push_w)
+	check(absf(f.x - wall_x) < 0.05, "dash: a dash stops at the arena wall (x %.1f, wall %.1f)" % [f.x, wall_x])
+	# Air dash: one per jump, in the direction tapped.
+	f.opponent.x = 800.0
+	f.reset_match(400.0, 1)
+	_frame(f, {"jump": true})
+	check(f.state == "jump" and not f.grounded and not f.air_dash_used, "dash: a jump starts with its air dash available")
+	_sim(f, 0.12, {})
+	var ax0: float = f.x
+	_frame(f, {"dash": 1})
+	check(f.state == "dash" and f.dash_air and f.dash_dir == 1 and f.air_dash_used and not f.grounded, "dash: a dash press in the jump starts an air dash (state %s)" % f.state)
+	_sim(f, Fighter.AIR_DASH_TIME - 0.03, {})
+	check(f.state == "dash" and not f.grounded and f.x - ax0 > 50.0, "dash: the air dash bursts sideways in the air (%.1f px)" % (f.x - ax0))
+	var burst_vx: float = absf(f.vx)
+	_sim(f, 0.06, {})
+	check(f.state == "jump" and not f.grounded and absf(f.vx) < 1.0 and burst_vx > 400.0, "dash: the air dash ends back in the jump and stops the burst (vx %.1f -> %.1f)" % [burst_vx, f.vx])
+	var ax1: float = f.x
+	_frame(f, {"dash": -1})
+	check(f.state == "jump" and absf(f.x - ax1) < 0.01, "dash: a second dash press in the same jump is ignored (state %s)" % f.state)
+	_sim(f, 1.0, {})
+	check(f.grounded and f.state == "idle", "dash: the fighter lands after the air dash (state %s)" % f.state)
+	# A new jump resets the air dash.
+	_frame(f, {"jump": true})
+	_sim(f, 0.1, {})
+	var bx0: float = f.x
+	_frame(f, {"dash": -1})
+	check(f.state == "dash" and f.dash_air and f.dash_dir == -1, "dash: a new jump resets the air dash")
+	_frame(f, {})
+	check(f.x < bx0 - 5.0, "dash: the new air dash moves left (x %.1f -> %.1f)" % [bx0, f.x])
+	_sim(f, 1.0, {})
+	check(f.grounded, "dash: the fighter lands after the second air dash")
+	# A jumping fighter keeps the drift the jump started with.
+	f.reset_match(300.0, 1)
+	_frame(f, {"jump": true, "right": true})
+	var drift: float = f.vx
+	_sim(f, 0.08, {"right": true})
+	_frame(f, {"dash": 1, "right": true})
+	check(f.state == "dash" and absf(f.vx) > drift * 1.8, "dash: an air dash bursts faster than the forward jump drift (vx %.1f, drift %.1f)" % [f.vx, drift])
+	_sim(f, Fighter.AIR_DASH_TIME + 0.03, {"right": true})
+	check(f.state == "jump" and absf(f.vx - drift) < 0.01, "dash: after the air dash the forward jump drifts again (vx %.1f, drift %.1f)" % [f.vx, drift])
+	_sim(f, 1.2, {"right": true})
+	check(f.grounded, "dash: the forward jump lands")
+	# An air normal is not cancelled by a dash press.
+	f.reset_match(400.0, 1)
+	_frame(f, {"jump": true})
+	_sim(f, 0.1, {})
+	_frame(f, {"lk": true})
+	_frame(f, {"dash": 1})
+	check(f.state == "attack" and f.attack_key == "alk" and not f.air_dash_used, "dash: a dash press does not cancel an air normal")
+	_sim(f, 1.2, {})
+	f.queue_free()
+
+
 func _test_simultaneous_supers_cutin() -> void:
 	print("-- review fix: two simultaneous supers keep one cut-in")
 	var b = _battle("versus", "kaito", "volt", 0)
@@ -2254,6 +2423,237 @@ func _test_p1_physical_keys() -> void:
 	_free_battle(b)
 
 
+func _test_dash_input() -> void:
+	print("-- dash input: double-tap forward/back, air dash, buffer, no false dashes")
+	_hold_key(KEY_D, false)
+	_hold_key(KEY_A, false)
+	_hold_key(KEY_S, false)
+	_hold_key(KEY_W, false)
+	_hold_key(KEY_LEFT, false)
+	_hold_key(KEY_RIGHT, false)
+	var b = _battle("versus", "kaito", "volt", 0)
+	_disable_cpu(b)
+	_step_until(b, func() -> bool: return b.phase == "fight", 5.0)
+	check(b.phase == "fight", "dash input: the versus fight begins")
+	b.p1.reset_round(420.0, 1)
+	b.p2.reset_round(900.0, -1)
+	b._clear_all_press()
+	_step_battle(b, 0.05)
+	# Double-tap D: tap, release to neutral, tap again -> forward dash.
+	var x0: float = b.p1.x
+	_hold_key(KEY_D, true)
+	_step_battle(b, 2.0 / 60.0)
+	_hold_key(KEY_D, false)
+	_step_battle(b, 2.0 / 60.0)
+	check(b.p1.state != "dash", "dash input: one tap of D does not dash (state %s)" % b.p1.state)
+	_hold_key(KEY_D, true)
+	_step_battle(b, 2.0 / 60.0)
+	check(b.p1.state == "dash" and b.p1.dash_dir == 1 and not b.p1.dash_air, "dash input: double-tapping D starts a forward dash (state %s)" % b.p1.state)
+	_hold_key(KEY_D, false)
+	_step_battle(b, 0.3)
+	check(b.p1.state != "dash" and b.p1.grounded and b.p1.x > x0 + 80.0, "dash input: the forward dash moves P1 toward the opponent, then ends (x %.1f -> %.1f, state %s)" % [x0, b.p1.x, b.p1.state])
+	# Holding D never dashes.
+	b.p1.reset_round(420.0, 1)
+	b.p2.reset_round(900.0, -1)
+	b._clear_all_press()
+	_step_battle(b, 0.05)
+	var hold_dash := false
+	_hold_key(KEY_D, true)
+	for i in 40:
+		b._process(1.0 / 60.0)
+		if b.p1.state == "dash":
+			hold_dash = true
+	_hold_key(KEY_D, false)
+	_step_battle(b, 0.05)
+	check(not hold_dash and b.p1.state == "idle", "dash input: holding D for a long time never dashes (state %s)" % b.p1.state)
+	# A slow second tap (longer than the window) does not dash.
+	b.p1.reset_round(420.0, 1)
+	b.p2.reset_round(900.0, -1)
+	b._clear_all_press()
+	_step_battle(b, 0.05)
+	_hold_key(KEY_D, true)
+	_step_battle(b, 2.0 / 60.0)
+	_hold_key(KEY_D, false)
+	_step_battle(b, 0.4)
+	_hold_key(KEY_D, true)
+	_step_battle(b, 2.0 / 60.0)
+	_hold_key(KEY_D, false)
+	_step_battle(b, 0.05)
+	check(b.p1.state == "idle" and b.p1.grounded, "dash input: a slow second tap does not dash (state %s)" % b.p1.state)
+	# Walk forward then QCF + LP through the real key path: the special comes out, never a dash.
+	b.p1.reset_round(420.0, 1)
+	b.p2.reset_round(900.0, -1)
+	b._clear_all_press()
+	_step_battle(b, 0.05)
+	_hold_key(KEY_D, true)
+	_step_battle(b, 0.1)
+	_hold_key(KEY_D, false)
+	_hold_key(KEY_S, true)
+	_step_battle(b, 5.0 / 60.0)
+	_hold_key(KEY_D, true)
+	_step_battle(b, 3.0 / 60.0)
+	_hold_key(KEY_S, false)
+	_step_battle(b, 3.0 / 60.0)
+	b._press(0, "lp")
+	b._process(1.0 / 60.0)
+	var saw_dash: bool = b.p1.state == "dash"
+	check(b.p1.state == "attack" and b.p1.attack_key == "special", "dash input: walk forward into QCF + LP gives the projectile special, not a dash (got %s/%s)" % [b.p1.attack_key, b.p1.state])
+	for i in 8:
+		b._process(1.0 / 60.0)
+		if b.p1.state == "dash":
+			saw_dash = true
+	_hold_key(KEY_D, false)
+	check(not saw_dash, "dash input: no dash comes out after the walk-forward special")
+	_step_battle(b, 0.6)
+	# The fireball may have hit the idle dummy and started a short hitstop; drop it so the
+	# next key presses are read on the very next frames.
+	b.hitstop = 0.0
+	b.shake = 0.0
+	b._clear_projectiles()
+	# Double-tap A: back dash away from the opponent.
+	b.p1.reset_round(520.0, 1)
+	b.p2.reset_round(900.0, -1)
+	b._clear_all_press()
+	_step_battle(b, 0.05)
+	var bx0: float = b.p1.x
+	_hold_key(KEY_A, true)
+	_step_battle(b, 2.0 / 60.0)
+	_hold_key(KEY_A, false)
+	_step_battle(b, 2.0 / 60.0)
+	_hold_key(KEY_A, true)
+	_step_battle(b, 2.0 / 60.0)
+	check(b.p1.state == "dash" and b.p1.dash_dir == -1 and not b.p1.dash_air, "dash input: double-tapping A starts a back dash (state %s)" % b.p1.state)
+	_hold_key(KEY_A, false)
+	_step_battle(b, 0.3)
+	check(b.p1.x < bx0 - 50.0 and b.p1.state == "idle", "dash input: the back dash moves P1 away from the opponent, then ends (x %.1f -> %.1f)" % [bx0, b.p1.x])
+	# A double tap during a grounded attack is buffered and dashes when the attack ends.
+	b.p1.reset_round(420.0, 1)
+	b.p2.reset_round(1000.0, -1)
+	b._clear_all_press()
+	_step_battle(b, 0.05)
+	b.p1.start_attack("lp")
+	_step_battle(b, 0.05)
+	_hold_key(KEY_D, true)
+	_step_battle(b, 2.0 / 60.0)
+	_hold_key(KEY_D, false)
+	_step_battle(b, 2.0 / 60.0)
+	_hold_key(KEY_D, true)
+	_step_battle(b, 2.0 / 60.0)
+	_hold_key(KEY_D, false)
+	check(b.p1.state == "attack" and b.p1.attack_key == "lp", "dash input: a double tap during an attack is held in the buffer (state %s)" % b.p1.state)
+	var buffered_dash := false
+	for i in 30:
+		b._process(1.0 / 60.0)
+		if b.p1.state == "dash":
+			buffered_dash = true
+			break
+	check(buffered_dash, "dash input: the buffered dash comes out when the attack recovers")
+	_step_battle(b, 0.3)
+	# Air dash: double-tap D after a jump; a second double tap in the same jump does nothing.
+	b.p1.reset_round(420.0, 1)
+	b.p2.reset_round(1000.0, -1)
+	b._clear_all_press()
+	_step_battle(b, 0.05)
+	b._press(0, "jump")
+	_step_battle(b, 0.12)
+	check(b.p1.state == "jump" and not b.p1.grounded and not b.p1.air_dash_used, "dash input: P1 is in a jump with its air dash available")
+	var jx0: float = b.p1.x
+	_hold_key(KEY_D, true)
+	_step_battle(b, 2.0 / 60.0)
+	_hold_key(KEY_D, false)
+	_step_battle(b, 2.0 / 60.0)
+	_hold_key(KEY_D, true)
+	_step_battle(b, 2.0 / 60.0)
+	check(b.p1.state == "dash" and b.p1.dash_air and b.p1.dash_dir == 1 and not b.p1.grounded, "dash input: double-tapping D in the air starts the air dash (state %s)" % b.p1.state)
+	_hold_key(KEY_D, false)
+	_step_battle(b, 0.15)
+	check(b.p1.state == "jump" and not b.p1.grounded and b.p1.air_dash_used and b.p1.x > jx0 + 60.0, "dash input: the air dash moves P1 sideways, then the jump continues (state %s, x %.1f -> %.1f)" % [b.p1.state, jx0, b.p1.x])
+	_hold_key(KEY_D, true)
+	_step_battle(b, 2.0 / 60.0)
+	_hold_key(KEY_D, false)
+	_step_battle(b, 2.0 / 60.0)
+	_hold_key(KEY_D, true)
+	var dashed_again := false
+	var landed_at := -1
+	for i in 80:
+		b._process(1.0 / 60.0)
+		if b.p1.state == "dash":
+			dashed_again = true
+		if landed_at < 0 and b.p1.grounded and b.p1.state in ["land", "idle", "walk_f", "walk_b"]:
+			landed_at = i
+			for k in 12:
+				b._process(1.0 / 60.0)
+				if b.p1.state == "dash":
+					dashed_again = true
+			break
+	_hold_key(KEY_D, false)
+	check(landed_at >= 0, "dash input: P1 lands after the air dash")
+	check(not dashed_again, "dash input: a second double tap in the same jump does not dash again, and nothing dashes after landing")
+	_step_battle(b, 0.1)
+	check(b.p1.grounded and b.p1.state in ["idle", "walk_f", "walk_b", "crouch"], "dash input: P1 is back on the ground (state %s)" % b.p1.state)
+	# A new jump resets the air dash: double-tapping A in it air dashes left.
+	b.p1.reset_round(560.0, 1)
+	b.p2.reset_round(1000.0, -1)
+	b._clear_all_press()
+	_step_battle(b, 0.05)
+	b._press(0, "jump")
+	_step_battle(b, 0.1)
+	check(b.p1.state == "jump" and not b.p1.air_dash_used, "dash input: a new jump resets the air dash")
+	_hold_key(KEY_A, true)
+	_step_battle(b, 2.0 / 60.0)
+	_hold_key(KEY_A, false)
+	_step_battle(b, 2.0 / 60.0)
+	_hold_key(KEY_A, true)
+	_step_battle(b, 2.0 / 60.0)
+	_hold_key(KEY_A, false)
+	check(b.p1.state == "dash" and b.p1.dash_air and b.p1.dash_dir == -1, "dash input: double-tapping A in the new jump air dashes left (state %s)" % b.p1.state)
+	_step_battle(b, 1.0)
+	check(b.p1.grounded, "dash input: P1 lands after the left air dash (state %s)" % b.p1.state)
+	# The jump key may stay held through the air dash: it is not part of the neutral gap.
+	b.p1.reset_round(560.0, 1)
+	b.p2.reset_round(1000.0, -1)
+	b._clear_all_press()
+	_step_battle(b, 0.05)
+	_hold_key(KEY_W, true)
+	_step_battle(b, 4.0 / 60.0)
+	check(b.p1.state == "jump" and not b.p1.grounded, "dash input: holding W jumps (state %s)" % b.p1.state)
+	_hold_key(KEY_D, true)
+	_step_battle(b, 2.0 / 60.0)
+	_hold_key(KEY_D, false)
+	_step_battle(b, 2.0 / 60.0)
+	_hold_key(KEY_D, true)
+	_step_battle(b, 2.0 / 60.0)
+	check(b.p1.state == "dash" and b.p1.dash_air and b.p1.dash_dir == 1, "dash input: an air dash works while the jump key is still held (state %s)" % b.p1.state)
+	_hold_key(KEY_D, false)
+	_hold_key(KEY_W, false)
+	_step_battle(b, 0.9)
+	check(b.p1.grounded, "dash input: P1 lands after the held-jump air dash (state %s)" % b.p1.state)
+	# Player 2 (arrow keys) can dash too: double-tap RIGHT is a back dash to the right.
+	b.p1.reset_round(420.0, 1)
+	b.p2.reset_round(900.0, -1)
+	b._clear_all_press()
+	_step_battle(b, 0.05)
+	var p2x0: float = b.p2.x
+	_hold_key(KEY_RIGHT, true)
+	_step_battle(b, 2.0 / 60.0)
+	_hold_key(KEY_RIGHT, false)
+	_step_battle(b, 2.0 / 60.0)
+	_hold_key(KEY_RIGHT, true)
+	_step_battle(b, 2.0 / 60.0)
+	_hold_key(KEY_RIGHT, false)
+	check(b.p2.state == "dash" and b.p2.dash_dir == 1 and not b.p2.dash_air, "dash input: P2 double-tapping RIGHT starts a back dash (state %s)" % b.p2.state)
+	_step_battle(b, 0.3)
+	check(b.p2.x > p2x0 + 40.0, "dash input: P2's dash moves P2 to the right (x %.1f -> %.1f)" % [p2x0, b.p2.x])
+	_hold_key(KEY_D, false)
+	_hold_key(KEY_A, false)
+	_hold_key(KEY_S, false)
+	_hold_key(KEY_W, false)
+	_hold_key(KEY_LEFT, false)
+	_hold_key(KEY_RIGHT, false)
+	b._clear_all_press()
+	_free_battle(b)
+
+
 func _test_ai_wall_safety() -> void:
 	print("-- review fix: AI wall safety uses the fighter's push width")
 	# Titan's push_w is 46, so the wall clamp holds it at x=196 on the left and x=1084 on the right.
@@ -2355,6 +2755,202 @@ func _test_ai_corner_detection() -> void:
 	me.x = 640.0
 	foe.x = 700.0
 	check(not ai._is_cornered(), "AI in the middle of the stage is not cornered")
+	me.queue_free()
+	foe.queue_free()
+
+
+func _test_ai_dash() -> void:
+	print("-- ai: dash to close distance and retreat")
+	# The fighter's dash distance helper matches the real grounded dashes.
+	var k := _make_fighter(0, "kaito", 400.0, 1, 800.0)
+	var guess_f: float = k.ground_dash_distance(1)
+	var guess_b: float = k.ground_dash_distance(-1)
+	_frame(k, {"dash": 1})
+	_sim(k, 0.4, {})
+	var real_f: float = k.x - 400.0
+	var mid_x: float = k.x
+	_frame(k, {"dash": -1})
+	_sim(k, 0.4, {})
+	var real_b: float = mid_x - k.x
+	# A whole last tick can add up to one more frame of travel on top of the nominal distance.
+	check(real_f >= guess_f and real_f < guess_f * 1.12, "ai dash: ground_dash_distance matches a real forward dash (%.1f vs %.1f)" % [guess_f, real_f])
+	check(real_b >= guess_b and real_b < guess_b * 1.12, "ai dash: ground_dash_distance matches a real back dash (%.1f vs %.1f)" % [guess_b, real_b])
+	k.queue_free()
+
+	var me := _make_fighter(0, "kaito", 300.0, 1, 800.0)
+	var foe := _make_fighter(1, "volt", 800.0, -1, 300.0)
+	var ai := AIController.new()
+
+	# Long range: the CPU sometimes forward-dashes toward the foe; low skill does it less.
+	var hi := _ai_dash_watch(ai, me, foe, 0.9, 100, 16, 600)
+	var lo := _ai_dash_watch(ai, me, foe, 0.1, 100, 16, 600)
+	check(hi.toward > 0 and hi.away == 0 and hi.other == 0, "ai dash: at long range the CPU forward-dashes toward the foe only (toward=%d away=%d other=%d)" % [hi.toward, hi.away, hi.other])
+	check(hi.mixed == 0, "ai dash: every dash input is sent alone, with no move, jump or attack buttons")
+	check(hi.min_gap >= int(AIController.DASH_COOLDOWN * 60.0) - 1, "ai dash: two CPU dashes are at least DASH_COOLDOWN apart (%d ticks)" % hi.min_gap)
+	check(lo.toward > 0 and lo.toward < hi.toward, "ai dash: a low-skill CPU forward-dashes less than a high-skill CPU (%d vs %d in the same time)" % [lo.toward, hi.toward])
+
+	# Mid range: the CPU forward-dashes across a real gap, not from short range.
+	me.x = 500.0
+	foe.x = 800.0
+	me.facing = 1
+	var mid_gap := _ai_dash_watch(ai, me, foe, 0.9, 300, 16, 600)
+	check(mid_gap.toward > 0 and mid_gap.other == 0, "ai dash: at mid range with a real gap the CPU forward-dashes toward the foe (toward=%d away=%d)" % [mid_gap.toward, mid_gap.away])
+	check(mid_gap.away > 0, "ai dash: at mid range the CPU also back-dashes to retreat (away=%d)" % mid_gap.away)
+	me.x = 700.0
+	foe.x = 890.0
+	me.facing = 1
+	var mid_short := _ai_dash_watch(ai, me, foe, 0.9, 300, 16, 600)
+	check(mid_short.toward == 0, "ai dash: the CPU does not forward-dash when the gap is already short (toward=%d)" % mid_short.toward)
+
+	# Close range: the occasional back-off (the attack roll fails) can be a back dash away from the foe.
+	me.x = 500.0
+	foe.x = 620.0
+	me.facing = 1
+	var close_r := _ai_dash_watch(ai, me, foe, 0.3, 500, 40, 600, {"attack_cd": 0.0})
+	check(close_r.away > 0 and close_r.toward == 0 and close_r.other == 0, "ai dash: at close range the CPU sometimes back-dashes away from the foe (away=%d toward=%d)" % [close_r.away, close_r.toward])
+	check(close_r.mixed == 0, "ai dash: a back dash input is sent alone")
+	me.x = 780.0
+	foe.x = 660.0
+	me.facing = -1
+	var close_l := _ai_dash_watch(ai, me, foe, 0.3, 500, 40, 600, {"attack_cd": 0.0})
+	check(close_l.away > 0 and close_l.toward == 0 and close_l.other == 0, "ai dash: with the foe on the left the CPU back-dashes to the right (away=%d toward=%d)" % [close_l.away, close_l.toward])
+
+	# The wall behind stops the retreat: no back dash when the whole dash does not fit.
+	me.x = 260.0
+	foe.x = 380.0
+	me.facing = 1
+	check(not ai._has_back_room(1) and ai._has_back_room(-1), "ai dash: back room is false near the left wall and true toward the open stage")
+	var wall_l := _ai_dash_watch(ai, me, foe, 0.3, 500, 40, 600, {"attack_cd": 0.0})
+	check(wall_l.away == 0 and wall_l.toward == 0 and wall_l.other == 0, "ai dash: the CPU never back-dashes into the left wall (dashes=%d)" % (wall_l.away + wall_l.toward + wall_l.other))
+	me.x = 1020.0
+	foe.x = 900.0
+	me.facing = -1
+	check(not ai._has_back_room(-1) and ai._has_back_room(1), "ai dash: back room is false near the right wall and true toward the open stage")
+	var wall_r := _ai_dash_watch(ai, me, foe, 0.3, 500, 40, 600, {"attack_cd": 0.0})
+	check(wall_r.away == 0 and wall_r.toward == 0 and wall_r.other == 0, "ai dash: the CPU never back-dashes into the right wall (dashes=%d)" % (wall_r.away + wall_r.toward + wall_r.other))
+
+	# No dash into a seen attack: it guards instead.
+	me.x = 500.0
+	foe.x = 610.0
+	me.facing = 1
+	var threat_dashes := 0
+	var threat_guards := 0
+	for s in 16:
+		ai.setup(me, foe, 0.9, 700 + s)
+		for i in 300:
+			me.state = "idle"
+			me.attack = {}
+			foe.state = "attack"
+			foe.attack = GameData.get_attack("lp").duplicate(true)
+			foe.state_time = 0.0
+			foe.attack_connected = false
+			var tinp: Dictionary = ai.update(1.0 / 60.0)
+			if int(tinp.get("dash", 0)) != 0:
+				threat_dashes += 1
+			if bool(tinp.get("left", false)):
+				threat_guards += 1
+	check(threat_dashes == 0, "ai dash: the CPU never dashes while an attack threatens it (dashes=%d)" % threat_dashes)
+	check(threat_guards > 0, "ai dash: the threatened CPU still holds back to guard (guard ticks=%d)" % threat_guards)
+
+	# An incoming projectile is a threat too: no dash while it is in range.
+	me.x = 500.0
+	foe.x = 800.0
+	me.facing = 1
+	var bat := BattleStub.new()
+	var shot := ProjectileStub.new()
+	shot.owner_fighter = foe
+	shot.dir = -1
+	shot.position = Vector2(650.0, 400.0)
+	bat.projectiles.append(shot)
+	var old_battle = me.battle
+	me.battle = bat
+	var shot_dashes := 0
+	var shot_guards := 0
+	for s in 16:
+		ai.setup(me, foe, 0.9, 900 + s)
+		for i in 300:
+			me.state = "idle"
+			me.attack = {}
+			foe.state = "idle"
+			foe.attack = {}
+			shot.position.x = 650.0
+			var pinp: Dictionary = ai.update(1.0 / 60.0)
+			if int(pinp.get("dash", 0)) != 0:
+				shot_dashes += 1
+			if bool(pinp.get("left", false)):
+				shot_guards += 1
+	me.battle = old_battle
+	check(shot_dashes == 0, "ai dash: the CPU never dashes while a projectile is incoming (dashes=%d)" % shot_dashes)
+	check(shot_guards > 0, "ai dash: the CPU holds back to guard against an incoming projectile (guard ticks=%d)" % shot_guards)
+
+	# No dash from a state that cannot dash (attack, air, landing, hit).
+	foe.state = "idle"
+	foe.attack = {}
+	var non_free_dashes := 0
+	for st in ["attack", "land", "hit", "block", "knockdown"]:
+		ai.setup(me, foe, 1.0, 11)
+		for i in 90:
+			me.state = st
+			me.grounded = true
+			ai.decision_cd = 0.0
+			ai.move_timer = 0.0
+			if int(ai.update(1.0 / 60.0).get("dash", 0)) != 0:
+				non_free_dashes += 1
+	ai.setup(me, foe, 1.0, 11)
+	for i in 90:
+		me.state = "jump"
+		me.grounded = false
+		ai.decision_cd = 0.0
+		ai.move_timer = 0.0
+		if int(ai.update(1.0 / 60.0).get("dash", 0)) != 0:
+			non_free_dashes += 1
+	me.state = "idle"
+	me.grounded = true
+	check(non_free_dashes == 0, "ai dash: the CPU asks for no dash while attacking, in the air or in a recovery state (dashes=%d)" % non_free_dashes)
+
+	# Live arcade round: the CPU forward-dashes to close the gap and back-dashes to retreat.
+	GameState.set_arcade_difficulty("normal")
+	var b = _battle("arcade", "kaito", "volt", 0)
+	_step_battle(b, 1.05)
+	check(b.phase == "fight" and b.ai != null, "ai dash: arcade battle reaches the fight with the CPU")
+	var fwd_n := 0
+	var back_n := 0
+	var fwd_closed := 0
+	var back_opened := 0
+	var dash_wrong := 0
+	var dash_air := 0
+	var prev_state := ""
+	var dash_from := 0.0
+	var last_dash_toward := false
+	for i in 4800:
+		# Keep the idle player standing so the round lasts long enough to watch the CPU.
+		b.p1.health = b.p1.max_health
+		b._process(1.0 / 60.0)
+		if b.phase != "fight":
+			break
+		if b.p2.state == "dash" and prev_state != "dash":
+			var toward := 1 if b.p1.x >= b.p2.x else -1
+			dash_from = absf(float(b.p1.x) - float(b.p2.x))
+			last_dash_toward = int(b.p2.dash_dir) == toward
+			if b.p2.dash_air:
+				dash_air += 1
+			elif last_dash_toward:
+				fwd_n += 1
+			elif int(b.p2.dash_dir) == -toward:
+				back_n += 1
+			else:
+				dash_wrong += 1
+		elif b.p2.state != "dash" and prev_state == "dash":
+			var gap := absf(float(b.p1.x) - float(b.p2.x))
+			if last_dash_toward and gap < dash_from - 40.0:
+				fwd_closed += 1
+			elif not last_dash_toward and gap > dash_from + 40.0:
+				back_opened += 1
+		prev_state = b.p2.state
+	check(fwd_n > 0 and fwd_closed > 0, "ai dash: in a live arcade round the CPU forward-dashes and closes the gap (%d dashes, %d closed)" % [fwd_n, fwd_closed])
+	check(back_n > 0 and back_opened > 0, "ai dash: in a live arcade round the CPU back-dashes and opens the gap (%d dashes, %d opened)" % [back_n, back_opened])
+	check(dash_air == 0 and dash_wrong == 0, "ai dash: the CPU uses only toward/away ground dashes (air=%d wrong=%d)" % [dash_air, dash_wrong])
+	_free_battle(b)
 	me.queue_free()
 	foe.queue_free()
 

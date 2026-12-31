@@ -67,6 +67,7 @@ screen and in the score strip under the timer. Settings are saved to `user://set
 | Action | Key |
 | --- | --- |
 | Move / jump / crouch | `W` `A` `S` `D` |
+| Dash (right / left) | Double-tap `D` / double-tap `A` |
 | Light punch | `F` |
 | Heavy punch | `G` |
 | Light kick | `C` |
@@ -78,11 +79,33 @@ screen and in the score strip under the timer. Settings are saved to `user://set
 | Action | Key |
 | --- | --- |
 | Move / jump / crouch | Arrow keys |
+| Dash (right / left) | Double-tap `→` / double-tap `←` |
 | Light punch | `J` |
 | Heavy punch | `K` |
 | Light kick | `N` |
 | Heavy kick | `M` |
 | Super (needs full meter) | `L` |
+
+### Dash (both players)
+
+Double-tap **left** or **right** from neutral to dash in that direction. Release the direction to full
+neutral (no left, right or down held) for a moment between the two taps: holding a direction never
+dashes, and a motion input (walk forward into a quarter circle, for example) does not count as a double
+tap. On the ground, a dash toward your opponent is a **forward dash** and a dash away is a **back
+dash**; when the dash ends the fighter returns to idle. A dash cannot block and cannot attack. After a
+jump you can double-tap a direction once per jump for an **air dash** in that direction; the air dash
+ends back in the normal jump (or in a landing if it reaches the floor).
+Dash speeds use each fighter's own walk and jump speeds (`DASH_FWD_TIME`, `DASH_BACK_TIME`,
+`DASH_FWD_SPEED_MULT`, `DASH_BACK_SPEED_MULT`, `AIR_DASH_TIME`, `AIR_DASH_SPEED_MULT` in
+`scripts/fighter.gd`); the double-tap window is `DASH_TAP_WINDOW` in `scripts/battle.gd`.
+The CPU uses the same ground dashes in Arcade, Versus CPU, Survival, Time Attack and the Training
+LIGHT CPU dummy. It needs a free state and no attack or projectile threatening it: it then sometimes
+forward-dashes to close distance from long range, or from mid range when the gap is at least 215 px,
+and sometimes back-dashes to retreat when the whole dash fits before the wall behind it. After a dash
+it waits through a short cooldown (`DASH_COOLDOWN`) before it can dash again. The chance of each grows
+with skill (`DASH_FWD_CHANCE_LOW` / `DASH_FWD_CHANCE_HIGH`, `DASH_BACK_CHANCE_LOW` /
+`DASH_BACK_CHANCE_HIGH`, `DASH_FWD_MIN_DIST`, `DASH_COOLDOWN` in `scripts/ai_controller.gd`), so low
+Arcade skills dash rarely.
 
 ### Special moves (both players)
 
@@ -102,8 +125,9 @@ screen and in the score strip under the timer. Settings are saved to `user://set
   The Arcade CPU also knows about the aura: while it leads on health percentage it holds a full bar for
   the boost, and when it is behind or level it still spends the bar on its super.
 
-Hold **back** (away from your opponent) while standing or crouching to block. Crouch-block stops lows;
-stand-block stops overheads and jump attacks. You cannot block while attacking or in hit-stun.
+There is no block button: hold **back** (away from your opponent) while standing or crouching to block.
+Crouch-block stops lows; stand-block stops overheads and jump attacks. You cannot block while attacking,
+dashing or in hit-stun.
 Light attacks can be chained into each other and into a heavy attack for combos. Attack presses are
 buffered for a short moment (`PRESS_BUFFER_TIME` in `scripts/battle.gd`), so a button pressed during the
 previous move's recovery comes out on the first free frame instead of being dropped. An attack button
@@ -112,8 +136,9 @@ LP, LP, HP come out in full.
 
 ### Gamepad
 
-D-pad or left stick to move, `A` light punch, `B` heavy punch, `X` light kick, `Y` heavy kick,
-`RB` (right shoulder) super. Player 1 is assigned the first connected pad; a second pad controls Player 2 in Versus.
+D-pad or left stick to move (double-tap left or right to dash), `A` light punch, `B` heavy punch, `X` light kick,
+`Y` heavy kick, `RB` (right shoulder) super. Player 1 is assigned the first connected pad; a second pad
+controls Player 2 in Versus.
 
 ### Menus
 
@@ -252,6 +277,12 @@ assets/
   same folder. `tools/make_audio.py` rebuilds the menu, select, harbor, temple and sting tracks, but it does
   not rebuild `intro.ogg` or `colosseum.ogg`.
 - **Round count / timer / meter cap**: `ROUNDS_TO_WIN`, `ROUND_TIME`, `METER_MAX` in `scripts/game_data.gd`.
+- **Dash**: double-tap detection and buffering in `scripts/battle.gd` (`DASH_TAP_WINDOW`, `_track_dash_taps`,
+  `_dash_input_allowed`); dash speed, duration and the once-per-jump air dash in `scripts/fighter.gd`
+  (`DASH_FWD_TIME`, `DASH_BACK_TIME`, `DASH_FWD_SPEED_MULT`, `DASH_BACK_SPEED_MULT`, `AIR_DASH_TIME`,
+  `AIR_DASH_SPEED_MULT`, `_start_dash`, `_update_dash`, `ground_dash_distance`). CPU dash use
+  (`DASH_FWD_CHANCE_LOW/HIGH`, `DASH_BACK_CHANCE_LOW/HIGH`, `DASH_FWD_MIN_DIST`, `DASH_COOLDOWN`,
+  `_emit_dash`, `_has_back_room`) is in `scripts/ai_controller.gd`.
 - **Settings**: defaults and the saved file paths (`SETTINGS_PATH`, `RECORDS_PATH`) are in `autoload/game_state.gd`
   (`load_settings`, `save_settings`, `reset_settings`); the Music and SFX buses and `apply_volume_settings()` are in
   `autoload/audio_director.gd`; the panel rows, labels and layout are in `scripts/main_menu.gd` (`SETTING_ROWS`).

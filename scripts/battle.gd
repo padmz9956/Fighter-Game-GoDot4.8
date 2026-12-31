@@ -6,6 +6,10 @@ const BATTLE_SCENE := "res://scenes/battle.tscn"
 const SUPER_FREEZE_TIME := 0.66
 const INTRO_ROUND_TIME := 0.95
 const PRESS_BUFFER_TIME := 0.45
+# Double-tap dash window: the second press of the same direction must land within this
+# many seconds of the first press, and the direction must be released to neutral in
+# between so motion inputs (walk forward into a quarter circle, for example) never dash.
+const DASH_TAP_WINDOW := 0.28
 const P1_ACTIONS := {"lp": KEY_F, "hp": KEY_G, "lk": KEY_C, "hk": KEY_V, "super": KEY_H, "jump": KEY_W}
 const ATTACK_KEYS := ["lp", "hp", "lk", "hk"]
 const P2_ACTIONS := {"lp": KEY_J, "hp": KEY_K, "lk": KEY_N, "hk": KEY_M, "super": KEY_L, "jump": KEY_UP}
@@ -65,6 +69,13 @@ var combo_timer: Array = [0.0, 0.0]
 var press_buffers: Array = [{}, {}]
 var press_clock: float = 0.0
 var pad_prev_up: Array = [true, true]
+# Double-tap dash tracking, one entry per player. dash_tap_dir is the direction of a
+# first tap still waiting for its second press (0 = none, -1 left, +1 right).
+var dash_tap_dir: Array = [0, 0]
+var dash_tap_time: Array = [0.0, 0.0]
+var dash_tap_armed: Array = [false, false]
+var dash_tap_prev_l: Array = [false, false]
+var dash_tap_prev_r: Array = [false, false]
 var p1_pad: int = -1
 var p2_pad: int = -1
 var frame_count: int = 0
@@ -779,6 +790,10 @@ func _clear_press(idx: int) -> void:
 
 func _clear_consumed_press(idx: int, f: Fighter) -> void:
 	var b: Dictionary = press_buffers[idx]
+	# A dash press is spent once the fighter starts a dash, attack, dp, super or jump.
+	if f.state in ["dash", "attack", "dp", "super", "jump"]:
+		b.erase("dash_l")
+		b.erase("dash_r")
 	match f.state:
 		"attack":
 			if f.attack_key == "special":
@@ -800,6 +815,12 @@ func _clear_consumed_press(idx: int, f: Fighter) -> void:
 func _clear_all_press() -> void:
 	press_buffers = [{}, {}]
 	pad_prev_up = [true, true]
+	for i in 2:
+		dash_tap_dir[i] = 0
+		dash_tap_time[i] = 0.0
+		dash_tap_armed[i] = false
+		dash_tap_prev_l[i] = false
+		dash_tap_prev_r[i] = false
 
 
 func _press(idx: int, action: String) -> void:
@@ -852,12 +873,80 @@ func _human_input(idx: int) -> Dictionary:
 			b[key] = press_clock + PRESS_BUFFER_TIME
 		elif float(b[key]) <= press_clock:
 			b.erase(key)
+	# Double-tap detection runs before the input is built, so a dash registered on this
+	# tick is part of the same input.
+	_track_dash_taps(idx, held)
+	var dash := 0
+	if b.has("dash_l") or b.has("dash_r"):
+		if b.has("dash_l") and b.has("dash_r"):
+			dash = -1 if float(b["dash_l"]) > float(b["dash_r"]) else 1
+		elif b.has("dash_l"):
+			dash = -1
+		else:
+			dash = 1
 	var inp := {
 		"left": bool(held.left), "right": bool(held.right), "up": bool(held.up), "down": bool(held.down),
 		"jump": b.has("jump"), "lp": b.has("lp"), "hp": b.has("hp"), "lk": b.has("lk"), "hk": b.has("hk"),
-		"super": b.has("super"), "special": 0
+		"super": b.has("super"), "special": 0, "dash": dash
 	}
 	return inp
+
+
+func _track_dash_taps(idx: int, held: Dictionary) -> void:
+	# A dash is a double tap: press a direction, release it to neutral (no left, right or
+	# down), then press the same direction again within DASH_TAP_WINDOW. Holding a
+	# direction is never a tap, and a direction change without a neutral gap (a quarter
+	# circle or dragon punch motion) is not a double tap either.
+	var left := bool(held.get("left", false))
+	var right := bool(held.get("right", false))
+	var down := bool(held.get("down", false))
+	var press_l: bool = left and not bool(dash_tap_prev_l[idx])
+	var press_r: bool = right and not bool(dash_tap_prev_r[idx])
+	dash_tap_prev_l[idx] = left
+	dash_tap_prev_r[idx] = right
+	var dir: int = int(dash_tap_dir[idx])
+	if dir != 0 and press_clock - float(dash_tap_time[idx]) > DASH_TAP_WINDOW:
+		dir = 0
+		dash_tap_armed[idx] = false
+	if dir != 0:
+		var holding: bool = (dir == -1 and left) or (dir == 1 and right)
+		if not holding:
+			if not left and not right and not down:
+				dash_tap_armed[idx] = true
+		elif bool(dash_tap_armed[idx]):
+			_register_dash_press(idx, dir)
+			dir = 0
+			dash_tap_armed[idx] = false
+	if press_l or press_r:
+		var pressed := -1 if press_l else 1
+		if dir != pressed:
+			# A new first tap (or the other direction) replaces a pending tap that has
+			# not been armed yet.
+			dir = pressed
+			dash_tap_time[idx] = press_clock
+			dash_tap_armed[idx] = false
+	dash_tap_dir[idx] = dir
+
+
+func _dash_input_allowed(f: Fighter) -> bool:
+	# Keep a dash press in the short press buffer only when the fighter can dash now or
+	# when the current grounded move or landing ends in a free state.
+	if f == null:
+		return false
+	if f.can_start_dash(not f.grounded):
+		return true
+	if not f.grounded:
+		return false
+	return f.state == "land" or (f.state == "attack" and not bool(f.attack.get("air", false)))
+
+
+func _register_dash_press(idx: int, dir: int) -> void:
+	var f: Fighter = p1 if idx == 0 else p2
+	if not _dash_input_allowed(f):
+		return
+	_press(idx, "dash_r" if dir > 0 else "dash_l")
+	if mode == "training" and idx == 0:
+		_push_training_input("DASH FWD" if dir == int(f.facing) else "DASH BACK", "button")
 
 
 func _key_is(event: InputEventKey, kc: int) -> bool:
@@ -1687,6 +1776,27 @@ func on_super_start(fighter, _atk: Dictionary) -> void:
 
 func on_jump(fighter) -> void:
 	spawn_fx("dust", Vector2(fighter.x, GameData.GROUND_Y - 6.0), Color("e8d8c0"), Color("b9a58f"), 0.32, 0.9, 0.0)
+
+
+func on_dash(fighter, airborne: bool) -> void:
+	var col: Color = fighter.data.get("effect", Color("ffd23f"))
+	var col2: Color = fighter.data.get("effect2", Color.WHITE)
+	var dir: float = float(fighter.dash_dir)
+	# Speed lines point away from the dash direction.
+	var trail_rot: float = PI if dir > 0.0 else 0.0
+	if airborne:
+		var cy: float = GameData.GROUND_Y - float(fighter.air_height) - 165.0 * float(fighter.height_scale)
+		var p := Vector2(float(fighter.x), cy)
+		spawn_fx("ring", p, col, col2, 0.3, 1.7, 0.0)
+		spawn_fx("ring", p, col2, col2, 0.22, 1.0, 0.0)
+		spawn_fx("spark", p - Vector2(dir * 26.0, 4.0), col2, col, 0.26, 1.5, trail_rot, Vector2(-dir * 150.0, 0.0))
+	else:
+		# A dust kick and speed lines behind the fighter, opposite the dash direction.
+		var bx: float = float(fighter.x) - dir * 26.0
+		var fy: float = GameData.GROUND_Y - 6.0
+		spawn_fx("dust", Vector2(bx, fy), Color("e8d8c0"), Color("b9a58f"), 0.32, 1.4, 0.0)
+		spawn_fx("dust", Vector2(bx - dir * 38.0, fy), Color("e8d8c0"), Color("b9a58f"), 0.26, 0.95, 0.0)
+		spawn_fx("spark", Vector2(bx, fy - 30.0), col2, col, 0.22, 1.2, trail_rot, Vector2(-dir * 170.0, -15.0))
 
 
 func on_land(fighter) -> void:

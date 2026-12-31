@@ -2,6 +2,20 @@ class_name AIController
 extends RefCounted
 ## CPU opponent brain used in Arcade mode. Skill scales reaction time, blocking and aggression.
 
+# Dash use. A forward dash closes distance and a back dash retreats; both are per-decision
+# chances that grow with skill, so low Arcade skills only dash now and then. The CPU uses
+# the same dash as the player: it must be free, it cannot block or attack during the dash,
+# and it never starts one while an attack or projectile is a threat.
+const DASH_FWD_CHANCE_LOW := 0.06
+const DASH_FWD_CHANCE_HIGH := 0.34
+const DASH_BACK_CHANCE_LOW := 0.05
+const DASH_BACK_CHANCE_HIGH := 0.30
+# A forward dash is only used from mid or long range, with at least this gap to close.
+const DASH_FWD_MIN_DIST := 215.0
+# Pause after a dash before the CPU may start another one, so it never chains dashes
+# back to back like a machine.
+const DASH_COOLDOWN := 0.5
+
 var me = null
 var foe = null
 var battle = null
@@ -15,6 +29,7 @@ var attack_cd: float = 0.0
 var special_cd: float = 0.0
 var super_cd: float = 0.0
 var dp_cd: float = 0.0
+var dash_cd: float = 0.0
 var decision_cd: float = 0.0
 var block_hold: float = 0.0
 var block_crouch: bool = false
@@ -48,6 +63,7 @@ func reset_round() -> void:
 	special_cd = 0.8
 	super_cd = 0.0
 	dp_cd = 0.0
+	dash_cd = 0.0
 	decision_cd = 0.2
 	block_hold = 0.0
 	block_crouch = false
@@ -139,6 +155,30 @@ func _set_move(dir: int, time: float = 0.2) -> void:
 	move_timer = time
 
 
+func _emit_dash(inp: Dictionary, dir: int) -> void:
+	# Spend this tick on a grounded dash. The caller returns inp right away, so no move,
+	# guard or attack is sent with it. Clearing the move timers lets the AI pick its next
+	# action as soon as the dash ends, at the new distance; the dash cooldown keeps the
+	# CPU from chaining dashes back to back.
+	inp["dash"] = dir
+	dash_cd = DASH_COOLDOWN
+	move_dir = 0
+	move_timer = 0.0
+	decision_cd = 0.0
+	retreat_timer = 0.0
+
+
+func _has_back_room(toward: int) -> bool:
+	# A back dash is only worth it when the whole burst fits before the wall behind me.
+	var push := float(me.data.get("push_w", 34.0))
+	var room: float
+	if toward == 1:
+		room = float(me.x) - (GameData.ARENA_LEFT + push)
+	else:
+		room = (GameData.ARENA_RIGHT - push) - float(me.x)
+	return room >= me.ground_dash_distance(-toward)
+
+
 func update(delta: float) -> Dictionary:
 	# Returns an input dictionary for this simulation tick.
 	if me == null or foe == null:
@@ -147,7 +187,7 @@ func update(delta: float) -> Dictionary:
 	var toward := _toward()
 	var dist := _vision_dist()
 	var inp := {"left": false, "right": false, "up": false, "down": false, "jump": false,
-		"lp": false, "hp": false, "lk": false, "hk": false, "super": false, "special": 0}
+		"lp": false, "hp": false, "lk": false, "hk": false, "super": false, "special": 0, "dash": 0}
 	if me.state in ["knockdown", "ko", "getup", "hit", "hit_crouch", "block", "block_crouch", "land"]:
 		# While recovering, hold guard if possible.
 		if me.state in ["hit", "hit_crouch", "block", "block_crouch"] and toward == 1:
@@ -160,6 +200,7 @@ func update(delta: float) -> Dictionary:
 	special_cd = maxf(0.0, special_cd - delta)
 	super_cd = maxf(0.0, super_cd - delta)
 	dp_cd = maxf(0.0, dp_cd - delta)
+	dash_cd = maxf(0.0, dash_cd - delta)
 	decision_cd = maxf(0.0, decision_cd - delta)
 	move_timer = maxf(0.0, move_timer - delta)
 	crouch_timer = maxf(0.0, crouch_timer - delta)
@@ -223,6 +264,11 @@ func update(delta: float) -> Dictionary:
 		no_threat_time += delta
 		if no_threat_time > 0.12:
 			threat_timer = -1.0
+	# The CPU never dashes into a seen attack or projectile (a dash cannot block), and it
+	# waits out the short dash cooldown between dashes. Both dash chances grow with skill.
+	var dash_ok: bool = threat.is_empty() and dash_cd <= 0.0
+	var fwd_dash_chance := lerpf(DASH_FWD_CHANCE_LOW, DASH_FWD_CHANCE_HIGH, skill)
+	var back_dash_chance := lerpf(DASH_BACK_CHANCE_LOW, DASH_BACK_CHANCE_HIGH, skill)
 
 	# --- Continue an active guard briefly ---
 	if block_hold > 0.0 and free:
@@ -290,6 +336,9 @@ func update(delta: float) -> Dictionary:
 					inp["special"] = 1
 					return inp
 				if rng.randf() < 0.78:
+					if dash_ok and rng.randf() < fwd_dash_chance:
+						_emit_dash(inp, toward)
+						return inp
 					_set_move(toward, 0.28 + rng.randf() * 0.38)
 				else:
 					_set_move(0, 0.16 + rng.randf() * 0.22)
@@ -316,9 +365,15 @@ func update(delta: float) -> Dictionary:
 						inp["left"] = true
 					return inp
 				elif roll < 0.7:
+					if dash_ok and dist >= DASH_FWD_MIN_DIST and rng.randf() < fwd_dash_chance:
+						_emit_dash(inp, toward)
+						return inp
 					_set_move(toward, 0.24 + rng.randf() * 0.26)
 					decision_cd = 0.18 + rng.randf() * lerpf(0.3, 0.1, skill)
 				else:
+					if dash_ok and _has_back_room(toward) and rng.randf() < back_dash_chance:
+						_emit_dash(inp, -toward)
+						return inp
 					_set_move(-toward, 0.18 + rng.randf() * 0.22)
 					decision_cd = 0.24 + rng.randf() * 0.2
 			else:
@@ -356,9 +411,12 @@ func update(delta: float) -> Dictionary:
 						_set_move(toward, 0.12)
 						return inp
 					else:
-						# Back off / reset to neutral.
+						# Back off / reset to neutral, sometimes with a back dash.
 						var back_chance := rng.randf()
 						if back_chance < 0.55:
+							if dash_ok and _has_back_room(toward) and rng.randf() < back_dash_chance:
+								_emit_dash(inp, -toward)
+								return inp
 							_set_move(-toward, 0.2 + rng.randf() * 0.25)
 							retreat_timer = 0.26 + rng.randf() * 0.2
 						else:

@@ -289,11 +289,11 @@ func _draw_base_hud() -> void:
 	if hint_a > 0.01 and overlay_mode == "":
 		var hint := ""
 		if mode == "training":
-			hint = "1-4: DUMMY MODE   ·   5: HITBOXES   ·   6: INPUTS   ·   R: RESET   ·   ESC: PAUSE"
+			hint = "1-4: DUMMY MODE   ·   5: HITBOXES   ·   6: INPUTS   ·   R: RESET   ·   DOUBLE-TAP LEFT/RIGHT: DASH   ·   ESC: PAUSE"
 		elif bool(battle.p2_is_cpu):
-			hint = "QCF + ATTACK: SPECIAL   ·   DP + ATTACK: RISING   ·   H: SUPER   ·   ESC: PAUSE"
+			hint = "QCF + ATTACK: SPECIAL   ·   DP + ATTACK: RISING   ·   H: SUPER   ·   DOUBLE-TAP LEFT/RIGHT: DASH   ·   ESC: PAUSE"
 		else:
-			hint = "P1  F G C V / H     ·     P2  J K N M / L     ·     HOLD BACK: BLOCK     ·     ESC: PAUSE"
+			hint = "P1  F G C V / H     ·     P2  J K N M / L     ·     HOLD BACK: BLOCK     ·     DOUBLE-TAP LEFT/RIGHT: DASH     ·     ESC: PAUSE"
 		UIKit.text_c(self, GameData.FONT_UI, 640.0, 714.0, hint, 12, Color(GameData.COL_CREAM, 0.78 * hint_a), 4, Color(0.04, 0.04, 0.09, 0.9 * hint_a))
 
 
